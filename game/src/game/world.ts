@@ -23,7 +23,7 @@ import { startSwing, swingImpact } from './swing';
 export function fullStats(w: string) { return Build.stats(w) as Record<string, number> & { atk: number; crit: number; critd: number; hp: number; def: number; spd: number; dodge: number; iframe: number; ddist: number; chg: number; chgspd: number; area: number; sp: number; norm: number; aspd: number; lunge: number; fin: number; regen: number; guts: number; after: number; dodge2: number; luck: number; dodgeLuck: number; pet: number; cdr: number; reach: number; atkMove: number; gauge: number }; }
 export type Stats = ReturnType<typeof fullStats>;
 const tmp = new THREE.Vector3();
-function heroAnims() { const L = Assets.sheets.hero.layout!; const A: Record<string, [number, number][]> = {}; const ms: Record<string, number> = { idle: 300, walk: 82 };
+function heroAnims() { const L = Assets.sheets.hero.layout!; const A: Record<string, [number, number][]> = {}; const ms: Record<string, number> = { idle: 300, walk: 82, run: 72, cast: 85, win: 150, down: 130, getup: 110, guard: 140 };
   for (const k in L) { const nm = k.split('|').pop()!; const base = nm.split('_')[0]; A[k] = L[k].map(c => [c, ms[base] || 90]); } return A; }
 
 export class Hero {
@@ -35,6 +35,8 @@ export class Hero {
   applySkin() { const k = Ach.skin().hue; (this.a.mat.uniforms.uHue.value as THREE.Vector4).set(k[0], k[1], k[2], k[3]); }
   get col() { return Ach.wcol(this.w.id, this.w.col); }
   // 塔で見つけた武器の動きは、持ち替えるときに読み込む
+  // 共通の動き(技の発動・勝利・起き上がり)を少しの間見せる
+  pose(name: string, T: number) { const k = name + '_' + this.dir; if (!this.a.anims[k] || this.state !== 'free') return; this.poseT = T; this.a.play(k, false, true); }
   async ensureWeapon(id: string) { const L = Assets.sheets.hero.layout!; if (L[id + '|idle_f']) return true; try { await Assets.atlas('hero3_' + id + Assets.suf(), 'hero'); this.a.anims = heroAnims(); return true; } catch { return false; } }
   async setWeapon(id: string) { const ok = await this.ensureWeapon(id); if (!ok) id = 'sword'; this.w = WEAPONS.find(w => w.id === id) || WEAPONS[0]; Save.d.weapon = this.w.id; this.refresh(); this.W.skills?.reset(); Save.write(); this.a.play(this.w.id + '|idle_' + this.dir); }
   refresh() { const r = this.hp / this.maxHp; this.st = fullStats(this.w.id); this.maxHp = this.st.hp; this.hp = Math.max(1, Math.round(this.maxHp * r)); }
@@ -74,7 +76,7 @@ export class Hero {
     // 移動と衝突
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, .38);
     // アニメ
-    if (this.state === 'free' && this.poseT <= 0) { if (moving) { this.dir = Math.abs(mv.y) > Math.abs(mv.x) * 1.15 ? (mv.y < 0 ? 'b' : 'f') : 's'; this.a.play(this.w.id + '|walk_' + this.dir); } else this.a.play(this.w.id + '|idle_' + this.dir); }
+    if (this.state === 'free' && this.poseT <= 0) { if (moving) { this.dir = Math.abs(mv.y) > Math.abs(mv.x) * 1.15 ? (mv.y < 0 ? 'b' : 'f') : 's'; const run = this.W.enemies.length > 0 && this.a.anims['run_' + this.dir]; this.a.play(run ? 'run_' + this.dir : this.w.id + '|walk_' + this.dir); } else if (this.guardT > .2 && this.a.anims['guard_' + this.dir]) this.a.play('guard_' + this.dir, false); else this.a.play(this.w.id + '|idle_' + this.dir); }
     this.a.update(dt);
     const flip = this.dir === 's' ? this.fx < 0 : false;
     const dk = this.state === 'dodge' ? this.t / this.dgs.dur : 0; const dy = this.state !== 'dodge' ? 0 : this.dgs.style === 'float' || this.dgs.style === 'glide' ? Math.sin(dk * Math.PI) * .9 : this.dgs.style === 'vault' || this.dgs.style === 'hop' ? Math.sin(dk * Math.PI) * 1.4 : .05;
@@ -118,8 +120,8 @@ export class Hero {
     dmg *= Math.max(.2, 1 - this.W.skills.buf('df')); if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
     if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) { this.state = 'dead'; this.W.onHeroDead(); } return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
     const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.combat.taken(d, 'hero'); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = Save.d.settings.shake ? .3 : 0; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt'); if (Save.d.settings.vibrate && navigator.vibrate) try { navigator.vibrate(30); } catch { }
-    if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = Build.hasTag(this.w.id, 'phoenix') ? Math.round(this.maxHp * .5) : 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった'); }
-    if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.a.play('hurt_' + this.dir); this.W.onHeroDead(); return true; }
+    if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = Build.hasTag(this.w.id, 'phoenix') ? Math.round(this.maxHp * .5) : 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった');  this.poseT = 0; setTimeout(() => this.pose('getup', .45), 60);}
+    if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.a.play(this.a.anims['down_' + this.dir] ? 'down_' + this.dir : 'hurt_' + this.dir, false); this.W.onHeroDead(); return true; }
     this.W.skills.trigger('hurt'); const a = Math.atan2(this.z - fromZ, this.x - fromX); this.vx = Math.cos(a) * 6; this.vz = Math.sin(a) * 6; this.state = 'hurt'; this.t = 0; this.inv = .7; this.a.play('hurt_' + this.dir); this.charging = false; return true; }
 }
 

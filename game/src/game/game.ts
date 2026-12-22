@@ -266,7 +266,7 @@ export class Game {
   // 強化をひとつ選ぶ(挑戦の始め・部屋を片付けたあと)
   maybePick() { if (this.mode !== 'tower' || this.busy || this.paused || this.treeOpen || this.ui.modal || this.W.bossT.on || this.W.hero.state === 'dead' || document.querySelector('.dialog,.dlg,.perks,.tree,.pickm,.summon')) return; const w = this.W.hero.w.id; const list = rollPick(w); if (!list.length) return; this.paused = true; showPick(w, list, { onDone: () => { this.paused = false; }, onTree: () => { this.paused = false; this.openStar(); } }); }
   roomClear() {
-    if (this.cleared) return; this.cleared = true; this.party.roomClear(); const H = this.W.hero; if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
+    if (this.cleared) return; this.cleared = true; this.party.roomClear(); const H = this.W.hero; setTimeout(() => H.pose('win', .95), 380); if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
     if (this.mode === 'tower' && Build.hasTag(H.w.id, 'roomSp') && Math.random() < .2) { Build.addC(1); this.ui.spGain(1, 0); }
     if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; this.gainXp(bonus, 0); H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `経験 +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
     if (this.pet?.id === 'kogane' && this.petBranch === 1) { H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .1)); this.fx.sparks(H.x, 1.2, H.z, 0x9aff9a, 12, 3); }

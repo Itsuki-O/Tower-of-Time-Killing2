@@ -2,6 +2,9 @@ import * as THREE from 'three';
 export interface SheetMeta { cw: number; ch: number; ground: number; cols: number; rows: number; d: number; anims?: Record<string, [number, number][]>; layout?: Record<string, number[]>; wing?: number; }
 export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img: ImageBitmap | HTMLImageElement; rects?: number[][]; pages?: THREE.Texture[]; pw?: number[][]; }
 const base = import.meta.env.BASE_URL;
+// HD-2D版のドット絵(sprites_hd/)。?oldart で改修前の絵(sprites/)に戻せる。HD版に無いものは元の絵を使う
+const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldart'); let HDM: Set<string> = new Set();
+const sp = (f: string) => (!OLD && HDM.has(f) ? 'sprites_hd/' : 'sprites/') + f;
 export const Assets = {
   meta: {} as Record<string, SheetMeta>, sheets: {} as Record<string, Sheet>, tex: {} as Record<string, THREE.Texture>, news: [] as any[],
   async loadImage(url: string) { const img = new Image(); img.decoding = 'async'; img.src = url; await img.decode(); return img; },
@@ -11,23 +14,26 @@ export const Assets = {
     return this._fl[set] = Promise.all(['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(async t => { const img = await this.loadImage(base + 'field/' + set + '_' + t + '.webp'); const tx = new THREE.Texture(img); tx.colorSpace = t.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true; this.tex[set + '_' + t] = tx; })).then(() => { }); },
   // 敵の絵も必要になったときに読み込む
   sheet(k: string) { if (!k || k.startsWith('@') || this.sheets[k]) return Promise.resolve(); if (this._sh[k]) return this._sh[k]; const m = this.emeta[k]; if (!m) return Promise.resolve();
-    return this._sh[k] = this.loadImage(base + 'sprites/e/' + k + '.webp').then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }); },
-  async atlas(name: string, key: string) { const A = await (await fetch(base + 'sprites/' + name + '.atlas.json')).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + 'sprites/' + name + '_' + i + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }));
+    return this._sh[k] = this.loadImage(base + sp('e/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }); },
+  async atlas(name: string, key: string) { const A = await (await fetch(base + sp(name + '.atlas.json'))).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + sp(name + '_' + i + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }));
     const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout };
     if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
     this.sheets[key] = S; return S; },
   suf() { try { const o = JSON.parse(localStorage.getItem(import.meta.env.MODE === 'test' ? 't2.save.test' : 't2.save.v1') || '{}').outfit; return o && o !== 'base' ? '-' + o : ''; } catch { return ''; } },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
-    this.meta = await (await fetch(base + 'sprites/meta.json')).json(); this.emeta = await (await fetch(base + 'sprites/e/meta.json')).json(); this.roster = await (await fetch(base + 'data/roster.json')).json();
+    try { if (!OLD) HDM = new Set((await (await fetch(base + 'sprites_hd/manifest.json', { cache: 'no-cache' })).json()).files); } catch { HDM = new Set(); }
+    this.meta = await (await fetch(base + sp('meta.json'))).json(); this.emeta = await (await fetch(base + sp('e/meta.json'))).json(); this.roster = await (await fetch(base + 'data/roster.json')).json();
     try { this.news = await (await fetch(base + 'data/news.json', { cache: 'no-cache' })).json(); } catch { this.news = []; }
     delete (this.meta as any).hero; const keys = Object.keys(this.meta); const fields = ['b_dungeon', 'lobby', 'train'].flatMap(k => ['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(t => k + '_' + t + '.webp')).concat(['stone.png', 'flame.png']);
     let n = 0; const total = keys.length + fields.length;
     const loadAtlas = (name: string, key: string) => this.atlas(name, key);
     const _unused = async (name: string, key: string) => { const A = await (await fetch(base + 'sprites/' + name + '.atlas.json')).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + 'sprites/' + name + '_' + i + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })); this.sheets[key] = { key, tex: pages[0], img: null as any, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout }; };
     await Promise.all([loadAtlas('hero3' + this.suf(), 'hero'),
-      ...keys.map(async k => { const img = await this.loadImage(base + 'sprites/' + k + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
+      ...keys.map(async k => { const img = await this.loadImage(base + sp(k + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
       ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f); const k = f.replace(/\.(webp|png)$/, ''); const t = new THREE.Texture(img); t.colorSpace = k.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; if (k === 'flame') { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } t.needsUpdate = true; this.tex[k] = t; progress(++n / total); }),
     ]);
   },
 };
+
+export const isOldArt = () => OLD;

@@ -29,3 +29,21 @@ body.mobile.portrait #rotate{display:flex}
 .dmg.crit{font-size:30px;color:#fff3c0;text-shadow:0 0 0 #000,0 2px 0 #6a3a00,0 0 10px #ffb020,0 0 18px rgba(255,160,40,.7);animation:dmgcrit .9s cubic-bezier(.2,.8,.3,1) forwards}
 .dmg.crit::before{content:'会心';display:block;font-size:11px;letter-spacing:.3em;color:#ffd35a;text-align:center;margin-bottom:-4px}
 @keyframes dmgcrit{0%{transform:translate(-50%,0) scale(1.9);opacity:0}12%{transform:translate(-50%,-8px) scale(1.05);opacity:1}24%{transform:translate(-50%,-12px) scale(1.15)}100%{transform:translate(-50%,-46px) scale(1);opacity:0}}
+/* HD-2D 共通のUI: 夜色のガラス板に、細い金の二重線と菱形の飾り。文字は明朝風の見出し+読みやすい本文 */
+:root{--panel:rgba(10,12,34,.86);--line:rgba(232,214,170,.38)}
+.panel{background:linear-gradient(180deg,rgba(18,22,56,.9),rgba(6,8,24,.93))!important;border:none!important;clip-path:none!important;box-shadow:inset 0 0 0 1px rgba(232,214,170,.55),inset 0 0 0 4px rgba(6,8,24,.9),inset 0 0 0 5px rgba(232,214,170,.22),inset 0 30px 60px -30px rgba(120,150,255,.18),0 14px 40px rgba(0,0,8,.7)!important}
+.panel::before{inset:-6px!important;border:none!important;clip-path:none!important;background:
+ linear-gradient(45deg,transparent 45%,#e8d6aa 46% 54%,transparent 55%) left 50%/12px 12px no-repeat,
+ linear-gradient(45deg,transparent 45%,#e8d6aa 46% 54%,transparent 55%) right 50%/12px 12px no-repeat,
+ linear-gradient(45deg,transparent 45%,#e8d6aa 46% 54%,transparent 55%) 50% top/12px 12px no-repeat,
+ linear-gradient(45deg,transparent 45%,#e8d6aa 46% 54%,transparent 55%) 50% bottom/12px 12px no-repeat;opacity:.85}
+.panel h3,.pause h3,.dialog .who,.news header b{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",var(--f-title)!important;background:linear-gradient(180deg,#fff6d8,#e8c27a 60%,#b08038);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:drop-shadow(0 2px 0 #000)}
+.btn{background:linear-gradient(180deg,rgba(34,40,92,.82),rgba(12,14,38,.9))!important;clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%)!important;box-shadow:none;color:#ecf0ff}
+.btn::after{content:"";position:absolute;inset:1px;clip-path:inherit;background:linear-gradient(180deg,rgba(232,214,170,.0),rgba(232,214,170,.0));box-shadow:inset 0 0 0 1px rgba(232,214,170,.5);pointer-events:none}
+.btn:hover,.btn.sel{filter:none!important;transform:none!important;background:linear-gradient(90deg,rgba(60,80,170,.95),rgba(110,130,230,.85) 50%,rgba(60,80,170,.95))!important;text-shadow:0 0 8px rgba(200,220,255,.7)}
+.btn.gold{background:linear-gradient(180deg,#f8e2a8,#c8923a)!important;color:#2a1a06!important}
+.dialog.panel,.dialog{background:linear-gradient(180deg,rgba(244,236,214,.96),rgba(222,208,176,.96))!important;color:#2a2016!important;box-shadow:inset 0 0 0 1px #6a5434,inset 0 0 0 3px rgba(244,236,214,.9),inset 0 0 0 4px rgba(106,84,52,.5),0 10px 30px rgba(0,0,0,.6)!important}
+.dialog .txt{color:#2a2016!important;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",var(--f-ui)}
+.dialog .who{position:absolute;top:-14px;left:18px;padding:2px 14px;background:linear-gradient(180deg,#2a3270,#121640);box-shadow:inset 0 0 0 1px #e8d6aa;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#f4e6c0!important;filter:none!important}
+.dialog .nx{color:#6a5434!important}
+.dialog .choices .btn{color:#ecf0ff}

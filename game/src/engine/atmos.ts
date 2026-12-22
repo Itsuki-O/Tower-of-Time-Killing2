@@ -120,6 +120,26 @@ function outside(Rm: Room, kind: string, lk: Look) { const g = Rm.group; const c
     o.position.set(x + sx * 1.2, 0, z); o.traverse(c => { (c as THREE.Mesh).castShadow = false; }); g.add(o); }
 }
 
+// 奥の壁の窓: 石の枠と奥まった側面、ガラス越しの光(帯の色)、床に落ちる光の帯。王の間はステンドグラス
+let _winT: Record<string, THREE.Texture> = {};
+function winTex(biome: string, glow: string) { const k = biome + glow; if (_winT[k]) return _winT[k]; const c = document.createElement('canvas'); c.width = 32; c.height = 48; const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(16, 20, 2, 16, 24, 30); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.35, glow); gr.addColorStop(1, '#1a1428'); g.fillStyle = gr; g.fillRect(0, 0, 32, 48);
+  if (biome === 'throne' || biome === 'lobby') { const cs = ['#ff6a8a', '#6a8aff', '#ffd06a', '#9a6aff', '#6affc8']; for (let y = 4; y < 46; y += 6) for (let x = 2; x < 30; x += 6) { g.globalAlpha = .55; g.fillStyle = cs[((x * 7 + y * 3) >> 2) % cs.length]; g.fillRect(x, y, 5, 5); } g.globalAlpha = 1; }
+  if (biome === 'storm') { g.fillStyle = 'rgba(20,24,40,.6)'; g.fillRect(0, 0, 32, 48); }
+  g.fillStyle = '#14101c'; g.fillRect(15, 0, 2, 48); g.fillRect(0, 22, 32, 2); if (biome === 'dungeon' || biome === 'crumble' || biome === 'magma') for (let x = 6; x < 32; x += 7) g.fillRect(x, 0, 1, 48);
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return _winT[k] = t; }
+function windows(Rm: Room, biome: string, lk: Look) { const g = Rm.group; const W = Rm.x1 - Rm.x0; const st = pmat('rock', 0x9a8c7a); const xs = [Rm.x0 + W * .22, Rm.x1 - W * .22];
+  for (const x of xs) { const z = Rm.z0, y = 2.7, ww = 1.1, hh = 1.7; const o = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ map: winTex(biome, lk.glow), toneMapped: false })); glass.position.set(0, 0, .02); o.add(glass);
+    // 奥まった側面(壁の厚み)と石の枠・アーチ・窓台
+    for (const sx of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(.12, hh, .32), st); side.position.set(sx * (ww / 2 + .06), 0, .16); o.add(side); const fr = new THREE.Mesh(new THREE.BoxGeometry(.22, hh + .3, .14), st); fr.position.set(sx * (ww / 2 + .2), -.05, .36); o.add(fr); }
+    const arch = new THREE.Mesh(new THREE.CylinderGeometry(ww / 2 + .3, ww / 2 + .3, .14, 16, 1, false, -Math.PI / 2, Math.PI), st); arch.rotation.x = Math.PI / 2; arch.rotation.y = Math.PI / 2; arch.rotation.z = 0; arch.position.set(0, hh / 2 + .05, .36); arch.scale.set(1, 1, .55); o.add(arch);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(ww + .2, .14, .34), st); top.position.set(0, hh / 2 + .02, .17); o.add(top);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + .6, .16, .5), st); sill.position.set(0, -hh / 2 - .08, .25); o.add(sill);
+    o.position.set(x, y, z); g.add(o);
+    // 床に落ちる窓の光
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(ww * 1.3, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uC: { value: new THREE.Color(lk.glow) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform vec3 uC;varying vec2 vUv;void main(){float e=smoothstep(0.0,0.25,vUv.x)*smoothstep(1.0,0.75,vUv.x);float l=smoothstep(0.0,0.3,vUv.y)*smoothstep(1.0,0.6,vUv.y);gl_FragColor=vec4(uC*0.16*e*l,1.0);}' }));
+    beam.rotation.x = -Math.PI / 2; beam.position.set(x + .4, .03, z + 2.4); beam.rotation.z = -.12; beam.renderOrder = 3; g.add(beam); } }
 export interface Atmos { look: Look; set: (on: boolean) => void; }
 export function atmos(Rm: Room, biome: string, RD: Renderer, wallH = 4.4) { const lk = lookOf(biome); const g = Rm.group; const cx = (Rm.x0 + Rm.x1) / 2, cz = (Rm.z0 + Rm.z1) / 2; const W = Rm.x1 - Rm.x0, D = Rm.z1 - Rm.z0;
   // 遠景の描き割り: 部屋の奥と左右を囲む3枚の円弧(遠いほど大きく、霧の色に寄せる)
@@ -133,7 +153,7 @@ export function atmos(Rm: Room, biome: string, RD: Renderer, wallH = 4.4) { cons
       fragmentShader: `uniform float uT,uK;uniform vec3 uA,uB;varying vec2 vP;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){vec2 p=floor(vP*2.0)/2.0;float v=n(p*0.12+uT*0.03)*0.6+n(p*0.31-uT*0.05)*0.4;vec3 c=mix(uB,uA,v);if(uK<0.5){c+=vec3(0.5,0.8,1.0)*pow(n(p*0.5+vec2(uT*0.2,0.0)),6.0)*0.8;}else if(uK<1.5){c=mix(uB*0.6,uA,smoothstep(0.35,0.75,v));}else{c=uB*0.25+vec3(step(0.995,h(p)))*0.8;}float a=uK>1.5?0.9:1.0;gl_FragColor=vec4(c,a);}` }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(cx, biome === 'water' ? -.6 : -6, cz); sea.renderOrder = -4; g.add(sea); Rm.anim.push(t => { (sea.material as THREE.ShaderMaterial).uniforms.uT.value = t; }); }
-  outside(Rm, lk.props, lk);
+  outside(Rm, lk.props, lk); if (biome !== 'space') windows(Rm, biome, lk);
   // 光の筋: 奥の左上から手前右下へ。十字に重ねた板で立体の筋に見せる
   const mats: THREE.ShaderMaterial[] = [];
   if (lk.ray) { const [col, n, a] = lk.ray; for (let i = 0; i < n; i++) { const x = cx + (i - (n - 1) / 2) * (W / (n + .5)) + rr(-1, 1); const z = Rm.z0 + rr(1, D * .5); const len = 18, w = rr(1.4, 2.6); const grp = new THREE.Group();

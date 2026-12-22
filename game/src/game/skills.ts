@@ -152,7 +152,7 @@ export class Skills {
       if (ob.t >= ob.life) { this.rm(s); this.rm(core); W.fx.sparks(x, 1.4, z, col, 12, 4); return false; } } }); }
   // ---- 奥義 ----
   // ---- 奥義: 暗転→溜め→カットイン→型ごとの大技→一斉に炸裂 ----
-  async ougi() { if (!this.canOugi()) return; const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; (window as any).TUT?.ev('ougi'); this.ougiT = 6; H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
+  async ougi() { if (!this.canOugi()) return; const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; (window as any).TUT?.ev('ougi'); this.ougiT = 6; H.pose('cast', .5); H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
     const lv = 1 + .7 * Build.wfrac(w); const OP = Build.ougiPow(w); const D = 4.2 * lv * OP.mul; H.inv = Math.max(H.inv, 6.5 + OP.inv); const elem = n.elem || undefined; const style = n.style || 'nova';
     const wait = (s: number) => new Promise<void>(r => this.objs.push({ t: 0, life: s, up: (o) => { if (o.t >= o.life) { r(); return false; } } }));
     W.freezeT = 99; H.lock = true; W.R.focus = { x: H.x, z: H.z, zoom: (W.R.fixed?.zoom || 1) * .62, k: 0, tk: 1 };

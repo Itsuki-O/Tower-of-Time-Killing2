@@ -395,3 +395,19 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .intro .ititle.sky .jp em{font-style:normal;color:#ffd27a;margin-left:.2em;font-size:1.15em;text-shadow:0 0 30px #f90,0 4px 0 #5a2a08}
 @keyframes ititle2{0%{opacity:0;transform:scale(1.25);filter:blur(12px)}35%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:1;transform:scale(1.03)}}
 .intro .ititle.sky .jp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:800}
+/* 回避ゲージ(HPの下): 区切り=連続回数 */
+.hud .dgb{display:flex;align-items:center;gap:6px;margin-top:5px;--dc:#8ad8ff}
+.hud .dgb .dl{font-size:11px;letter-spacing:.2em;color:#cfe2ff;text-shadow:0 1px 0 #000}
+.hud .dgb .pips{display:flex;gap:4px}
+.hud .dgb .pips i{position:relative;width:34px;height:9px;background:rgba(10,12,28,.85);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transform:skewX(-20deg);overflow:hidden}
+.hud .dgb .pips i b{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,color-mix(in srgb,var(--dc) 55%,#fff),var(--dc));opacity:.55}
+.hud .dgb .pips i.full b{opacity:1;box-shadow:0 0 8px var(--dc)}
+.hud .dgb .pips i.reg b{background:repeating-linear-gradient(90deg,var(--dc) 0 4px,color-mix(in srgb,var(--dc) 40%,#000) 4px 8px);animation:dgreg .6s linear infinite}
+@keyframes dgreg{to{background-position:8px 0}}
+.hud .dgb .pips i.pop{animation:dgpop .3s ease-out}@keyframes dgpop{0%{filter:brightness(2.5)}100%{filter:none}}
+.hud .dgb .dnm{font-size:10px;color:var(--dc);opacity:.85;letter-spacing:.1em}
+.hud .dgb.out .pips i{box-shadow:inset 0 0 0 1px rgba(255,80,90,.8)}.hud .dgb.out .dl{color:#ff8a8a}
+.hud .dgb.deny{animation:dgdeny .35s}@keyframes dgdeny{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.hud .dgb.ctr .dnm::after{content:' 反撃!';color:#fff;text-shadow:0 0 6px var(--dc)}
+body.mobile .hud .dgb .pips i{width:26px;height:8px}
+.wsel .stat .dgs{color:#9ad8ff}.wsel .stat .dgs small{margin-left:6px;color:var(--dim);font-size:11px}

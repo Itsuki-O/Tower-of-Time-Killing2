@@ -11,6 +11,12 @@ function nz(dur: number, f: number, q: number, peak: number, type: BiquadFilterT
 function pad(type: OscillatorType, f: number, dur: number, peak: number, att: number, t = ctx!.currentTime, f1 = f) { const o = ctx!.createOscillator(), g = ctx!.createGain(), fl = ctx!.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.setValueAtTime(peak, t + Math.max(att, dur - 1.2)); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(fl); fl.connect(g); g.connect(seBus); g.connect(rev); o.start(t); o.stop(t + dur + .1); }
 function nzLong(dur: number, f: number, q: number, peak: number, att: number, type: BiquadFilterType = 'lowpass') { const t = ctx!.currentTime; const s = noise(dur + .1), fl = ctx!.createBiquadFilter(), g = ctx!.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(t); s.stop(t + dur + .1); return fl; }
 const SFX: Record<string, () => void> = {
+  dodgel: () => { const f = nz(.14, 1200, 1.5, .2); f.frequency.exponentialRampToValueAtTime(4200, ctx!.currentTime + .12); },
+  dodgeh: () => { const f = nz(.3, 300, 1.2, .35, 'lowpass'); f.frequency.exponentialRampToValueAtTime(1200, ctx!.currentTime + .25); tone('sine', 120, 60, .25, .2); },
+  blinkd: () => { tone('sine', 1600, 3200, .12, .1); nz(.1, 6000, 2, .12, 'highpass'); },
+  denied: () => { tone('square', 140, 110, .14, .1); tone('square', 104, 90, .14, .08, seBus, ctx!.currentTime + .08); },
+  just: () => { const t = ctx!.currentTime; [1318, 1760, 2637].forEach((f, i) => tone('triangle', f, f, .35, .09, seBus, t + i * .04)); nz(.3, 5000, .8, .2, 'highpass'); },
+  regen: () => tone('sine', 1320, 1760, .08, .05),
   step: () => { nz(.06, 520 + Math.random() * 200, 1.4, .1, 'lowpass'); nz(.05, 3200, .8, .025, 'highpass'); },
   leaf: () => nz(.3, 4200, .6, .04, 'highpass'),
   gust: () => { const f = nzLong(3.2, 380, .7, .14, 1.4); f.frequency.linearRampToValueAtTime(900, ctx!.currentTime + 1.6); f.frequency.linearRampToValueAtTime(300, ctx!.currentTime + 3.2); },

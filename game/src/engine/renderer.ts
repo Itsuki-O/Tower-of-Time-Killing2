@@ -20,13 +20,13 @@ export class Renderer {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), Platform.mobile ? 0.55 : 0.7, 0.5, 0.82);
     this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
     // HD-2D風の仕上げ: 上下がぼける(ミニチュア感)・色味・周辺減光
-    this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 1.6 : 2.4 }, uWarm: { value: 1 } },
+    this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 2.0 : 3.0 }, uWarm: { value: 1 }, uSh: { value: new THREE.Vector3(.86, .88, 1.12) }, uHi: { value: new THREE.Vector3(1.08, 1, .88) }, uSat: { value: 1.12 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uWarm;varying vec2 vUv;
-      void main(){float d=abs(vUv.y-uFocus);float k=smoothstep(uBand,uBand+0.3,d)*uBlur;vec3 c=texture2D(tDiffuse,vUv).rgb;
-       if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<12;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/3.5;vec2 o=vec2(cos(a),sin(a))*r*k/uRes;s+=texture2D(tDiffuse,vUv+o).rgb;w+=1.0;}c=s/w;}
-       float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,1.12);
-       c=mix(c,c*vec3(0.86,0.88,1.12),(1.0-smoothstep(0.0,0.45,l))*0.35*uWarm);c=mix(c,c*vec3(1.08,1.0,0.88),smoothstep(0.45,1.0,l)*0.3*uWarm);
+      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uWarm,uSat,uTime;uniform vec3 uSh,uHi;uniform vec4 uHaze;varying vec2 vUv;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){float d=abs(vUv.y-uFocus)*(vUv.y>uFocus?1.0:1.25);float k=smoothstep(uBand,uBand+0.28,d)*uBlur;vec3 c=texture2D(tDiffuse,vUv).rgb;
+       if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<16;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/4.0;vec2 o=vec2(cos(a),sin(a))*r*k/uRes;s+=texture2D(tDiffuse,vUv+o).rgb;w+=1.0;}c=s/w;}
+       c=mix(c,uHaze.rgb,uHaze.a*smoothstep(0.55,1.0,vUv.y)*0.6);float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,uSat);
+       c=mix(c,c*uSh,(1.0-smoothstep(0.0,0.45,l))*0.5*uWarm);c=mix(c,c*uHi,smoothstep(0.4,1.0,l)*0.45*uWarm);c=c*c*(3.0-2.0*c)*0.25+c*0.75;c+=(hh(vUv*uRes+fract(uTime)*91.0)-0.5)*0.025;
        vec2 v=vUv-0.5;v.x*=uRes.x/uRes.y*0.7;c*=1.0-smoothstep(0.35,0.95,length(v))*0.55;
        gl_FragColor=vec4(c,1.0);}` });
     this.comp.addPass(this.hd);
@@ -55,7 +55,7 @@ export class Renderer {
   adapt() { const now = performance.now(); const d = Math.min(100, now - this.last); this.last = now; this.ft = this.ft * .95 + d * .05; this.fT += d; if (!this.auto || this.low || this.fT < 1500) return; this.fT = 0; const pr = this.r.getPixelRatio();
     if (this.ft > 21 && pr > .7) { this.setPR(Math.max(.7, pr * .85)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
   setPR(pr: number) { this.r.setPixelRatio(pr); this.comp.setPixelRatio(pr); this.resize(); }
-  render() { this.adapt(); if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
+  render() { this.adapt(); (this.hd.uniforms.uTime.value as number) += .016; if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
   // ワールド座標→画面座標(ダメージ数字など)
   toScreen(v: THREE.Vector3) { const p = v.clone().project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, vis: p.z < 1 }; }
 }

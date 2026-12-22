@@ -2,6 +2,7 @@
 // 敵の体の動き(ため→振り抜き→戻り)、光源の明滅。どの技も「名前」から形・数・並びを決めるので、同じ系統でも見た目が分かれる。
 import * as THREE from 'three';
 import type { World } from './world';
+import { spriteFlash } from '../engine/sprite';
 import { crack, profOf, arcRibbon, lineRibbon } from './swing';
 
 // 名前 → 0..1 の決まった値(技ごとの個性づけ)
@@ -18,7 +19,7 @@ const FC: Record<Fam, [number, number, number]> = { // 本体・発光・粒
 const glowT = (() => { let t: THREE.Texture | null = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return t = new THREE.CanvasTexture(c); }; })();
 // ---- 光の明滅: 実際の光源を増やすと影の計算が重くなり、端末によっては描画が壊れるので、
 // 床を照らす光の広がり(加算の円)と、宙のにじみで表す ----
-export function lightFlash(W: World, x: number, y: number, z: number, col: number, power: number, dur: number) { const sc = W.R.scene; const c = new THREE.Color(col as any);
+export function lightFlash(W: World, x: number, y: number, z: number, col: number, power: number, dur: number) { const sc = W.R.scene; const c = new THREE.Color(col as any); spriteFlash(x, y, z, c, power, dur);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); floor.rotation.x = -Math.PI / 2; floor.position.set(x, .03, z); floor.renderOrder = 2; const R0 = 3 + power * 2.6; floor.scale.setScalar(R0 * 2); sc.add(floor);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); halo.position.set(x, y, z); halo.scale.setScalar(1.6 + power * 1.2); halo.renderOrder = 8; sc.add(halo);
   W.fx.add({ t: 0, T: dur, objs: [floor, halo], up: (f) => { const k = Math.pow(1 - f.t / f.T, 1.6); (floor.material as THREE.MeshBasicMaterial).opacity = Math.min(1, .35 * power) * k; halo.material.opacity = Math.min(1, .5 * power) * k; } }); }

@@ -10,7 +10,7 @@ import { Input } from '../engine/input';
 import { buildRoom, pillar, portal, Room, wallMat, corridor, sbox, stoneMat, heavyDoor } from '../engine/field';
 import { buildLobbyScene, buildTrainScene, TowerDoor, TrainParts } from './lobby';
 import { Sfx, Bgm , Amb, ambOf } from '../engine/audio';
-import { Actor } from '../engine/sprite';
+import { Actor, spriteRoomLights } from '../engine/sprite';
 import { dummySheet } from '../engine/paint';
 import { UI } from '../ui/ui';
 import { openPerks } from '../ui/buildui';
@@ -23,6 +23,7 @@ import { showResults, showHistory, dpsOverlay, RunInfo } from '../ui/results';
 import { World, Hero, Enemy } from './world';
 import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
 import { decorate } from './decor';
+import { atmos, grade } from '../engine/atmos';
 import { Save } from './save';
 import { Platform } from '../platform';
 import { applySettings } from '../ui/settings';
@@ -80,7 +81,7 @@ export class Game {
   buildLobby() {
     this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
     const trophies = [Save.d.runs > 0, Save.d.bestFloor >= 10, Save.d.bestFloor >= 50, Save.d.hasKey, Save.d.roofClear, Save.d.bestBase >= 50, Save.d.bestBase >= 100, Save.d.bestEndless >= 30, Save.d.kills >= 1000];
-    const P = buildLobbyScene(this.fx, { firstClear: Save.d.roofClear || Save.d.bestFloor >= 100, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.lobbyDoor = P.door; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 5); this.guideA = P.guide;
+    const P = buildLobbyScene(this.fx, { firstClear: Save.d.roofClear || Save.d.bestFloor >= 100, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); atmos(R, 'lobby', this.R, 7.5); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.lobbyDoor = P.door; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 5); this.guideA = P.guide;
     this.spots.push({ x: 0, z: R.z0 + 3.4, r: 2.8, label: '塔へ挑む', act: async () => { const D = (Save.d as any).suspend; if (D) { const c = await this.ui.dialog('中断した挑戦', [`${this.floorLabelOf(D.run)}で中断した挑戦がある。`, '続きから再開する?'], ['続きから再開', '新しく挑む(中断した挑戦は結果に残して終える)', 'やめる']); if (c === 0) { this.busy = true; Sfx.play('door'); await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.resumeRun(); return; } if (c === 1) { const H2 = ((Save.d as any).hist ||= []); H2.unshift({ s: D.combat, info: { kind: D.run.kind, reason: '中断のまま終了', floor: this.floorLabelOf(D.run), room: '', label: '塔の挑戦' } }); delete (Save.d as any).suspend; Save.write(); } else return; } this.askEnter(); } });
     this.spots.push({ x: 10.6, z: -2.8, r: 1.9, label: 'エンドレスの門', act: async () => { if (!Save.d.roofClear && Save.d.bestFloor < 100) { this.ui.dialog('封じられた門', ['石の輪は地に落ち、鎖で縛られている。', '塔の頂にたどり着いた者だけが、この門を目覚めさせられるらしい。']); return; } const c = await this.ui.dialog('エンドレスの門', ['石の輪が静かに回り、終わりのない塔へ続く渦が開いている。', `5層ごとにテーマが変わり、敵はどこまでも強くなる。最高記録: ${Save.d.bestEndless}層`, '渦に飛びこむ?'], ['飛びこむ', 'やめておく']); if (c === 0 && await this.chooseWeapon()) this.enterTower('endless'); } });
     this.spots.push({ x: -10.5, z: -1.2, r: 1.9, label: '地下への階段', act: async () => { if (!Save.d.hasKey) { this.ui.dialog('封じられた階段', ['鉄格子の上で、紫の封印がゆっくり回っている。', '錠前がついている。鍵があれば開きそうだ。']); return; } const c = await this.ui.dialog('地下への階段', ['封印は解けている。冷たい風が下から吹き上がってくる。', `地下は塔の影。敵は見慣れた姿でも、ずっと強い。最高記録: 地下${Save.d.bestBase}層`, '地下へ降りる?'], ['降りる', 'やめておく']); if (c === 0 && await this.chooseWeapon()) this.enterTower('basement'); } });
@@ -93,7 +94,7 @@ export class Game {
   buildTraining() {
     this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
     const names: Record<string, string> = {}; for (const w of WEAPONS) names[w.id] = w.name;
-    const P = buildTrainScene(this.fx, names, ownedWeapons(Save.d.weapons).map(w => w.id)); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
+    const P = buildTrainScene(this.fx, names, ownedWeapons(Save.d.weapons).map(w => w.id)); const R = P.R; this.W.room = R; this.R.scene.add(R.group); atmos(R, 'train', this.R, 5); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
     for (const [x, z] of [[-7.6, -1.8], [-4.4, -3.4], [-6.8, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練の的', sheet: 'dummy', hp: 99999, atk: 0, spd: 0, r: .55, scale: .82, ai: 'static', moves: [], col: 0xffe0a0, sp: 0 } as any, x, z); this.W.enemies.push(d); R.cols.push({ x0: x - .4, x1: x + .4, z0: z - .3, z1: z + .3 }); }
     for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
     for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'のビルドを組む', when: () => this.W.hero.w.id === r.id, act: () => this.openBuildPanel(r.id) });
@@ -164,7 +165,7 @@ export class Game {
     this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); (this.R as any).bloom0 ??= this.R.bloom.strength; this.R.bloom.strength = roof ? .22 : (this.R as any).bloom0; this.R.bloom.threshold = roof ? .95 : .82; this.R.scene.fog = roof ? new THREE.Fog(0xaac6e6, 200, 1300) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
     this.R.cam.far = roof ? 1400 : 950; this.R.cam.updateProjectionMatrix();
     if (roof) { (R as any).circle = { cx: 0, cz: (R.z0 + R.z1) / 2, r: 18.5 }; R.group.children[0].visible = false; }
-    decorate(R, roof ? 'summit' : B.id, this.fx, big, roof);
+    decorate(R, roof ? 'summit' : B.id, this.fx, big, roof); if (!roof) atmos(R, this.run.kind === 'basement' ? 'crumble' : B.id, this.R); else { grade(this.R, null); spriteRoomLights(new THREE.Color(1, 1, 1), new THREE.Color(.25, .25, .22), []); }
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
     if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const hd = heavyDoor(R, 0, R.z0 + .7, 3.4, 4.4, shadow ? 0x9a5aff : 0xa88bff); R.door = { x: 0, z: R.z0 + 1.6, open: false, heavy: hd, mesh: hd.group }; }
     else R.door = undefined as any;

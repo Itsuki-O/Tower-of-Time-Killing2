@@ -5,7 +5,7 @@ import { TREE, TNode, BRANCHES } from '../game/startree';
 import { Sfx } from '../engine/audio';
 import { skillGlyph } from './ui';
 import { Platform } from '../platform';
-import { stoneURL } from './treecard';
+import { stoneURL, orbURL } from './treecard';
 let _st = false; export function ensureStone() { if (_st) return; _st = true; document.documentElement.style.setProperty('--stone', `url(${stoneURL()})`); }
 
 type Cand = { tree: 'c' | 'w'; n: TNode | WNode; s: number };
@@ -27,7 +27,7 @@ export function showPick(w: string, list: Cand[], o: { onDone: () => void; onTre
   const nm = (c: Cand) => c.tree === 'c' ? (c.n as TNode).name : ((c.n as WNode).k === 'ougi' ? (c.n as WNode).name || (c.n as WNode).n : (c.n as WNode).n);
   const desc = (c: Cand) => c.tree === 'c' ? (c.n as TNode).desc : (c.n as WNode).d;
   const draw = () => { el.innerHTML = `<div class="pk"><h2>強化をひとつ選ぶ</h2><div class="sub">空きSP 共通 <b>${Build.cfree()}</b> ・ ${wname} <b>${Build.free(w)}</b> ― 時間は止まっています</div>
-    <div class="cards">${list.map((c, i) => { const n: any = c.n; const g = c.tree === 'w' && (n.k === 'skill' || n.k === 'ougi') ? skillGlyph(n.k === 'ougi' ? { ...n, k: 'ougi' } : n, col(c)) : ''; return `<button class="card ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${col(c)}">${Platform.mobile ? '' : `<i class="no">${i + 1}</i>`}<small class="kd">${kind(c)}</small>${g ? `<span class="gl">${g}</span>` : '<span class="gl dot"></span>'}<b>${nm(c)}</b><p>${desc(c)}</p><span class="cs">${c.n.cost} SP</span></button>`; }).join('')}</div>
+    <div class="cards">${list.map((c, i) => { const n: any = c.n; const g = c.tree === 'w' && (n.k === 'skill' || n.k === 'ougi') ? skillGlyph(n.k === 'ougi' ? { ...n, k: 'ougi' } : n, col(c)) : ''; return `<button class="card ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${col(c)}">${Platform.mobile ? '' : `<i class="no">${i + 1}</i>`}<small class="kd">${kind(c)}</small>${g ? `<span class="gl">${g}</span>` : `<span class="gl orb"><img src="${orbURL(col(c), 'avail', n.kind === 'key' || n.k === 'key' || n.k === 'oup')}"></span>`}<b>${nm(c)}</b><p>${desc(c)}</p><span class="cs">${c.n.cost} SP</span></button>`; }).join('')}</div>
     <div class="bts"><button data-p="later">あとで(SPを残す)${Platform.mobile ? '' : ' [Esc]'}</button><button data-p="tree">ツリーで選ぶ${Platform.mobile ? '' : ' [Tab]'}</button></div></div>`; };
   draw(); document.body.appendChild(el); Sfx.play('ui');
   const close = () => { if (done) return; done = true; removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 220); };

@@ -65,8 +65,8 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); drawBack(g, W, H, ox, oy, zoom, t, '#ffb46a');
     const [cx, cy] = S(0, 0);
     // 道(かたまり)ごとの帯と名前
-    for (const B of T.lanes) { const f = T.map.get(B.first); if (!f) continue; const nm = f.b === -3 ? '流派' : f.b === -2 ? '回避の型' : f.b === -4 ? '改造' : (T.br[f.b]?.n || '') + 'の道'; const c = colOf(f); const [x0, ya] = S(f.x - 70, B.y0 - 50), [x1, yb] = S(2600, B.y1 + 50); g.fillStyle = hex2(c, .06); g.fillRect(x0, ya, x1 - x0, yb - ya); g.fillStyle = hex2(c, .5); g.fillRect(x0, ya, 3, yb - ya);
-      const [lx, ly] = S(f.x - 64, B.y0 - 40); g.font = `700 ${Math.max(10, 18 * zoom)}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(nm, lx + 8, ly); }
+    for (const B of T.lanes) { const f = T.map.get(B.first); if (!f) continue; const nm = f.b === -3 ? '流派' : f.b === -2 ? '回避の型' : f.b === -4 ? '改造' : (T.br[f.b]?.n || '') + 'の道'; const c = colOf(f); const [x0, ya] = S(f.x - 70, B.y0 - 68), [x1, yb] = S(2600, B.y1 + 50); g.fillStyle = hex2(c, .06); g.fillRect(x0, ya, x1 - x0, yb - ya); g.fillStyle = hex2(c, .5); g.fillRect(x0, ya, 3, yb - ya);
+      const [lx, ly] = S(f.x - 64, B.y0 - 58); g.font = `700 ${Math.max(10, 18 * zoom)}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(nm, lx + 8, ly); }
     // つながり(直角)
     for (const n of T.nodes) for (const r of n.req) { const p = T.map.get(r); if (!p) continue; const [x1, y1] = S(p.x, p.y), [x2, y2] = S(n.x, n.y); link(g, x1, y1, x2, y2, zoom, owned(n) ? 'own' : av(n) ? 'avail' : 'lock', colOf(n), t, COLW); }
     // 項目

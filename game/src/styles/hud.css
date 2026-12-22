@@ -563,19 +563,24 @@ body.mobile .bossintro .ti{top:auto;bottom:14vh;left:5%}body.mobile .bossintro .
 .pickm .card .cs{position:absolute;right:10px;bottom:8px;font-size:13px;color:#ffe6a0}
 .pickm .bts{display:flex;justify-content:center;gap:12px;margin-top:16px}.pickm .bts button{padding:8px 18px;background:rgba(20,22,50,.9);border:1px solid rgba(255,255,255,.25);color:#dfe4ff;font-family:inherit;cursor:pointer}
 body.mobile .pickm .card{min-height:0;padding:10px 8px 24px}body.mobile .pickm .card p{font-size:10px}body.mobile .pickm .card .gl svg{width:36px;height:36px}body.mobile .pickm h2{font-size:20px}body.mobile .pickm .sub{margin:2px 0 8px}
-/* HD-2Dの重厚感: 石の板・青銅と金の縁・彫った金文字 */
-:root{--bronze:linear-gradient(135deg,#d8b880,#7a5a34 45%,#3a2a18);--goldtx:linear-gradient(180deg,#fff4c8,#f2c66a 55%,#a8742a)}
-.pickm{background:radial-gradient(ellipse at center,rgba(20,14,8,.55),rgba(4,3,2,.92))}
+/* HD-2D: 夜空のガラス板に金の飾り枠(強化ツリー・強化選択・ビルド) */
+:root{--goldtx:linear-gradient(180deg,#fff4c8,#f2c66a 55%,#a8742a);--navy:linear-gradient(180deg,rgba(18,22,58,.92),rgba(6,8,26,.95));--gframe:inset 0 0 0 1px #3a2a10,inset 0 0 0 2px #c8a050,inset 0 0 0 3px #3a2a10,inset 0 0 0 6px rgba(242,198,106,.10),0 12px 36px rgba(0,0,10,.75)}
+.pickm{background:radial-gradient(ellipse at center,rgba(10,14,40,.55),rgba(2,3,12,.92)),var(--stone) center/cover}
 .pickm h2,.tree .top b,.perks h3,.wbside h4{background:var(--goldtx);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none;filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 10px rgba(255,190,90,.35))}
-.pickm .card{background:linear-gradient(180deg,rgba(40,34,30,.55),rgba(10,8,8,.8)),var(--stone,#2a262e);background-size:auto,256px;box-shadow:inset 0 0 0 2px #2a1e12,inset 0 0 0 4px #b89058,inset 0 0 0 5px #3a2a18,inset 0 4px 0 5px var(--c),inset 0 -30px 40px rgba(0,0,0,.55),0 10px 24px rgba(0,0,0,.7)}
-.pickm .card.sel,.pickm .card:hover{box-shadow:inset 0 0 0 2px #2a1e12,inset 0 0 0 4px #f2c66a,inset 0 0 0 5px #3a2a18,inset 0 4px 0 5px var(--c),inset 0 -30px 40px rgba(0,0,0,.45),0 0 30px rgba(255,190,90,.45),0 14px 28px rgba(0,0,0,.8)}
+.pickm .card{background:var(--navy);box-shadow:var(--gframe);position:relative}
+.pickm .card::before,.pickm .card::after,.tree .side::before,.wbside::before{content:"";position:absolute;width:22px;height:22px;border:2px solid #f2c66a;pointer-events:none;filter:drop-shadow(0 0 4px rgba(242,198,106,.6))}
+.pickm .card::before,.tree .side::before,.wbside::before{left:4px;top:4px;border-right:none;border-bottom:none}.pickm .card::after{right:4px;bottom:4px;border-left:none;border-top:none}
+.pickm .card.sel,.pickm .card:hover{box-shadow:inset 0 0 0 1px #3a2a10,inset 0 0 0 2px #ffe08a,inset 0 0 0 3px #3a2a10,inset 0 0 40px rgba(90,140,255,.25),0 0 30px rgba(120,170,255,.4),0 14px 36px rgba(0,0,10,.8)}
 .pickm .card b{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#ffe9b8;text-shadow:0 2px 0 #000}
-.pickm .card .kd{background:rgba(0,0,0,.45);padding:2px 8px;box-shadow:inset 0 0 0 1px rgba(200,160,100,.35)}
-.pickm .card .gl.dot{background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--c) 60%,#fff 10%),#140e0a 75%);box-shadow:inset 0 0 0 2px #b89058,0 3px 6px rgba(0,0,0,.6)}
-.pickm .bts button{background:linear-gradient(180deg,#3a2c1e,#1a120c);border:none;box-shadow:inset 0 0 0 1px #b89058,0 3px 8px rgba(0,0,0,.6);color:#f2e2c0}
-.tree .side,.wbside{background:linear-gradient(180deg,rgba(34,28,24,.9),rgba(14,10,8,.94)),var(--stone,#2a262e)!important;box-shadow:inset 0 0 0 2px #2a1e12,inset 0 0 0 4px #9a7448,inset 0 0 40px rgba(0,0,0,.6),0 10px 30px rgba(0,0,0,.7)!important;border:none!important}
+.pickm .card .kd{background:rgba(0,0,0,.45);padding:2px 8px;box-shadow:inset 0 0 0 1px rgba(200,160,100,.45);color:#f2d8a0}
+.pickm .card .gl.orb{background:none;border:none;box-shadow:none;width:84px;height:84px}.pickm .card .gl.orb img{width:100%;height:100%;image-rendering:auto;filter:drop-shadow(0 0 10px rgba(110,160,255,.5))}
+.pickm .bts button{background:linear-gradient(180deg,#1a2050,#0a0c26);border:none;box-shadow:inset 0 0 0 1px #c8a050,0 3px 8px rgba(0,0,0,.6);color:#f2e2c0}
+.tree .side,.wbside{position:relative;background:var(--navy)!important;box-shadow:var(--gframe)!important;border:none!important}
 .tree .side h3{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
-.tree .top .btn,.tree .close{background:linear-gradient(180deg,#3a2c1e,#1a120c)!important;box-shadow:inset 0 0 0 1px #b89058,0 3px 8px rgba(0,0,0,.6)!important;border:none!important;color:#f2e2c0!important}
-.perks .panel{background:linear-gradient(180deg,rgba(30,24,20,.96),rgba(12,9,8,.97)),var(--stone,#2a262e)!important;box-shadow:inset 0 0 0 2px #2a1e12,inset 0 0 0 4px #9a7448,inset 0 0 0 5px #2a1e12,0 20px 50px rgba(0,0,0,.8)!important}
-.build .btabs button{background:linear-gradient(180deg,#2e241a,#141010)!important;color:#d8c8a8!important;box-shadow:inset 0 0 0 1px rgba(184,144,88,.5)}.build .btabs button.on{background:linear-gradient(180deg,#5a4428,#2a1e12)!important;color:#ffe9b8!important;box-shadow:inset 0 0 0 1px #f2c66a,inset 0 -3px 0 #f2c66a}
-.bmeter{background:linear-gradient(180deg,rgba(30,24,18,.9),rgba(12,10,8,.9))!important;box-shadow:inset 0 0 0 1px #9a7448,inset 0 0 20px rgba(0,0,0,.6)!important}
+.tree .top{background:linear-gradient(180deg,rgba(4,6,20,.85),rgba(4,6,20,0))}
+.tree .top .btn,.tree .close{background:linear-gradient(180deg,#1a2050,#0a0c26)!important;box-shadow:inset 0 0 0 1px #c8a050,0 3px 8px rgba(0,0,0,.6)!important;border:none!important;color:#f2e2c0!important}
+.tree .legend.lg2{background:var(--navy);box-shadow:var(--gframe);padding:10px 16px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;left:16px;bottom:16px}
+.tree .legend.lg2 span{display:flex;align-items:center;gap:8px;color:#e8e0c8;font-size:13px}.tree .legend.lg2 img{width:26px;height:26px}.tree .legend.lg2 em{font-style:normal;font-size:11px;color:#8a92b8}
+.perks .panel{background:var(--navy)!important;box-shadow:var(--gframe)!important}
+.build .btabs button{background:linear-gradient(180deg,#141a44,#080a20)!important;color:#c8d0f0!important;box-shadow:inset 0 0 0 1px rgba(200,160,80,.5)}.build .btabs button.on{background:linear-gradient(180deg,#2a3270,#121640)!important;color:#ffe9b8!important;box-shadow:inset 0 0 0 1px #f2c66a,inset 0 -3px 0 #f2c66a}
+.bmeter{background:var(--navy)!important;box-shadow:var(--gframe)!important}

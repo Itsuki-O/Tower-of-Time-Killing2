@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VS, MIST_FS, MISTCOL_FS, SLASH_FS, SHOCK_FS, INK_FS } from './shaders';
 import { Renderer } from './renderer';
+import { spriteLightTick } from './sprite';
 // 粒子(加算合成の光の粒): 1つのPointsでまとめて描く
 const MAXP = 2000;
 class Particles {
@@ -110,5 +111,5 @@ export class FX {
   // 地面から突き上げる一撃(連鎖・輪の攻撃)
   pillarHit(x: number, z: number, r: number, col: number) { this.shock(x, z, r, col); const c = new THREE.Color(col); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; this.p.emit({ x: x + Math.cos(a) * r * .5, y: .1, z: z + Math.sin(a) * r * .5, vy: 5 + Math.random() * 4, c, s: .3 + Math.random() * .2, life: .45, drag: .5 }); } }
   dmg(x: number, y: number, z: number, v: number, kind = '') { const s = this.R.toScreen(new THREE.Vector3(x, y, z)); if (!s.vis) return; const el = document.createElement('div'); el.className = 'dmg ' + kind; el.textContent = String(Math.round(v)); el.style.left = (s.x + (Math.random() - .5) * 24) + 'px'; el.style.top = s.y + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 820); }
-  update(dt: number) { this.time += dt; this.p.update(dt); for (let i = this.list.length - 1; i >= 0; i--) { const f = this.list[i]; f.t += dt; f.up(f, dt); if (f.t >= f.T) { for (const o of f.objs) { o.parent?.remove(o); const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); } this.list.splice(i, 1); } } }
+  update(dt: number) { this.time += dt; this.p.update(dt); spriteLightTick(dt); for (let i = this.list.length - 1; i >= 0; i--) { const f = this.list[i]; f.t += dt; f.up(f, dt); if (f.t >= f.T) { for (const o of f.objs) { o.parent?.remove(o); const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); } this.list.splice(i, 1); } } }
 }

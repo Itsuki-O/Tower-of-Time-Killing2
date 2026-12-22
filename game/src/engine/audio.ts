@@ -23,6 +23,13 @@ const SFX: Record<string, () => void> = {
   dodge: () => { const f = nz(.2, 600, 1.5, .25); f.frequency.exponentialRampToValueAtTime(2600, ctx!.currentTime + .18); },
   unlock: () => { const t = ctx!.currentTime; [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, .5, .14, seBus, t + i * .06)); nz(.6, 5000, .5, .12, 'highpass'); },
   ui: () => tone('sine', 880, 1100, .06, .08), ok: () => { tone('triangle', 660, 660, .1, .1); tone('triangle', 990, 990, .14, .08, seBus, ctx!.currentTime + .07); },
+  skill: () => { const f = nz(.25, 1200, 1.4, .35); f.frequency.exponentialRampToValueAtTime(3600, ctx!.currentTime + .22); tone('triangle', 520, 1040, .22, .12); },
+  beam: () => { tone('sawtooth', 220, 880, .3, .12); nz(.35, 2400, .8, .3); },
+  shoot: () => { tone('triangle', 1400, 500, .12, .1); nz(.07, 4000, 1, .12); },
+  zap: () => { nz(.1, 5000, 3, .3); tone('square', 1800, 600, .08, .06); },
+  ougi: () => { const t = ctx!.currentTime; nz(1.6, 300, .6, .6, 'lowpass'); tone('sawtooth', 70, 35, 1.4, .3); [392, 523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f * 1.01, 1.2, .12, seBus, t + .1 + i * .05)); nz(1.2, 6000, .4, .2, 'highpass', t + .2); },
+  cut: () => { nz(.4, 2800, .6, .5); tone('triangle', 1320, 2640, .3, .12); },
+  fall: () => { nz(.9, 220, .5, .6, 'lowpass'); tone('sine', 120, 40, .9, .35); },
   door: () => { tone('sine', 220, 440, 1.2, .15); tone('sine', 330, 660, 1.2, .1); nz(1, 1500, .5, .1, 'highpass'); },
 };
 export const Sfx = { play(k: string) { if (!ctx) return; try { SFX[k]?.(); } catch { } }, unlock() { init(); ctx!.resume(); vol(); Bgm.resume(); }, vol };

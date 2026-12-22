@@ -1,5 +1,5 @@
 // キーボード・マウス・タッチを1つの入力にまとめる
-export const KEYDEF: Record<string, string> = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', dodge: 'Space', act: 'KeyE', tree: 'Tab', menu: 'KeyP' };
+export const KEYDEF: Record<string, string> = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', dodge: 'Space', act: 'KeyE', tree: 'Tab', menu: 'KeyP', sk1: 'KeyU', sk2: 'KeyI', sk3: 'KeyO', sk4: 'KeyL', ougi: 'KeyH' };
 export const Input = {
   K: { ...KEYDEF } as Record<string, string>,
   keys: new Set<string>(), pressed: new Set<string>(), mx: 0, my: 0, stick: { x: 0, y: 0 }, btn: new Set<string>(), btnPressed: new Set<string>(), mouseDown: false, mousePressed: false, enabled: true,

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VS, MIST_FS, MISTCOL_FS, SLASH_FS, SHOCK_FS } from './shaders';
+import { VS, MIST_FS, MISTCOL_FS, SLASH_FS, SHOCK_FS, INK_FS } from './shaders';
 import { Renderer } from './renderer';
 // 粒子(加算合成の光の粒): 1つのPointsでまとめて描く
 const MAXP = 2000;
@@ -44,6 +44,11 @@ export class FX {
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .2, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } });
   }
+  // 墨の筆跡(普通の合成で暗く残る)
+  ink(x: number, y: number, z: number, ang: number, arc: number, r: number, col = 0x0c0c16) {
+    const geo = new THREE.RingGeometry(r * .3, r, 48, 1); const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uCol: { value: new THREE.Color(col) }, uA0: { value: -ang - arc / 2 }, uAL: { value: arc }, uR0: { value: r * .3 }, uR1: { value: r }, uW: { value: 1 } }, vertexShader: VS, fragmentShader: INK_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
+    this.add({ t: 0, T: .75, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
   shock(x: number, z: number, r: number, col: number) { const me = this.plane(SHOCK_FS, { uCol: { value: new THREE.Color(col) } }); me.rotation.x = -Math.PI / 2; me.position.set(x, .07, z); me.scale.setScalar(r * 2.4); this.add({ t: 0, T: .45, objs: [me], up: (f) => { const m = me.material as THREE.ShaderMaterial; m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
   sparks(x: number, y: number, z: number, col: number, n = 10, spd = 6) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2; this.p.emit({ x, y, z, vx: Math.cos(a) * spd * Math.random(), vy: Math.sin(e) * spd * .8, vz: Math.sin(a) * spd * Math.random(), c: c.clone().lerp(new THREE.Color(1, 1, 1), Math.random() * .6), s: .22 + Math.random() * .2, life: .25 + Math.random() * .3, g: 9, drag: 3 }); } }
   // 撃破: 白く光る→溶けて消える(縁が光る)→魂の光が昇る→欠片とコイン

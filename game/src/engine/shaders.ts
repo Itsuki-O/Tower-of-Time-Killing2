@@ -31,3 +31,10 @@ void main(){float edge;vec2 d=vUv-0.5;if(uShape<0.5){edge=1.0-length(d)*2.0;}els
  float rim=smoothstep(0.1,0.0,edge);float st=step(0.55,fract((vW.x+vW.z)*1.3-uT*1.6));float fillEdge=uShape<0.5?1.0-length(d)*2.0:vUv.y;float fill=step(1.0-uP,1.0-fillEdge*0.0)*0.0;
  float inner=uShape<0.5?step(length(d)*2.0,uP):step(vUv.y,uP);float fl=smoothstep(0.85,1.0,uP);vec3 c=mix(uCol,vec3(1.0),rim*0.4+fl*0.5);
  float a=(0.08+0.1*st+0.85*rim)*0.9+inner*(0.28+0.2*fbm(vW.xz*1.5+uT));gl_FragColor=vec4(c*(1.0+rim),clamp(a,0.0,1.0));}`;
+
+// 墨の筆跡: 縁がかすれて、少し残る
+export const INK_FS = `uniform vec3 uCol;uniform float uT,uP,uA0,uAL,uR0,uR1,uW;varying vec3 vL;${NOISE}
+void main(){float r=length(vL.xy);float a=atan(vL.y,vL.x);float t=fract((a-uA0)/6.28318);if(t>uAL/6.28318)discard;t=t/(uAL/6.28318);float head=min(1.0,uP*3.0);if(t>head)discard;
+ float rr=(r-uR0)/(uR1-uR0);float w=0.5+0.5*sin(t*3.14159);float c0=0.5-w*0.42,c1=0.5+w*0.42;float n=fbm(vec2(t*14.0,rr*9.0));float dry=fbm(vec2(t*40.0,rr*2.0));
+ float m=smoothstep(c0-0.06,c0+0.02,rr+n*0.12)*smoothstep(c1+0.06,c1-0.02,rr-n*0.12);m*=step(0.28+t*0.35,dry+0.5);float fade=1.0-smoothstep(0.55,1.0,uP);
+ gl_FragColor=vec4(uCol*(0.6+0.4*n),m*0.92*fade);}`;

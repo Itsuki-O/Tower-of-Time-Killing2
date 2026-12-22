@@ -8,7 +8,7 @@ vec3 hsv2rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(1.,2./3.,1./3.))*6.-3.);return 
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 uv=vUv;if(uFlip>0.5)uv.x=1.0-uv.x;vec4 c=texture2D(map,vec2(uRect.x+uv.x*uRect.z,uRect.y+uv.y*uRect.w));if(c.a<0.5)discard;
- vec3 base=c.rgb;if(uHue.w>0.5){vec3 h=rgb2hsv(base);if(uHue.w>1.5){float keep=smoothstep(0.05,0.25,h.y);h.x=mix(h.x,uHue.x,keep);h.y=min(1.,mix(h.y,max(h.y,0.35),keep)*uHue.y);}else{h.x=fract(h.x+uHue.x);h.y=min(1.,h.y*uHue.y);}h.z*=uHue.z;base=hsv2rgb(h);}
+ vec3 base=c.rgb;if(uHue.w>2.5){vec3 h=rgb2hsv(base);float skin=step(h.x,0.11)+step(0.97,h.x);skin=clamp(skin,0.,1.)*step(h.y,0.62)*step(0.45,h.z);float gold=step(0.095,h.x)*step(h.x,0.17)*step(0.42,h.y);float keep=smoothstep(0.06,0.2,h.y)*(1.-max(skin,gold));if(uHue.w>3.5)h.x=mix(h.x,uHue.x,keep);else h.x=fract(h.x+uHue.x*keep);h.y=min(1.,mix(h.y,h.y*uHue.y,keep));h.z*=mix(1.,uHue.z,keep);base=hsv2rgb(h);}else if(uHue.w>0.5){vec3 h=rgb2hsv(base);if(uHue.w>1.5){float keep=smoothstep(0.05,0.25,h.y);h.x=mix(h.x,uHue.x,keep);h.y=min(1.,mix(h.y,max(h.y,0.35),keep)*uHue.y);}else{h.x=fract(h.x+uHue.x);h.y=min(1.,h.y*uHue.y);}h.z*=uHue.z;base=hsv2rgb(h);}
  vec3 col=base*uLight*uTint;col=mix(col,uFlashCol,uFlash);
  float n=vn(vUv*vec2(18.0,26.0));
  if(uDissolve>0.0){float t=n*0.85+vUv.y*0.15;if(t<uDissolve)discard;float e=smoothstep(uDissolve+0.08,uDissolve,t);col=mix(col,uEdgeCol*2.2,e);}

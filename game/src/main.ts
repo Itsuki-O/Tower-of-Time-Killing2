@@ -11,5 +11,5 @@ Platform.init();
 const game = new Game();
 import('./updater').then(({ Updater }) => { Updater.start(() => game.mode); (window as any).UPD = Updater; setInterval(() => Updater.tick(), 1000); });
 (window as any).GAME = game;
-import('./engine/assets').then(m => (window as any).ASSETS = m.Assets); import('./game/save').then(m => (window as any).SAVE = m.Save);
+import('./engine/assets').then(m => (window as any).ASSETS = m.Assets); import('./game/save').then(m => (window as any).SAVE = m.Save); import('./game/wtree').then(m => (window as any).WTR = m.WT);
 game.boot();

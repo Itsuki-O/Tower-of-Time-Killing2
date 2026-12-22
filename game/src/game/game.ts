@@ -1,3 +1,5 @@
+import { WT } from './wtree';
+import { Ach } from './ach';
 import { playIntro } from '../ui/intro';
 import * as THREE from 'three';
 import { Renderer } from '../engine/renderer';
@@ -24,6 +26,7 @@ export class Game {
   async boot() {
     Input.init(); Save.load(); Object.assign(Input.K, Save.d.settings.keys || {}); applySettings();
     const load = document.createElement('div'); load.className = 'title'; load.innerHTML = `<div class="press" style="animation:none">読み込み中… <span id="ldp">0</span>%</div>`; document.body.appendChild(load);
+    await WT.load(import.meta.env.BASE_URL);
     await Assets.init(p => { (document.getElementById('ldp') as HTMLElement).textContent = String(Math.round(p * 100)); }); load.remove();
     this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); this.W = new World(this.R, this.fx, this.ui);
     const vg = document.createElement('div'); vg.className = 'vignette'; document.body.appendChild(vg);
@@ -70,7 +73,7 @@ export class Game {
   }
   async askEnter() { const c = await this.ui.dialog('塔の入口', ['重い扉の向こうに、果てしない階段が続いている。', '塔に挑む?'], ['挑む', 'まだ準備する']); if (c !== 0) return; if (!(await this.chooseWeapon())) return; this.busy = true; Sfx.play('door'); this.R.shake = .25; await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.enterTower(); }
   enterLobby(fromTitle = false) {
-    this.ui.wipe(() => { this.mode = 'lobby'; this.buildLobby(); const H = this.W.hero; H.x = 0; H.z = 4; H.state = 'free'; H.hp = H.maxHp; H.lock = false; H.refresh(); if (!this.ui.hud) this.ui.makeHud(); this.ui.hud.style.display = ''; this.ui.setFloor('拠点ロビー', '塔の入口'); this.ui.setBoss(null); this.setPet(null); this.R.follow(H.x, H.z, 1, true); Bgm.play('lobby'); }).then(() => { if (fromTitle) this.ui.banner('拠点ロビー', 'THE ENTRANCE HALL'); });
+    this.ui.wipe(() => { this.mode = 'lobby'; this.buildLobby(); const H = this.W.hero; H.x = 0; H.z = 4; H.state = 'free'; H.hp = H.maxHp; H.lock = false; H.refresh(); if (!this.ui.hud) this.ui.makeHud(); this.ui.hud.style.display = ''; this.ui.setFloor('拠点ロビー', Save.d.title ? '称号「' + Save.d.title + '」' : '塔の入口'); this.ui.setBoss(null); this.setPet(null); this.R.follow(H.x, H.z, 1, true); Bgm.play('lobby'); }).then(() => { if (fromTitle) this.ui.banner('拠点ロビー', 'THE ENTRANCE HALL'); });
   }
   // ---------- 塔(通常・地下・エンドレス・屋上) ----------
   run = { kind: 'tower' as 'tower' | 'basement' | 'endless', floor: 1, room: 0, rooms: 3 };
@@ -166,19 +169,20 @@ export class Game {
   openDoor(silent = false) { const D = this.W.room.door; if (!D || D.open) return; D.open = true; D.mat.uniforms.uOn.value = 1; if (!silent) { this.fx.pillar(D.x, D.z - .6, 0xa88bff); Sfx.play('door'); this.ui.toast('奥の門が開いた'); } }
   closeDoor() { const D = this.W.room.door; if (!D) return; D.open = false; D.mat.uniforms.uOn.value = 0; }
   onKill(e: Enemy) {
-    if (e.d.id === 'dummy') return; Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const gain = Math.max(1, Math.round(e.d.sp * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); Save.d.sp += gain; Save.write();
+    if (e.d.id === 'dummy') return; Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const gain = Math.max(1, Math.round(e.d.sp * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); Save.d.sp += gain; WT.addPts(this.W.hero.w.id, e.boss ? 6 : (e.d.tier || 0) >= 2 ? 2 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (e.boss) this.W.stat('boss', 1); Save.write();
     if (this.mode !== 'tower') return; if (e.parentSummon) return; this.waveLeft--;
-    if (e.boss && this.isGuardRoom()) { this.W.enemies.forEach(x => { if (x !== e && x.state !== 'dying') x.die(); }); this.ui.setBoss(null); setTimeout(() => this.guardDown(e), 1300); return; }
+    if (e.boss && this.isGuardRoom()) { this.W.enemies.forEach(x => { if (x !== e && x.state !== 'dying') x.die(); }); this.ui.setBoss(null); const roof = this.run.kind === 'tower' && this.run.floor > 100; e.quiet = roof; e.fallDir = e.x > this.W.hero.x ? -1 : 1; this.R.focus = { x: e.x, z: e.z, zoom: (this.R.fixed?.zoom || 1) * (roof ? .7 : .62), k: 0, tk: 1 }; if (!roof) { this.slowmo = 1.1; this.fx.flash(.8); } this.W.hero.inv = 99; setTimeout(() => this.guardDown(e), roof ? 6200 : 3800); return; }
     const alive = this.W.enemies.filter(x => x.state !== 'dying' && x !== e && !x.parentSummon).length;
     if (alive === 0 && this.waveLeft <= 0 && !this.cleared) { const plan = this.floorPlan(this.run.floor); const room = plan.rooms[this.run.room]; if (!this.trial && room && this.waveIdx < room.waves.length - 1) { this.waveIdx++; setTimeout(() => this.spawnWave(), 900); } else setTimeout(() => this.roomClear(), 600); }
   }
   // 層の主を倒した: ごほうび(武器・鍵・回復)と次の層へ
-  slowmo = 0; stairs: { x: number; z: number; ready: boolean } | null = null;
+  achT = 3; slowmo = 0; stairs: { x: number; z: number; ready: boolean } | null = null;
   // 主を倒した: ゆっくり → 白い閃光 → 光の柱と破片 → 「撃破」。屋上だけは静かに。
   async guardDown(e: Enemy) {
     const fl = this.run.floor, H = this.W.hero; this.cleared = true; const roof = this.run.kind === 'tower' && fl > 100; const big = e.d.id === 'g100' || e.d.id === 'bg100' || roof || fl % 10 === 0;
-    if (roof) { this.ui.quiet(); await new Promise(r => setTimeout(r, 2600)); }
-    else { this.slowmo = 1.4; this.fx.flash(.9); this.R.shake = .9; this.ui.defeat(e.d.name, big); for (let i = 0; i < (big ? 6 : 3); i++) setTimeout(() => { this.fx.pillar(e.x + (Math.random() - .5) * 3, e.z + (Math.random() - .5) * 2, e.col); this.fx.shock(e.x, e.z, 3 + i * 1.5, e.col); }, i * 180); await new Promise(r => setTimeout(r, big ? 2600 : 1800)); }
+    if (roof) { this.ui.quiet(); await new Promise(r => setTimeout(r, 2600)); if (this.R.focus) this.R.focus.tk = 0; H.inv = 0; }
+    else { this.ui.defeat(e.d.name, big); await new Promise(r => setTimeout(r, big ? 2200 : 1600)); }
+    if (this.R.focus) this.R.focus.tk = 0; H.inv = 0;
     Bgm.play(roof ? 'rest' : this.biomeOf(fl).bgm || 'dungeon');
     H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .35)); const bonus = Math.round(10 + fl * 2); Save.d.sp += bonus;
     const lines = [roof ? `${e.d.name}は、静かに目を閉じた。` : `${e.d.name}を倒した！`, `強化ポイント +${bonus}・体力が回復した`];
@@ -255,7 +259,8 @@ export class Game {
     if (near && !blocked) { const p = this.R.toScreen(new THREE.Vector3(near.x, 2.6, near.z)); this.ui.prompt(near.label, p.x, p.y); if (Input.hit(Input.K.act, 'act')) { Sfx.play('ui'); this.ui.prompt(null); near.act(); } } else this.ui.prompt(null);
     // ボスの体力
     const b = W.enemies.find(e => e.boss && e.state !== 'rest'); if (b) this.ui.setBoss(b.d.name, b.hp / b.max);
-    if (this.ui.hud) this.ui.updHud(W.hero);
+    this.achT -= dt; if (this.achT <= 0) { this.achT = 1.5; Ach.check(a => this.ui.achToast(a)); }
+    if (this.ui.hud) { this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
     this.R.follow(W.hero.x, W.hero.z, dt); this.fx.update(dt); this.R.render(); Input.endFrame();
   }
   petCd = 0;

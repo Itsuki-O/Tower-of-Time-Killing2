@@ -38,8 +38,10 @@ export class Renderer {
   fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
     for (let i = 0; i < 80; i++) { this.camTarget.set(cx, 0, cz); const o = this.camOff.clone().multiplyScalar(zoom); this.cam.position.set(cx + o.x, o.y, cz + o.z); this.cam.lookAt(cx, .6, cz - 2.6); this.cam.updateMatrixWorld(); let ok = true; for (const p of pts) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.cam); if (Math.abs(v.x) > .97 || v.y > .9 || v.y < -.93) { ok = false; break; } } if (ok) break; zoom += .02; }
     this.fixed = { x: cx, z: cz, zoom, box: [x0, x1, z0, z1, wallH] }; this.zoom = zoom; this.camTarget.set(cx, 0, cz); }
+  focus: { x: number; z: number; zoom: number; k: number; tk: number } | null = null;
   follow(x: number, z: number, dt: number, snap = false) {
     if (this.fixed) { x = this.fixed.x; z = this.fixed.z; this.zoom = this.fixed.zoom; snap = true; }
+    if (this.focus) { const F = this.focus; F.k += (F.tk - F.k) * Math.min(1, dt * 2.5); x += (F.x - x) * F.k; z += (F.z + 1.5 - z) * F.k; this.zoom += (F.zoom - this.zoom) * F.k; if (F.tk === 0 && F.k < .01) this.focus = null; }
     const k = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.camTarget.x += (x - this.camTarget.x) * k; this.camTarget.z += (z - this.camTarget.z) * k;
     const o = this.camOff.clone().multiplyScalar(this.zoom);

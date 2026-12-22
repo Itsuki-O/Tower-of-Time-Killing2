@@ -91,6 +91,7 @@ export class Enemy {
       if (this.leapT >= 1) { this.state = 'rec'; this.t = 0; this.land(m); }
     } else if (this.state === 'rec') { this.vx *= .8; this.vz *= .8; if (this.t > (this.mv?.rec ?? .5)) { this.state = 'chase'; this.t = 0; this.gcd = (this.boss ? .4 : .7) + Math.random() * .5; } }
     else if (this.state === 'stun') { this.vx *= .82; this.vz *= .82; if (this.t > .22) { this.state = 'chase'; this.t = 0; } }
+    else if (this.state === 'dying' && this.boss) { this.bossFall(dt); return; }
     else if (this.state === 'dying') { const p = Math.min(1, this.t / (this.boss ? 1.4 : .65)); this.a.mat.uniforms.uDissolve.value = p; this.a.mat.uniforms.uFlash.value = Math.max(0, .9 - p * 2); if (this.boss && Math.random() < .5) { W.fx.sparks(this.x + (Math.random() - .5) * 2, 1 + Math.random() * 2, this.z, this.col, 4, 5); } if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } }
     if (this.state !== 'dying' && this.state !== 'spawn' && this.state !== 'leap') { const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, this.d.r * .8); }
     this.a.update(dt); this.a.place(this.x, this.h, this.z, this.fx < 0); if (this.ornUp && this.state !== 'dying') this.ornUp(W.time);
@@ -186,6 +187,16 @@ export class Enemy {
     if (this.state !== 'act' && this.state !== 'leap' && (this.d.kbRes || 0) < .9) { if (this.state === 'wind' && this.d.tier >= 2 && Math.random() < .6) return; this.clearTeles(); this.state = 'stun'; this.t = 0; this.a.play('stun', false, true); const kb = 5 * (1 - (this.d.kbRes || 0)); this.vx = kx * kb; this.vz = kz * kb; }
   }
   die() { const W = this.W; if (this.state === 'dying') return; this.clearTeles(); this.state = 'dying'; this.t = 0; (this.a.mat.uniforms.uEdgeCol.value as THREE.Color).set(this.col); W.fx.kill(this.x, this.h, this.z, this.col, this.boss || this.d.tier >= 2); this.hbBg.visible = false; Sfx.play(this.boss ? 'bossdown' : 'kill'); if (this.parentSummon) this.parentSummon.summoned--; W.onKill(this); }
+  // 主が倒れる: よろめく→傾いて倒れ伏す→地面に響く→しばらく伏したあと光の粒になって昇る
+  fallDir = 1; quiet = false;
+  bossFall(dt: number) { const W = this.W, t = this.t, m = this.a.mesh, U = this.a.mat.uniforms; const q = this.quiet; this.a.update(dt * .3);
+    const T1 = q ? 1.2 : .7, T2 = q ? 2.6 : 1.45, T3 = q ? 4.2 : 2.5, T4 = q ? 6 : 3.6;
+    let jx = 0; if (t < T1) { jx = q ? 0 : Math.sin(t * 60) * .08 * (1 - t / T1); U.uFlash.value = q ? .2 : (Math.sin(t * 22) > 0 ? .7 : .1); (U.uFlashCol.value as THREE.Color).set(q ? 0xfff2d0 : 0xffffff); if (!q && Math.random() < .5) W.fx.sparks(this.x + (Math.random() - .5) * 1.5, this.h + 1 + Math.random() * 2, this.z, this.col, 4, 6); }
+    const k = Math.min(1, Math.max(0, (t - T1) / (T2 - T1))); const e = q ? k * k * (3 - 2 * k) : k * k * k; m.rotation.z = -this.fallDir * e * (q ? .35 : 1.45); this.a.scale !== undefined;
+    const sink = q ? e * .25 : 0; this.a.place(this.x + jx, this.h - sink, this.z, this.fx < 0); this.a.mesh.scale.y = 1 - (q ? e * .25 : 0);
+    if (t >= T2 && !(this as any)._landed) { (this as any)._landed = true; if (!q) { W.fx.shock(this.x + this.fallDir * -1.5, this.z, 4, 0xc8b8a0); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28; W.fx.p.emit({ x: this.x + Math.cos(a) * 2, y: .3, z: this.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 5, vy: 1 + Math.random() * 2.5, vz: Math.sin(a) * 4, c: new THREE.Color(0x9a8a72), s: .6, s1: .1, life: 1.1, drag: 1.6 }); } W.R.shake = .8; W.fx.hitstop = .12; Sfx.play('fall'); } }
+    if (t > T2 && t < T3) U.uFlash.value = q ? .1 : .12 + .1 * Math.sin(t * 6);
+    if (t >= T3) { const p = Math.min(1, (t - T3) / (T4 - T3)); U.uDissolve.value = p; (U.uEdgeCol.value as THREE.Color).set(q ? 0xfff2c8 : this.col); if (Math.random() < .8) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 2.4, y: this.h + .4 + Math.random() * 1.6, z: this.z + (Math.random() - .5) * .8, vy: 1.4 + Math.random() * 2, c: new THREE.Color(q ? 0xfff2c8 : this.col).lerp(new THREE.Color(1, 1, 1), .5), s: .4, s1: .05, life: 1.4, drag: .4 }); if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } } }
   dispose() { this.a.dispose(); this.clearTeles(); if (this.orn) { this.orn.parent?.remove(this.orn); this.orn = null; } this.hbBg.parent?.remove(this.hbBg); }
 }
 // 人型の敵(もう一人のあなた・元英雄)は主人公の動きを使う

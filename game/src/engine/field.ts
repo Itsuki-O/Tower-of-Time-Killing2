@@ -29,7 +29,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   worldUV(fl); const fm = floorMat(opt.tint, set); if (opt.nscale) fm.normalScale.set(opt.nscale, opt.nscale); const floor = new THREE.Mesh(fl, fm); g.add(floor);
   const wm = wallMat(opt.wallTint, set); if (opt.nscale) wm.normalScale.set(opt.nscale * 1.3, opt.nscale * 1.3); const HB = opt.wallH || 4.2, H = HB, HS = opt.sideH || HB;
   const wall = (ax: number, az: number, bx: number, bz: number, H = HB) => { const L = Math.hypot(bx - ax, bz - az); const geo = new THREE.BoxGeometry(L, H, 1.2); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 16, uv.getY(i) * H / 8); const m = new THREE.Mesh(geo, wm); m.position.set((ax + bx) / 2, H / 2, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax); g.add(m); return m; };
-  if (opt.noWalls) { const pm = stoneMat(0xc8c0d8, 1); for (const [cx, cz, sx, sz] of [[0, z0 - .3, w + 1.2, .6], [x0 - .3, (z0 + z1) / 2 + 1, .6, d + 4], [x1 + .3, (z0 + z1) / 2 + 1, .6, d + 4]] as const) { sbox(sx, .9, sz, pm, cx, .45, cz, g); sbox(sx + .2, .15, sz + .2, pm, cx, .95, cz, g); } }
+  if (opt.noWalls) { /* 頂: 壁は作らず、縁の飾りは decorate 側で */ }
   else if (opt.gap) { const G = opt.gap; wall(x0 - .6, z0 - .6, G.x0, z0 - .6); wall(G.x1, z0 - .6, x1 + .6, z0 - .6); const lt = new THREE.Mesh(new THREE.BoxGeometry(G.x1 - G.x0, HB - G.y1, 1.2), wm); lt.position.set((G.x0 + G.x1) / 2, G.y1 + (HB - G.y1) / 2, z0 - .6); g.add(lt); }
   else wall(x0 - .6, z0 - .6, x1 + .6, z0 - .6);
   if (!opt.noWalls) { wall(x0 - .6, z0 - .6, x0 - .6, z1 + 1, HS); wall(x1 + .6, z0 - .6, x1 + .6, z1 + 1, HS); }
@@ -37,12 +37,12 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   // 壁の上の笠石と腰の帯(のっぺり防止)
   const cap = stoneMat(0xb8aa98, 1); if (!opt.noWalls) for (const [ax, az, bx, bz] of [[x0 - 1.3, z0 - .6, x1 + 1.3, z0 - .6], [x0 - .6, z0 - .6, x0 - .6, z1 + 1], [x1 + .6, z0 - .6, x1 + .6, z1 + 1]]) { const L = Math.hypot(bx - ax, bz - az) + .2; const along = Math.abs(bx - ax) > .1; const c = sbox(along ? L : 1.6, .35, along ? 1.6 : L, cap, (ax + bx) / 2, (along ? HB : HS) + .17, (az + bz) / 2, g); c.renderOrder = 0; const b2 = sbox(along ? L : 1.36, .4, along ? 1.36 : L, cap, (ax + bx) / 2, .2, (az + bz) / 2, g); }
   // 手前の低い縁
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip);
+  if (!opt.noWalls) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip); }
   const amb = new THREE.HemisphereLight(0xb8c4ff, 0x2a1c18, opt.amb ?? .75); g.add(amb);
   const sun = new THREE.DirectionalLight(0xfff0d8, opt.shadow ? 1.25 : .9); sun.position.set(-7, 16, 9); g.add(sun);
   if (opt.shadow) { sun.castShadow = true; const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -w / 2 - 3; sc.right = w / 2 + 3; sc.top = d / 2 + 6; sc.bottom = -d / 2 - 6; sc.near = 1; sc.far = 60; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.target.position.set(0, 0, (z0 + z1) / 2); g.add(sun.target); }
   // 壁ぎわの床を暗く(接地の陰)
-  { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d')!; const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c);
+  if (!opt.noWalls) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d')!; const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c);
     const ao = (cx: number, cz: number, len: number, rot: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(cx, .012, cz); m.renderOrder = 1; g.add(m); };
     ao(0, z0 + .8, w + 2, 0); ao(x0 + .8, (z0 + z1) / 2 + 1, d + 4, -Math.PI / 2); ao(x1 - .8, (z0 + z1) / 2 + 1, d + 4, Math.PI / 2); }
   const lights: THREE.PointLight[] = []; const anim: Room['anim'] = [];

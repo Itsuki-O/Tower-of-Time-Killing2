@@ -142,7 +142,10 @@ export class UI {
       g.globalCompositeOperation = 'source-over'; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     setTimeout(() => Sfx.play('crit'), 380); setTimeout(() => el.classList.add('out'), 1500); setTimeout(() => res(), 1650); setTimeout(() => el.remove(), 2100); }); }
   setFloor(n: string, s: string) { (this.hud.querySelector('.floor .n') as HTMLElement).textContent = n; (this.hud.querySelector('.floor .s') as HTMLElement).textContent = s; }
-  setPet(p: PetDef | null) { const el = this.hud.querySelector('.pet') as HTMLElement; el.innerHTML = p ? `<i><img src="${import.meta.env.BASE_URL}ui/face_pet_${p.id}.webp" alt=""></i><span>${p.name}<br><small style="color:var(--dim)">${p.role}</small></span>` : ''; }
+  // お供の一覧(顔と体力)
+  updParty(list: any[]) { if (!this.hud) return; const el = this.hud.querySelector('.pet') as HTMLElement; const k = list.map(c => c.d.id).join(','); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = list.map(c => `<div class="pm"><img src="${import.meta.env.BASE_URL}ui/face_pet_${c.d.id}.webp" alt=""><div><b>${c.d.name}</b><i><u></u></i></div></div>`).join(''); }
+    el.querySelectorAll('.pm').forEach((m, i) => { const c = list[i]; if (!c) return; const u = m.querySelector('u') as HTMLElement; u.style.width = (c.hp / c.max * 100) + '%'; m.classList.toggle('down', !c.alive); }); }
+  setPet(_p: PetDef | null) { /* 旧お供表示: お供の一覧(updParty)に置き換え */ }
   setBoss(name: string | null, r = 1) { const b = this.hud.querySelector('.boss') as HTMLElement; b.classList.toggle('on', !!name); if (name) { (b.querySelector('.nm') as HTMLElement).textContent = name; (b.querySelector('.fill') as HTMLElement).style.transform = `scaleX(${Math.max(0, r)})`; (b.querySelector('.ghost') as HTMLElement).style.transform = `scaleX(${Math.max(0, r)})`; } }
   updHud(hero: any) { const H = this.hud; const r = Math.max(0, hero.hp / hero.maxHp); const hp = H.querySelector('.hp') as HTMLElement; (hp.querySelector('.fill') as HTMLElement).style.transform = `scaleX(${r})`; (hp.querySelector('.ghost') as HTMLElement).style.transform = `scaleX(${r})`; hp.dataset.st = r > .5 ? 'ok' : r > .2 ? 'mid' : 'low';
     (hp.querySelector('.cur') as HTMLElement).textContent = String(hero.hp); (hp.querySelector('.max') as HTMLElement).textContent = String(hero.maxHp);

@@ -453,3 +453,27 @@ body.mobile .results .rgrid{grid-template-columns:1fr}body.mobile .results .rbox
 .dpsov{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;background:rgba(8,8,24,.85);padding:8px 14px;box-shadow:inset 0 0 0 1px rgba(154,216,255,.5);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .dpsov .t{color:#9ad8ff;font-size:14px}.dpsov .g{display:flex;gap:12px}.dpsov span{display:flex;flex-direction:column;align-items:center}.dpsov small{font-size:10px;color:var(--dim)}.dpsov b{font-size:16px;color:#fff}
 .btn.red{color:#ffb0b0;box-shadow:inset 0 0 0 1px rgba(255,120,120,.5)}
+/* お供の体力(HUD) */
+.hud .pet{display:flex;flex-direction:column;gap:4px}.hud .pet .pm{display:flex;align-items:center;gap:6px;background:rgba(8,8,24,.7);padding:3px 8px 3px 3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.hud .pet .pm img{width:30px;height:30px;image-rendering:pixelated}.hud .pet .pm b{display:block;font-size:11px;color:#fff;font-weight:400}.hud .pet .pm i{display:block;width:80px;height:5px;background:rgba(0,0,0,.6)}.hud .pet .pm u{display:block;height:100%;background:#8aff9a;text-decoration:none}
+.hud .pet .pm.down{opacity:.45;filter:grayscale(1)}
+/* 星の祭壇 */
+.gacha{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(4,4,14,.75);backdrop-filter:blur(4px)}
+.gacha .panel{width:min(980px,95vw);max-height:92vh;overflow:auto;padding:16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.gacha .ghead{display:flex;align-items:center;gap:14px}.gacha h3{margin:0;color:var(--gold);letter-spacing:.3em}.gacha .gtabs{display:flex;gap:4px}.gacha .gtabs button{background:rgba(255,255,255,.05);border:none;color:#aab;padding:6px 14px;font:inherit;cursor:pointer}.gacha .gtabs button.on{color:#fff;box-shadow:inset 0 -2px 0 var(--gold)}
+.gacha .gst{margin-left:auto;color:#ffe6a0}.gacha .gst b{font-size:20px}.gacha .x{background:none;border:none;color:#fff;font-size:20px;cursor:pointer}
+.gacha .gpull{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:center}.gacha .rates{color:#ffe6a0}.gacha .gbtns{display:flex;gap:10px}.gacha .gbtns .btn small{display:block;font-size:11px}
+.gacha .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}
+.gacha .pc{display:flex;gap:8px;text-align:left;background:rgba(14,14,34,.85);border:none;color:#dde;font:inherit;padding:6px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.gacha .pc img{width:56px;height:56px;image-rendering:pixelated}.gacha .pc b{display:block}.gacha .pc i{font-style:normal;color:#ffd76a;font-size:12px}.gacha .pc small{display:block;font-size:11px;color:#aab}.gacha .pc .ds{font-size:10.5px;color:#889}
+.gacha .pc.r5{box-shadow:inset 0 0 0 1px rgba(255,215,106,.6)}.gacha .pc.r4{box-shadow:inset 0 0 0 1px rgba(192,138,255,.6)}.gacha .pc.on{box-shadow:inset 0 0 0 2px #8affb0,0 0 12px rgba(138,255,176,.4)}.gacha .pc.on::after{content:'同行';margin-left:auto;color:#8affb0;font-size:11px}.gacha .pc.lk{opacity:.4}
+.summon{position:fixed;inset:0;z-index:300;background:#040410}.summon canvas{position:absolute;inset:0;width:100%;height:100%}.summon.shake{animation:sshake .5s}@keyframes sshake{20%,60%{transform:translate(-6px,3px)}40%,80%{transform:translate(6px,-3px)}}
+.summon .skip{position:absolute;right:20px;top:16px;background:rgba(0,0,0,.5);color:#ddd;border:none;padding:8px 16px;font:inherit;cursor:pointer;z-index:3}
+.summon .cards{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,150px);gap:12px;place-content:center;opacity:0;transition:opacity .3s}.summon.show .cards{opacity:1}.summon .cards.one{grid-template-columns:220px}
+.summon .card{height:225px;perspective:600px}.summon .cards.one .card{height:290px}.summon .card .in{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}.summon .card.flip .in{transform:rotateY(180deg)}
+.summon .card .bk,.summon .card .fr{position:absolute;inset:0;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.summon .card .bk{background:radial-gradient(circle,#2a2a6a,#0a0a20);box-shadow:inset 0 0 0 2px #7ab8ff}.summon .card.r4 .bk{box-shadow:inset 0 0 0 2px #c08aff,0 0 20px #c08aff}.summon .card.r5 .bk{box-shadow:inset 0 0 0 2px #ffd76a,0 0 30px #ffd76a}
+.summon .card .fr{transform:rotateY(180deg);background:linear-gradient(180deg,#1a1840,#0a0a20);box-shadow:inset 0 0 0 2px #7ab8ff;color:#fff}.summon .card.r4 .fr{box-shadow:inset 0 0 0 2px #c08aff,0 0 24px #c08aff}.summon .card.r5 .fr{box-shadow:inset 0 0 0 3px #ffd76a,0 0 40px #ffd76a;background:linear-gradient(180deg,#3a2a10,#140a04)}
+.summon .card img{width:72%;image-rendering:pixelated}.summon .card i{font-style:normal;color:#ffd76a}.summon .card small{color:#aab}.summon .card em{font-style:normal;color:#ff8ab0;font-weight:700}.summon .card em.up{color:#8affb0}
+.summon .ok{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);z-index:3}
+body.mobile .summon .cards{grid-template-columns:repeat(5,110px)}body.mobile .summon .card{height:150px}body.mobile .gacha .gpull{grid-template-columns:1fr}
+.hud .pet .pm i{border:none!important;border-radius:0!important;box-shadow:none!important;width:80px!important;height:5px!important;padding:0!important;background:rgba(0,0,0,.6)!important;overflow:hidden}.hud .pet .pm b{text-align:left}

@@ -1,0 +1,116 @@
+// 設置物の素材キット: 木・金属・布・陶器・水晶・砂・骨などの質感(色むら・木目・傷・汚れ・苔・ひび)と、凹凸(法線)を手続きで焼く。
+// どのテーマの小物も、同じ光の向き(左上奥)で陰影がつくように、法線つきの標準素材で作る。接地影もここで付ける。
+import * as THREE from 'three';
+const C = new Map<string, any>();
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+function cvs(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })!]; }
+// なめらかな値ノイズ(継ぎ目なし)
+function vnoise(N: number, cell: number, seed: number) { const G = Math.ceil(N / cell); const r: number[] = []; let s = seed * 9301 + 49297; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280); for (let i = 0; i < G * G; i++) r.push(R());
+  const out = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = x / cell, fy = y / cell; const x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0; const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = r[(y0 % G) * G + x0 % G], b = r[(y0 % G) * G + (x0 + 1) % G], c = r[((y0 + 1) % G) * G + x0 % G], d = r[((y0 + 1) % G) * G + (x0 + 1) % G]; out[y * N + x] = (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy; } return out; }
+function fbm(N: number, seed: number) { const o = new Float32Array(N * N); let amp = .5; for (const cell of [64, 32, 16, 8, 4]) { const n = vnoise(N, cell, seed + cell); for (let i = 0; i < o.length; i++) o[i] += n[i] * amp; amp *= .5; } return o; }
+// 高さ → 法線マップ
+function normalFrom(h: Float32Array, N: number, k: number) { const [c, g] = cvs(N, N); const im = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const L = h[y * N + (x + N - 1) % N], R = h[y * N + (x + 1) % N], U = h[((y + N - 1) % N) * N + x], D = h[((y + 1) % N) * N + x];
+    let nx = (L - R) * k, ny = (U - D) * k, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; const i = (y * N + x) * 4; im.data[i] = (nx * .5 + .5) * 255; im.data[i + 1] = (ny * .5 + .5) * 255; im.data[i + 2] = (nz * .5 + .5) * 255; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); return c; }
+type Kind = 'wood' | 'plank' | 'metal' | 'brass' | 'cloth' | 'ceramic' | 'crystal' | 'sand' | 'bone' | 'rock' | 'obsidian' | 'marble' | 'toy' | 'paper' | 'coral' | 'snow';
+// 種類ごとに「明るさ(色に掛ける)」と「高さ」を焼く
+function bake(kind: Kind, N = 256) { const key = 'bake_' + kind; if (C.has(key)) return C.get(key); const n = fbm(N, kind.length * 31 + 7), m = fbm(N, kind.length * 17 + 3); const H = new Float32Array(N * N); const [c, g] = cvs(N, N); const im = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; let v = 1, h = n[i];
+    if (kind === 'wood' || kind === 'plank') { const grain = Math.sin((x + n[i] * 40) * .35 + Math.sin(y * .02) * 3) * .5 + .5; v = .78 + grain * .22 - m[i] * .18; h = grain * .6 + n[i] * .4; if (kind === 'plank' && (y % 64 < 2)) { v *= .45; h = 0; } if ((x * 7 + y * 3) % 997 < 2) v *= .6; }
+    else if (kind === 'metal' || kind === 'brass') { v = .82 + n[i] * .25 - Math.pow(m[i], 3) * .5; h = n[i] * .5; if (Math.abs(Math.sin(y * .7 + n[i] * 3)) > .995) v *= .7; }
+    else if (kind === 'cloth') { const wv = (Math.sin(x * 1.6) * Math.sin(y * 1.6)) * .5 + .5; v = .8 + wv * .15 - m[i] * .2; h = wv; }
+    else if (kind === 'ceramic') { v = .85 + n[i] * .18 - (m[i] > .68 ? (m[i] - .68) * 1.6 : 0); h = n[i] * .2; }
+    else if (kind === 'crystal') { v = .75 + Math.abs(Math.sin(x * .05 + y * .03 + n[i] * 4)) * .35; h = n[i] * .3; }
+    else if (kind === 'sand' || kind === 'snow') { const rip = Math.sin(y * .25 + n[i] * 6) * .5 + .5; v = .86 + rip * .1 + (Math.random() - .5) * .08; h = rip * .5 + n[i] * .5; }
+    else if (kind === 'bone') { v = .82 + n[i] * .2 - Math.pow(m[i], 4) * .6; h = n[i]; }
+    else if (kind === 'rock' || kind === 'obsidian' || kind === 'marble') { const cr = Math.abs(n[i] - .5) < .012 ? .5 : 1; v = (.7 + n[i] * .45) * cr - (kind === 'rock' && m[i] > .62 ? 0 : 0); h = n[i] * cr; if (kind === 'marble') { const vein = Math.abs(Math.sin(x * .03 + n[i] * 9)); v = .9 + n[i] * .1 - (vein < .05 ? .35 : 0); } }
+    else if (kind === 'toy') { v = .92 + n[i] * .08; h = n[i] * .15; }
+    else if (kind === 'paper') { v = .9 + n[i] * .12 - m[i] * .1; h = n[i] * .2; }
+    else if (kind === 'coral') { const pore = (Math.sin(x * .9) * Math.sin(y * .9)) > .6 ? .7 : 1; v = (.8 + n[i] * .25) * pore; h = n[i] * pore; }
+    H[i] = h; const j = i * 4; const q = Math.max(0, Math.min(1, v)) * 255; im.data[j] = q; im.data[j + 1] = q; im.data[j + 2] = q; im.data[j + 3] = 255; }
+  // 苔・錆・すす(素材ごと)
+  g.putImageData(im, 0, 0);
+  const out = { map: c, nor: normalFrom(H, N, kind === 'metal' || kind === 'brass' || kind === 'ceramic' || kind === 'toy' ? 1.5 : 4) }; C.set(key, out); return out; }
+const PROF: Record<Kind, { r: number; m: number; ns: number; rep: number }> = { wood: { r: .82, m: 0, ns: .9, rep: 1 }, plank: { r: .85, m: 0, ns: 1, rep: 1 }, metal: { r: .5, m: .35, ns: .5, rep: 1 }, brass: { r: .42, m: .45, ns: .4, rep: 1 }, cloth: { r: .95, m: 0, ns: .5, rep: 2 }, ceramic: { r: .45, m: 0, ns: .3, rep: 1 }, crystal: { r: .12, m: .1, ns: .4, rep: 1 }, sand: { r: 1, m: 0, ns: .9, rep: 1 }, snow: { r: .9, m: 0, ns: .6, rep: 1 }, bone: { r: .7, m: 0, ns: .8, rep: 1 }, rock: { r: .92, m: 0, ns: 1.4, rep: 1 }, obsidian: { r: .3, m: .1, ns: 1, rep: 1 }, marble: { r: .35, m: 0, ns: .4, rep: 1 }, toy: { r: .38, m: 0, ns: .25, rep: 1 }, paper: { r: .95, m: 0, ns: .3, rep: 2 }, coral: { r: .8, m: 0, ns: 1.2, rep: 1 } };
+// 素材(色は掛け合わせ。光る素材は emissive を指定)
+export function pmat(kind: Kind, col: number, o: { emissive?: number; ei?: number; rep?: number; transparent?: boolean; opacity?: number } = {}) { const key = `m_${kind}_${col}_${o.emissive || 0}_${o.ei || 0}_${o.rep || 0}_${o.opacity || 1}`; if (C.has(key)) return C.get(key) as THREE.MeshStandardMaterial;
+  const b = bake(kind); const P = PROF[kind]; const mk = (cv: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; const r = o.rep || P.rep; t.repeat.set(r, r); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const m = new THREE.MeshStandardMaterial({ color: col, map: mk(b.map, true), normalMap: mk(b.nor, false), roughness: P.r, metalness: P.m, emissive: o.emissive ?? 0, emissiveIntensity: o.ei ?? 1, transparent: !!o.transparent, opacity: o.opacity ?? 1 }); m.normalScale.set(P.ns, P.ns); C.set(key, m); return m; }
+// 接地影(やわらかい楕円の陰)。物の足もとに敷く
+let _blob: THREE.Texture | null = null;
+function blobTex() { if (_blob) return _blob; const [c, g] = cvs(128, 128); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.45, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (_blob = new THREE.CanvasTexture(c)); }
+export function contact(parent: THREE.Object3D, x: number, z: number, rx: number, rz = rx, op = .7, y = .015) { const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2), new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, opacity: op })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; parent.add(m); return m; }
+// 物を組み立てて置く(影を自動で敷く)
+export function place(parent: THREE.Object3D, obj: THREE.Object3D, x: number, z: number, o: { y?: number; ry?: number; s?: number; shadow?: number; op?: number } = {}) { obj.position.set(x, o.y ?? 0, z); if (o.ry !== undefined) obj.rotation.y = o.ry; if (o.s) obj.scale.setScalar(o.s); parent.add(obj);
+  if (o.shadow !== 0) { const b = new THREE.Box3().setFromObject(obj); const rx = Math.max(.25, (b.max.x - b.min.x) * .62), rz = Math.max(.25, (b.max.z - b.min.z) * .62); contact(parent, (b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, rx, rz, o.op ?? .72); } return obj; }
+const M = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const lathe = (pts: [number, number][], seg = 20) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+
+// ---------- 小物 ----------
+// 樽: 膨らんだ胴・木の板の継ぎ目・鉄のたが・ふた
+export function barrel(s = 1) { const g = new THREE.Group(); const w = pmat('plank', 0x9a6a40, { rep: 2 }); const iron = pmat('metal', 0x5a524a);
+  const prof: [number, number][] = []; for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push([.42 + Math.sin(t * Math.PI) * .08, t * 1.05]); } const body = M(lathe(prof, 18), w); g.add(body);
+  for (const y of [.12, .38, .67, .93]) { const r = .42 + Math.sin(y / 1.05 * Math.PI) * .08 + .012; const h = M(new THREE.TorusGeometry(r, .022, 6, 24), iron, 0, y, 0); h.rotation.x = Math.PI / 2; g.add(h); }
+  const lid = M(new THREE.CylinderGeometry(.43, .43, .04, 18), pmat('wood', 0x7a5030), 0, 1.03, 0); g.add(lid); g.scale.setScalar(s); return g; }
+// 木箱: 板・枠・角金具
+export function crate(s = 1) { const g = new THREE.Group(); const w = pmat('plank', 0xa87848), fr = pmat('wood', 0x6a4426), iron = pmat('metal', 0x4a4440);
+  g.add(M(new THREE.BoxGeometry(.9, .9, .9), w, 0, .45, 0)); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.add(M(new THREE.BoxGeometry(.1, .92, .1), fr, x * .42, .46, z * .42)); g.add(M(new THREE.BoxGeometry(.13, .13, .13), iron, x * .43, .87, z * .43)); g.add(M(new THREE.BoxGeometry(.13, .13, .13), iron, x * .43, .05, z * .43)); }
+  for (const y of [.06, .86]) { g.add(M(new THREE.BoxGeometry(.92, .1, .1), fr, 0, y, .43)); g.add(M(new THREE.BoxGeometry(.92, .1, .1), fr, 0, y, -.43)); g.add(M(new THREE.BoxGeometry(.1, .1, .92), fr, .43, y, 0)); g.add(M(new THREE.BoxGeometry(.1, .1, .92), fr, -.43, y, 0)); }
+  const d = M(new THREE.BoxGeometry(1.15, .08, .08), fr, 0, .45, .46); d.rotation.z = .78; g.add(d); g.scale.setScalar(s); return g; }
+// 壺: ろくろの形・口の縁・帯の模様(色で差をつける)
+export function urn(col = 0xb86a3a, s = 1, tall = false) { const g = new THREE.Group(); const c = pmat('ceramic', col); const band = pmat('ceramic', 0x2a1a14);
+  const P: [number, number][] = tall ? [[0, 0], [.2, 0], [.26, .1], [.34, .4], [.3, .75], [.15, .95], [.13, 1.1], [.2, 1.18], [.18, 1.22], [0, 1.22]] : [[0, 0], [.22, 0], [.34, .15], [.4, .38], [.33, .62], [.18, .74], [.17, .82], [.24, .88], [.22, .92], [0, .92]];
+  g.add(M(lathe(P, 22), c)); const by = tall ? .55 : .4; const r = tall ? .33 : .4; const b1 = M(new THREE.TorusGeometry(r + .005, .018, 6, 28), band, 0, by, 0); b1.rotation.x = Math.PI / 2; g.add(b1); const b2 = b1.clone(); b2.position.y = by + .08; b2.scale.setScalar(.97); g.add(b2); g.scale.setScalar(s); return g; }
+// 骨の山: 頭骨・長い骨・肋骨を重ねる
+export function bonePile(s = 1) { const g = new THREE.Group(); const b = pmat('bone', 0xe2d8c0); const eye = new THREE.MeshBasicMaterial({ color: 0x120c08 });
+  const skull = new THREE.Group(); skull.add(M(new THREE.SphereGeometry(.2, 14, 10), b, 0, .2, 0)); skull.add(M(new THREE.BoxGeometry(.2, .1, .16), b, 0, .08, .08)); for (const x of [-.07, .07]) skull.add(M(new THREE.SphereGeometry(.05, 8, 6), eye, x, .2, .17)); skull.rotation.set(-.2, .6, .1); g.add(skull);
+  for (let i = 0; i < 6; i++) { const L = rnd(.45, .8); const bone = new THREE.Group(); bone.add(M(new THREE.CylinderGeometry(.035, .035, L, 6), b)); for (const y of [-L / 2, L / 2]) { bone.add(M(new THREE.SphereGeometry(.06, 8, 6), b, .03, y, 0)); bone.add(M(new THREE.SphereGeometry(.06, 8, 6), b, -.03, y, 0)); } bone.rotation.set(Math.PI / 2 + rnd(-.3, .3), rnd(0, 3), 0); bone.position.set(rnd(-.35, .35), .05 + i * .02, rnd(-.3, .3)); g.add(bone); }
+  g.scale.setScalar(s); return g; }
+// 岩: ゆがめた多面体+ひび・苔(素材の色で変える)
+export function rock(col = 0x8a847c, s = 1, kind: Kind = 'rock', o: { emissive?: number; ei?: number } = {}) { const geo = new THREE.IcosahedronGeometry(.5, 2); const p = geo.attributes.position; const sd = Math.random() * 10; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const k = 1 + Math.sin(v.x * 5 + sd) * .12 + Math.sin(v.y * 7 + sd * 2) * .1 + Math.sin(v.z * 6) * .08; v.multiplyScalar(k); v.y = Math.max(v.y, -.25) * (v.y > 0 ? .8 : 1); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals();
+  const m = M(geo, pmat(kind, col, o)); m.position.y = .2 * s; m.scale.set(s * rnd(.9, 1.3), s * rnd(.6, 1), s * rnd(.9, 1.2)); m.rotation.y = rnd(0, 6); const g = new THREE.Group(); g.add(m); return g; }
+// がれきの山(壁ぎわ・崩れた所)
+export function rubble(col = 0x9a9088, s = 1, n = 7) { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const r = rock(col, rnd(.25, .6) * s); r.position.set(rnd(-.7, .7) * s, 0, rnd(-.5, .5) * s); g.add(r); } return g; }
+// 燭台(床置き): 三脚・皿・炎(炎は呼び出し側の flameSprite で)
+export function candelabra(col = 0x8a6a3a, s = 1) { const g = new THREE.Group(); const m = pmat('brass', col); g.add(M(new THREE.CylinderGeometry(.03, .05, 1.3, 8), m, 0, .7, 0)); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28; const leg = M(new THREE.CylinderGeometry(.025, .02, .4, 6), m, Math.cos(a) * .14, .14, Math.sin(a) * .14); leg.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); g.add(leg); }
+  g.add(M(new THREE.CylinderGeometry(.16, .08, .1, 12), m, 0, 1.38, 0)); g.add(M(new THREE.CylinderGeometry(.05, .05, .14, 8), pmat('ceramic', 0xf2e8d0), 0, 1.48, 0)); g.scale.setScalar(s); return g; }
+// 旗(布が揺れる): 竿と布
+export function banner(col = 0x7a1a2a, trim = 0xd8b060, h = 2.6, anim?: ((t: number, dt: number) => void)[]) { const g = new THREE.Group(); const pole = pmat('brass', 0x8a6a3a); const pm = M(new THREE.CylinderGeometry(.04, .04, 1.4, 8), pole, 0, h, .06); pm.rotation.z = Math.PI / 2; g.add(pm); for (const sx of [-.72, .72]) g.add(M(new THREE.SphereGeometry(.07, 10, 8), pole, sx, h, .06));
+  const geo = new THREE.PlaneGeometry(1.1, h * .8, 6, 12); const p = geo.attributes.position; const base = Float32Array.from(p.array as Float32Array); const cl = M(geo, Object.assign(pmat('cloth', col).clone(), { side: THREE.DoubleSide }), 0, h - h * .4, .02); g.add(cl);
+  const tr = M(new THREE.PlaneGeometry(1.12, .08), new THREE.MeshStandardMaterial({ color: trim, metalness: .6, roughness: .4, side: THREE.DoubleSide }), 0, h - .05, .03); g.add(tr);
+  const em = M(new THREE.CircleGeometry(.22, 20), new THREE.MeshStandardMaterial({ color: trim, metalness: .7, roughness: .35, side: THREE.DoubleSide }), 0, h - h * .32, .035); g.add(em);
+  const ph = Math.random() * 6; anim?.push(t => { for (let i = 0; i < p.count; i++) { const y = base[i * 3 + 1]; const k = (h * .4 - y) / (h * .8); p.setZ(i, Math.sin(t * 1.6 + ph + y * 1.5) * .06 * k + Math.sin(t * 2.7 + base[i * 3] * 3) * .02 * k); } p.needsUpdate = true; geo.computeVertexNormals(); }); return g; }
+// 歯車: 歯のついた円盤(押し出し)・軸・穴
+export function gear(r = 1.2, teeth = 14, col = 0xc89a4a, th = .22) { const sh = new THREE.Shape(); const N = teeth * 4; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; const ph = i % 4; const rr = ph === 1 || ph === 2 ? r : r * .86; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y); }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; const h = new THREE.Path(); h.absarc(Math.cos(a) * r * .52, Math.sin(a) * r * .52, r * .16, 0, Math.PI * 2, true); sh.holes.push(h); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2 }); geo.center(); const g = new THREE.Group(); g.add(new THREE.Mesh(geo, pmat('brass', col, { rep: .5 })));
+  const hub = M(new THREE.CylinderGeometry(r * .2, r * .2, th + .2, 16), pmat('metal', 0x6a5a48)); hub.rotation.x = Math.PI / 2; g.add(hub); return g; }
+// 書見台と本の山・ろうそく
+export function bookPile(s = 1) { const g = new THREE.Group(); const cols = [0x7a2a2a, 0x2a4a7a, 0x2a6a3a, 0x6a5a2a, 0x5a2a6a]; let y = 0; for (let i = 0; i < 4 + (Math.random() * 3 | 0); i++) { const w = rnd(.5, .7), d = rnd(.36, .48), h = rnd(.07, .13); const b = new THREE.Group(); b.add(M(new THREE.BoxGeometry(w, h, d), pmat('cloth', cols[i % 5]))); b.add(M(new THREE.BoxGeometry(w - .04, h - .03, d + .005), pmat('paper', 0xeae0c8), .02, 0, 0)); b.position.y = y + h / 2; b.rotation.y = rnd(-.4, .4); g.add(b); y += h; } g.scale.setScalar(s); return g; }
+// 氷柱(壁の上から下がる)
+export function icicle(L = 1, s = 1) { const m = M(new THREE.ConeGeometry(.12 * s, L, 7), pmat('crystal', 0xd8f2ff, { emissive: 0x2a5a7a, ei: .5, transparent: true, opacity: .9 })); m.rotation.x = Math.PI; return m; }
+// 黒曜の柱(ひびから熔岩の光)
+export function obsidianSpire(h = 2.2) { const g = new THREE.Group(); const geo = new THREE.ConeGeometry(.55, h, 6, 4); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + Math.sin(y * 4) * .1)); p.setZ(i, p.getZ(i) * (1 + Math.cos(y * 5) * .1)); } geo.computeVertexNormals();
+  g.add(M(geo, pmat('obsidian', 0x3a3036, { emissive: 0x7a1a04, ei: .25 }), 0, h / 2, 0)); for (let i = 0; i < 3; i++) { const sm = M(new THREE.ConeGeometry(.22, h * .45, 5), pmat('obsidian', 0x3a3036, { emissive: 0x7a1a04, ei: .2 }), Math.cos(i * 2.1) * .5, h * .22, Math.sin(i * 2.1) * .5); sm.rotation.z = Math.cos(i * 2.1) * -.4; sm.rotation.x = Math.sin(i * 2.1) * .4; g.add(sm); } return g; }
+// 柱(縦溝・台座・柱頭)を素材で
+export function column(h = 5, r = .5, kind: Kind = 'marble', col = 0xe8e0d0) { const g = new THREE.Group(); const m = pmat(kind, col); const N = 20; const geo = new THREE.CylinderGeometry(r, r * 1.05, h - 1, N * 2, 1, false); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 - (Math.cos(a * N) > .3 ? .05 : 0); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } geo.computeVertexNormals();
+  g.add(M(geo, m, 0, h / 2, 0)); for (const [y, w, hh] of [[.15, 2.7, .3], [.4, 2.3, .2], [h - .4, 2.3, .2], [h - .15, 2.8, .3]] as const) g.add(M(new THREE.BoxGeometry(r * w, hh, r * w), m, 0, y, 0)); return g; }
+// 珊瑚(枝分かれ)と海藻(揺れる)
+export function coral(col = 0xff7a98, s = 1) { const g = new THREE.Group(); const m = pmat('coral', col, { emissive: col, ei: .12 }); const br = (x: number, y: number, z: number, L: number, ax: number, az: number, d: number) => { const c = M(new THREE.CylinderGeometry(.04 * (d + 1), .06 * (d + 1), L, 6), m); c.position.set(x, y + L / 2, z); c.rotation.set(ax, 0, az); g.add(c); if (d > 0) { const tx = x - Math.sin(az) * L * .9, ty = y + Math.cos(az) * Math.cos(ax) * L * .9, tz = z + Math.sin(ax) * L * .9; br(tx, ty, tz, L * .7, ax + rnd(-.5, .5), az + rnd(-.7, .7), d - 1); br(tx, ty, tz, L * .65, ax + rnd(-.5, .5), az + rnd(-.7, .7), d - 1); } };
+  br(0, 0, 0, .5, 0, 0, 2); g.scale.setScalar(s); return g; }
+export function seaweed(h = 1.4, anim?: ((t: number, dt: number) => void)[]) { const geo = new THREE.PlaneGeometry(.22, h, 1, 8); geo.translate(0, h / 2, 0); const p = geo.attributes.position; const base = Float32Array.from(p.array as Float32Array); const m = M(geo, new THREE.MeshStandardMaterial({ color: 0x2a8a5a, roughness: .7, side: THREE.DoubleSide, emissive: 0x0a2a1a })); const ph = Math.random() * 6;
+  anim?.push(t => { for (let i = 0; i < p.count; i++) { const y = base[i * 3 + 1]; p.setX(i, base[i * 3] + Math.sin(t * 1.3 + ph + y * 2) * .12 * y / h); } p.needsUpdate = true; }); return m; }
+// 積み木(文字を描いた面)・こま
+let _blk: THREE.Texture[] | null = null;
+function blockTex(i: number) { if (!_blk) { _blk = []; const L = 'あいうえおかきくけこ★♪'; for (let k = 0; k < 8; k++) { const [c, g] = cvs(128, 128); const cols = ['#ff8a96', '#ffd66a', '#82d6a0', '#82aaff']; g.fillStyle = cols[k % 4]; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 10; g.strokeRect(8, 8, 112, 112); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 100, 128, 28); g.font = '900 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 6; g.strokeText(L[k], 64, 68); g.fillText(L[k], 64, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; _blk.push(t); } } return _blk[i % 8]; }
+export function toyBlock(i: number, s = .8) { const m = new THREE.MeshStandardMaterial({ map: blockTex(i), roughness: .45, normalMap: pmat('toy', 0xffffff).normalMap }); const b = M(new THREE.BoxGeometry(s, s, s), m, 0, s / 2, 0); const g = new THREE.Group(); g.add(b); return g; }
+export function spinTop(col = 0xff8a96) { const g = new THREE.Group(); g.add(M(lathe([[0, 0], [.08, .05], [.45, .35], [.48, .45], [.3, .55], [.06, .6], [.05, .9], [0, .9]], 24), pmat('toy', col))); const st = M(new THREE.TorusGeometry(.46, .03, 6, 24), pmat('toy', 0xffffff), 0, .42, 0); st.rotation.x = Math.PI / 2; g.add(st); return g; }
+// 惑星(縞・大気の縁の光・輪)
+export function planet(r: number, a: number, b: number, ring = false) { const g = new THREE.Group(); const mat = new THREE.ShaderMaterial({ uniforms: { uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uT: { value: 0 } }, vertexShader: 'varying vec3 vN;varying vec3 vP;varying vec3 vV;void main(){vN=normalize(normalMatrix*normal);vP=position;vec4 mv=modelViewMatrix*vec4(position,1.0);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'uniform vec3 uA;uniform vec3 uB;uniform float uT;varying vec3 vN;varying vec3 vP;varying vec3 vV;float h(float n){return fract(sin(n)*43758.5);}void main(){float y=normalize(vP).y;float band=sin(y*14.0+sin(y*31.0+vP.x*2.0)*1.2+uT*0.05)*0.5+0.5;vec3 c=mix(uA,uB,band);vec3 L=normalize(vec3(-0.5,0.6,0.6));float d=max(dot(vN,L),0.0);float rim=pow(1.0-max(dot(vN,vV),0.0),3.0);gl_FragColor=vec4(c*(0.15+d*1.0)+mix(uB,vec3(1.0),0.4)*rim*0.9,1.0);}' });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), mat)); const glow = new THREE.Mesh(new THREE.SphereGeometry(r * 1.12, 24, 16), new THREE.MeshBasicMaterial({ color: b, transparent: true, opacity: .14, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false })); g.add(glow);
+  if (ring) { const rg = new THREE.RingGeometry(r * 1.4, r * 2.1, 64); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: a, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false })); rm.rotation.x = Math.PI / 2.4; g.add(rm); } g.userData.mat = mat; return g; }
+// 夢の雲(やわらかい絵の雲を重ねる)
+export function dreamCloud(tex: THREE.Texture, w = 2.4) { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: [0xffeefa, 0xffe0f2, 0xf4e8ff][i], transparent: true, depthWrite: false, opacity: .92 })); s.scale.set(w * (1 - i * .15), w * .5 * (1 - i * .1), 1); s.position.set((i - 1) * w * .25, i * .12, i * -.05); g.add(s); } return g; }
+// 壁の付け柱(壁の厚みと構造を見せる): 台座・柱身・柱頭・控え壁
+export function pilaster(mat: THREE.Material, h: number, depth = .45, w = .9) { const g = new THREE.Group(); g.add(M(new THREE.BoxGeometry(w, h, depth), mat, 0, h / 2, depth / 2)); g.add(M(new THREE.BoxGeometry(w + .3, .5, depth + .25), mat, 0, .25, (depth + .25) / 2)); g.add(M(new THREE.BoxGeometry(w + .24, .3, depth + .18), mat, 0, h - .15, (depth + .18) / 2)); g.add(M(new THREE.BoxGeometry(w + .1, .14, depth + .08), mat, 0, h - .38, (depth + .08) / 2)); return g; }

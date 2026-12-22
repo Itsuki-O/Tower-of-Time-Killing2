@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pilaster } from './props';
 import { Assets } from './assets';
 import { VS, PORTAL_FS } from './shaders';
 import { Sfx } from './audio';
@@ -38,6 +39,12 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   if (HS < HB && !opt.noWalls) for (const sx of [x0 - .6, x1 + .6]) { const geo = new THREE.BoxGeometry(1.2, HB - HS, 3); const m = new THREE.Mesh(geo, wm); m.position.set(sx, HS + (HB - HS) / 2, z0 + .9); g.add(m); }
   // 壁の上の笠石と腰の帯(のっぺり防止)
   const cap = stoneMat(0xb8aa98, 1); if (!opt.noWalls) for (const [ax, az, bx, bz] of [[x0 - 1.3, z0 - .6, x1 + 1.3, z0 - .6], [x0 - .6, z0 - .6, x0 - .6, z1 + 1], [x1 + .6, z0 - .6, x1 + .6, z1 + 1]]) { const L = Math.hypot(bx - ax, bz - az) + .2; const along = Math.abs(bx - ax) > .1; const c = sbox(along ? L : 1.6, .35, along ? 1.6 : L, cap, (ax + bx) / 2, (along ? HB : HS) + .17, (az + bz) / 2, g); c.renderOrder = 0; const b2 = sbox(along ? L : 1.36, .4, along ? 1.36 : L, cap, (ax + bx) / 2, .2, (az + bz) / 2, g); }
+  // 付け柱(壁の厚みと構造): 奥の壁と左右の壁に一定の間隔で。扉と燭台の位置はよける。壁の足もとには腰石の帯
+  const pcols: { x0: number; x1: number; z0: number; z1: number }[] = [];
+  if (!opt.noWalls) { const pm = stoneMat(0xc2b4a0, 1); const tx = (opt.torches || [[x0 + 1, z0], [x1 - 1, z0], [0, z0]]).map(t => t[0]);
+    const nB = Math.max(2, Math.round(w / 5)); for (let i = 1; i < nB; i++) { const x = x0 + i * w / nB; if (Math.abs(x) < 3.2 || tx.some(t => Math.abs(t - x) < 1.1) || (opt.gap && x > opt.gap.x0 - 1 && x < opt.gap.x1 + 1)) continue; const p2 = pilaster(pm, HB); p2.position.set(x, 0, z0); g.add(p2); pcols.push({ x0: x - .6, x1: x + .6, z0: z0, z1: z0 + .7 }); }
+    const nS = Math.max(2, Math.round(d / 5)); for (const [sx, rot] of [[x0, Math.PI / 2], [x1, -Math.PI / 2]] as const) for (let i = 1; i < nS; i++) { const z = z0 + i * (z1 - z0 + 1) / nS; const p2 = pilaster(pm, HS); p2.position.set(sx, 0, z); p2.rotation.y = rot; g.add(p2); pcols.push(sx < 0 ? { x0: sx, x1: sx + .7, z0: z - .6, z1: z + .6 } : { x0: sx - .7, x1: sx, z0: z - .6, z1: z + .6 }); }
+    const sk = stoneMat(0x8a8070, 1); for (const [cx, cz, L, along] of [[0, z0 + .09, w + 1.2, true], [x0 + .09, (z0 + z1) / 2 + .5, d + 3, false], [x1 - .09, (z0 + z1) / 2 + .5, d + 3, false]] as const) sbox(along ? L : .18, .42, along ? .18 : L, sk, cx, .21, cz, g); }
   // 手前の低い縁
   if (!opt.noWalls) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip); }
   const amb = new THREE.HemisphereLight(0xb8c4ff, 0x2a1c18, opt.amb ?? .75); g.add(amb);
@@ -67,7 +74,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
     anim.push((t, dt) => { for (let i = 0; i < N; i++) { const k = i * 3; pp[k] += Math.sin(t * .3 + seed[i]) * .12 * dt; pp[k + 1] += (.05 + Math.sin(t * .5 + seed[i] * 2) * .06) * dt; pp[k + 2] += Math.cos(t * .27 + seed[i]) * .1 * dt; if (pp[k + 1] > H) pp[k + 1] = .3; } pg.attributes.position.needsUpdate = true; pm.opacity = .4 + .15 * Math.sin(t * .8); });
     const gc = document.createElement('canvas'); gc.width = gc.height = 64; const gx = gc.getContext('2d')!; const gg = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gg.addColorStop(0, 'rgba(255,190,120,.55)'); gg.addColorStop(1, 'rgba(255,160,80,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 64, 64); const gt = new THREE.CanvasTexture(gc);
     for (const L of lights) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3), new THREE.MeshBasicMaterial({ map: gt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(L.position.x, .02, L.position.z + .9); m.renderOrder = 1; g.add(m); anim.push(() => { (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, L.intensity / 16) * .9; }); } }
-  return { group: g, w, d, x0, x1, z0, z1, cols: [], lights, anim };
+  return { group: g, w, d, x0, x1, z0, z1, cols: pcols, lights, anim };
 }
 // 柱(台座・柱身・柱頭)
 export function pillar(room: Room, x: number, z: number, r = .55, h = 4.2) {

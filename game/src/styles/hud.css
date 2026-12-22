@@ -147,3 +147,21 @@ body.mobile .hud .hp .por img{width:100%!important}
 .dmg.st{color:#d8b0ff;font-size:14px;letter-spacing:.1em}
 .weplist button img{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;display:block;margin:0 auto 2px}
 @keyframes bossIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translateX(-50%)}}
+
+/* お供の一覧・図鑑 */
+.sheetv{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(4,3,12,.7)}
+.sheetv .panel{width:min(980px,94vw);max-height:88vh;overflow:auto;padding:22px 26px}
+.sheetv h3{margin:0 0 12px;font:400 22px var(--f-title);letter-spacing:.15em;color:var(--gold);text-shadow:var(--ol)}.sheetv h3 small{font-size:12px;color:var(--dim);margin-left:10px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+.pgrid .pc{position:relative;padding:12px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(242,198,106,.25);text-shadow:var(--ol)}
+.pgrid .pc.met{box-shadow:inset 0 0 0 1px var(--pc),0 0 14px rgba(0,0,0,.4)}
+.pgrid .pa{height:96px;display:grid;place-items:center;background:radial-gradient(circle,color-mix(in srgb,var(--pc) 40%,transparent),transparent 70%)}.pgrid .pa img{max-height:90px;image-rendering:pixelated}
+.pgrid b{display:block;font-weight:400;font-size:16px;margin-top:4px}.pgrid .rl{font-size:11px;color:var(--gold)}.pgrid p{font-size:12px;color:#c9c4ee;margin:4px 0}
+.pgrid .br{display:flex;flex-wrap:wrap;gap:4px}.pgrid .br i{font-style:normal;font-size:10px;padding:2px 6px;border:1px solid var(--pc)}
+.pgrid em{position:absolute;right:8px;top:8px;font-style:normal;font-size:10px;color:#1a1206;background:var(--gold);padding:1px 6px}
+.dtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.dtabs .btn{padding:6px 14px 6px 18px;font-size:12px}
+.dlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-bottom:14px}
+.dlist .de{padding:8px 10px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(150,170,255,.2);text-shadow:var(--ol)}.dlist .de.boss{box-shadow:inset 0 0 0 1px rgba(255,150,90,.6)}
+.dlist b{font-weight:400;font-size:14px}.dlist small{display:block;font-size:10px;color:var(--dim)}.dlist p{font-size:11px;color:#c9c4ee;margin:3px 0 0}
+.pause .row2{display:flex;gap:8px;margin:6px 0}
+body.mobile .hud .boss{top:calc(var(--st) + 2px)!important;width:33vw!important}body.mobile .hud .boss .bn{font-size:13px;letter-spacing:.15em}body.mobile .hud .boss .bn i{width:24px}body.mobile .hud .boss .frame{height:14px}

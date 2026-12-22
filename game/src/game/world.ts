@@ -103,7 +103,7 @@ export class World {
     this.fx.add({ t: 0, T, objs: [], up: (f) => { const k = Math.min(1, f.t / T); m.position.set(x0 + (x1 - x0) * k, 1 + Math.sin(k * Math.PI) * 3, z0 + (z1 - z0) * k); this.fx.p.emit({ x: m.position.x, y: m.position.y, z: m.position.z, c, s: .3, life: .3 }); if (f.t + .02 >= T) { m.parent?.remove(m); m.geometry.dispose(); done(); } } }); }
   heroStrike(h: Hero, s: Step, charged: boolean) {
     const st = h.st; const a = Math.atan2(h.fz, h.fx); const col = h.w.col; let base = 12 * s.dmg * st.atk * (charged ? st.chg : st.norm) * (h.step === 2 ? st.fin : 1) * (h.afterBuf > 0 ? 1 + st.after : 1) * (h.buffT > 0 ? 1 + h.buffAtk : 1);
-    const sh = s.shape; const hits: Enemy[] = [];
+    const sh = s.shape; const hits: Enemy[] = []; this.weaponFx(h, sh, charged);
     const deal = (e: Enemy, mul = 1) => { const crit = Math.random() < st.crit; const d = Math.round(base * mul * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 16 : 9, crit ? 8 : 6); this.fx.hitstop = Math.max(this.fx.hitstop, crit ? .07 : .035); Sfx.play(crit ? 'crit' : 'hit'); hits.push(e); };
     const alive = this.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn');
     if (sh.kind === 'arc') { const r = sh.r * (charged ? st.area : 1); this.fx.slash(h.x, .9, h.z, a, sh.a, r, col, 1.1); for (const e of alive) { const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz); if (d > r + e.d.r) continue; let da = Math.abs(Math.atan2(dz, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (da < sh.a / 2 + .25) deal(e); } }
@@ -116,6 +116,17 @@ export class World {
     // 戦い方を覚える(遠距離武器か)
     this.memory.ranged = ['bow', 'gadget', 'staff'].includes(h.w.id);
   }
+  // 武器ごとの味つけ(墨・風・音符・光・岩…)
+  weaponFx(h: Hero, sh: any, charged: boolean) { const id = h.w.id, x = h.x + h.fx * 1.4, z = h.z + h.fz * 1.4; const P = (c: number, n: number, o: any = {}) => { const cc = new THREE.Color(c); for (let i = 0; i < n; i++) this.fx.p.emit(Object.assign({ x: x + (Math.random() - .5) * 2, y: .4 + Math.random() * 1.2, z: z + (Math.random() - .5) * 1.4, vx: h.fx * 3 + (Math.random() - .5) * 2, vy: Math.random() * 2, vz: h.fz * 3 + (Math.random() - .5) * 2, c: cc, s: .2 + Math.random() * .2, life: .6 }, o)); };
+    if (id === 'brush') { P(0x14141c, charged ? 40 : 18, { s: .3, life: .9 }); P(0x4a6aff, 6); this.hazardInk(x, z, charged ? 1.8 : 1); }
+    else if (id === 'fan') P(0xd8fff0, 24, { vx: h.fx * 9, vz: h.fz * 9, s: .12, life: .4 });
+    else if (id === 'katana' || id === 'hero') P(id === 'hero' ? 0xfff0a0 : 0xe8f4ff, 12, { s: .15, life: .35 });
+    else if (id === 'hammer' || id === 'axe' || id === 'shield' || id === 'gunlance') { if (sh.kind === 'aoe' || charged) P(0x8a7a6a, 18, { vy: 5, s: .25 }); }
+    else if (id === 'bell' || id === 'harp') P(id === 'bell' ? 0xfff0a0 : 0xffc8f0, 10, { vy: 1.5, s: .3, life: 1 });
+    else if (id === 'staff' || id === 'tome') { if (charged) this.fx.shock(x, z, 2.4, h.w.col); P(h.w.col, 10, { vy: 2 }); }
+    else if (id === 'scythe' || id === 'kusari') P(0xb08aff, 10, { s: .18 });
+    else if (id === 'fist') P(0xffa080, 8, { s: .25, life: .3 }); }
+  hazardInk(x: number, z: number, r: number) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), new THREE.MeshBasicMaterial({ color: 0x0a0a14, transparent: true, opacity: .55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6; m.scale.set(1, .6 + Math.random() * .5, 1); m.position.set(x, .03, z); this.R.scene.add(m); this.fx.add({ t: 0, T: 2.5, objs: [], up: (f) => { (m.material as THREE.MeshBasicMaterial).opacity = .55 * (1 - f.t / f.T); if (f.t + .02 >= f.T) { m.parent?.remove(m); m.geometry.dispose(); } } }); }
   onKill(e: Enemy) { this.onKillCb(e); }
   onHeroDead() { this.onHeroDeadCb(); }
   update(dt: number) {

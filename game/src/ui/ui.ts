@@ -43,19 +43,29 @@ export class UI {
     this.add(el); for (const n of Assets.news) seen.add(n.id); Save.d.seenNews = [...seen]; Save.write();
     (el.querySelector('.x') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); this.modal = false; onClose?.(); };
   }
-  settings(extra?: { weapons?: boolean; onWeapon?: (id: string) => void; onTitle?: () => void; owned?: string[] }) {
+  settings(extra?: { weapons?: boolean; onWeapon?: (id: string) => void; onTitle?: () => void; owned?: string[]; onPets?: () => void; onDex?: () => void }) {
     this.modal = true; const s = Save.d.settings;
     const el = h(`<div class="pause"><div class="panel fade-in"><h3>${extra ? '一時停止' : '設定'}</h3>
       ${extra?.weapons ? `<div style="font-size:12px;color:var(--dim);letter-spacing:.2em">武器を選ぶ</div><div class="weplist">${WEAPONS.filter(w => !extra.owned || extra.owned.includes(w.id)).map(w => `<button data-w="${w.id}" class="${Save.d.weapon === w.id ? 'on' : ''}"><img src="${import.meta.env.BASE_URL}ui/${w.id}.webp" alt="" onerror="this.remove()">${w.name}<small>${w.role}</small></button>`).join('')}</div>` : ''}
       <div class="row">BGM <input type="range" min="0" max="1" step=".05" value="${s.bgm}" data-k="bgm"></div><div class="row">効果音 <input type="range" min="0" max="1" step=".05" value="${s.se}" data-k="se"></div>
       <div class="row">画面の揺れ <input type="checkbox" ${s.shake ? 'checked' : ''} data-k="shake"></div>
-      <button class="btn gold" data-a="close">戻る</button>${extra?.onTitle ? '<button class="btn" data-a="title">タイトルへ</button>' : ''}</div></div>`);
+      ${extra?.onPets ? '<div class="row2"><button class="btn" data-a="pets">お供の一覧</button><button class="btn" data-a="dex">敵の図鑑</button></div>' : ''}<button class="btn gold" data-a="close">戻る</button>${extra?.onTitle ? '<button class="btn" data-a="title">タイトルへ</button>' : ''}</div></div>`);
     this.add(el);
     el.querySelectorAll('input').forEach(i => i.oninput = () => { const k = i.dataset.k as 'bgm' | 'se' | 'shake'; (s as any)[k] = i.type === 'checkbox' ? i.checked : +i.value; Save.write(); Sfx.vol(); });
     el.querySelectorAll('[data-w]').forEach(b => (b as HTMLElement).onclick = () => { el.querySelectorAll('[data-w]').forEach(x => x.classList.remove('on')); b.classList.add('on'); Sfx.play('ok'); extra?.onWeapon?.((b as HTMLElement).dataset.w!); });
     (el.querySelector('[data-a=close]') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); this.modal = false; };
     const t = el.querySelector('[data-a=title]') as HTMLElement; if (t) t.onclick = () => { el.remove(); this.modal = false; extra!.onTitle!(); };
+    const pb = el.querySelector('[data-a=pets]') as HTMLElement; if (pb) pb.onclick = () => extra!.onPets!(); const db = el.querySelector('[data-a=dex]') as HTMLElement; if (db) db.onclick = () => extra!.onDex!();
   }
+  // お供の一覧(12匹すべてを最初から見られる。会ったことのある子には印)
+  petList(met: string[]) { const B = import.meta.env.BASE_URL; const el = h(`<div class="sheetv"><div class="panel fade-in"><h3>お供の一覧 <small>${met.length} / ${PETS.length} 匹と冒険した</small></h3><div class="pgrid">${PETS.map(p => `<div class="pc ${met.includes(p.id) ? 'met' : ''}" style="--pc:${p.col}"><div class="pa"><img src="${B}pets/${p.id}.webp" alt=""></div><b>${p.name}</b><span class="rl">${p.role}</span><p>${p.desc}</p><div class="br">${p.branches.map(b => `<i>${b}</i>`).join('')}</div>${met.includes(p.id) ? '<em>共に登った</em>' : ''}</div>`).join('')}</div><button class="btn gold" data-a="x">閉じる</button></div></div>`);
+    document.body.appendChild(el); (el.querySelector('[data-a=x]') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); }; }
+  // 敵の図鑑(テーマごとに、名前と説明・技の数)
+  dex(R: any) { const el = h(`<div class="sheetv"><div class="panel fade-in"><h3>敵の図鑑 <small>全${Object.keys(R.enemies).length}体</small></h3><div class="dtabs">${R.biomes.map((b: any, i: number) => `<button class="btn ${i ? '' : 'sel'}" data-b="${b.id}">${b.name.replace(/^第100層 /, '')}</button>`).join('')}<button class="btn" data-b="deep">地下の影</button></div><div class="dlist"></div><button class="btn gold" data-a="x">閉じる</button></div></div>`);
+    document.body.appendChild(el); const L = el.querySelector('.dlist') as HTMLElement; const show = (bid: string) => { const list = Object.values(R.enemies).filter((e: any) => bid === 'deep' ? e.basement : (!e.basement && (e.id.startsWith(bid + '_') || (e.boss && R.floors[e.floor]?.biome === bid) || (bid === 'throne' && (e.id === 'g100' || e.id === 'roof'))))) as any[];
+      L.innerHTML = list.map(e => `<div class="de ${e.boss ? 'boss' : ''}"><b>${e.name}</b><small>${e.boss ? '主' : '通常'} ・ ${e.basement ? '地下' : '第'}${Math.min(100, e.floor)}層〜 ・ 技${(e.moves || []).length}種</small><p>${e.desc || ''}</p></div>`).join(''); };
+    el.querySelectorAll('[data-b]').forEach(b => (b as HTMLElement).onclick = () => { el.querySelectorAll('[data-b]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); Sfx.play('ui'); show((b as HTMLElement).dataset.b!); }); show(R.biomes[0].id);
+    (el.querySelector('[data-a=x]') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); }; }
   // お供が決まる演出: 魔法陣 → 12匹が回る輪 → 減速して1匹に止まる → 光が弾けて紹介
   petCard(p: PetDef) { return new Promise<void>(res => { this.modal = true; const B = import.meta.env.BASE_URL + 'pets/'; const N = PETS.length; const idx = PETS.findIndex(q => q.id === p.id);
     const el = h(`<div class="petsel"><div class="ps-bg"></div><div class="ps-circle"><i></i><i></i><i></i></div><div class="ps-title">塔がお供を選んでいる…</div><div class="ps-ring">${PETS.map((q, i) => `<div class="ps-it" style="--a:${i * 360 / N}deg;--pc:${q.col}"><img src="${B}${q.id}.webp" alt=""></div>`).join('')}</div><div class="ps-flash"></div><div class="ps-rays"></div><div class="ps-card"></div><div class="ps-skip">タップで飛ばす</div></div>`);

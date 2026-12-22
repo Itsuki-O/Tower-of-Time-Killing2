@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Assets } from './assets';
 import { VS, PORTAL_FS } from './shaders';
+import { Sfx } from './audio';
 export interface AABB { x0: number; x1: number; z0: number; z1: number; }
-export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; door?: { x: number; z: number; open: boolean; mesh: THREE.Mesh; mat: THREE.ShaderMaterial }; }
+export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; door?: { x: number; z: number; open: boolean; heavy?: HeavyDoor; mesh?: THREE.Object3D; mat?: THREE.ShaderMaterial }; }
 export type FieldSet = string;
 // 焼いた床テクスチャは x:-32..32, z:-22..10 の範囲(1m=32px)
 export function worldUV(g: THREE.BufferGeometry, mx = new THREE.Matrix4()) { const p = g.attributes.position, uv = g.attributes.uv; const v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx); uv.setXY(i, (v.x + 32) / 64, 1 - (v.z + 22) / 32); } uv.needsUpdate = true; }
@@ -90,3 +91,73 @@ export function corridor(R: Room, set: string, w = 3.4, h = 4.4, len = 7, col = 
   const end = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(.6) })); end.position.set(0, h / 2, z0 - .6 - len + .02); g.add(end);
   const L = new THREE.PointLight(col, 6, 8, 1.6); L.position.set(0, h * .6, z0 - 2.5); g.add(L); flameSprite(g, -w / 2 + .1, 2.6, z0 - 2.2, .4, R.anim); flameSprite(g, w / 2 - .1, 2.6, z0 - 2.2, .4, R.anim);
   return { end, L }; }
+
+// ---------- 部屋をつなぐ重い扉(石の枠・両開きの扉・封印の紋) ----------
+export interface HeavyDoor { group: THREE.Group; open(silent: boolean, hooks?: { shake?: (v: number) => void; dust?: (x: number, y: number, z: number) => void; done?: () => void }): void; close(): void; near(d: number): void; readonly passable: boolean; }
+const _dt: Record<string, THREE.Texture> = {};
+function cvs(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; }
+function leafTex(side: number) { const k = 'leaf' + side; if (_dt[k]) return _dt[k]; const [c, g] = cvs(256, 512); let sd = 20 + (side + 1) * 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  // 縦の厚板
+  for (let i = 0; i < 5; i++) { const x = i * 51.2, b = 40 + r() * 14; g.fillStyle = `rgb(${b + 16},${b * .62 + 4},${b * .4})`; g.fillRect(x, 0, 52, 512); for (let k2 = 0; k2 < 90; k2++) { g.fillStyle = `rgba(12,5,0,${.08 + r() * .16})`; g.fillRect(x + r() * 50, r() * 512, 1 + r(), 10 + r() * 60); } for (let k2 = 0; k2 < 20; k2++) { g.fillStyle = `rgba(255,220,170,${.03 + r() * .04})`; g.fillRect(x + r() * 50, r() * 512, 1, 20 + r() * 50); } g.fillStyle = 'rgba(6,2,0,.85)'; g.fillRect(x + 49, 0, 3, 512); }
+  // 鉄の帯と鋲
+  for (const y of [40, 250, 452]) { g.fillStyle = '#26221f'; g.fillRect(0, y, 256, 26); g.fillStyle = '#5c5650'; g.fillRect(0, y, 256, 3); g.fillStyle = '#0e0c0b'; g.fillRect(0, y + 23, 256, 3); for (let x = 12; x < 256; x += 30) { const gr = g.createRadialGradient(x - 2, y + 11, 1, x, y + 13, 6); gr.addColorStop(0, '#d8d2cc'); gr.addColorStop(.5, '#7a746e'); gr.addColorStop(1, '#1a1816'); g.fillStyle = gr; g.beginPath(); g.arc(x, y + 13, 6, 0, 7); g.fill(); } }
+  // 扉の合わせ目側の縁金具
+  const ex = side < 0 ? 240 : 0; g.fillStyle = '#2a2622'; g.fillRect(ex, 0, 16, 512); g.fillStyle = '#6a645e'; g.fillRect(ex + (side < 0 ? 0 : 13), 0, 3, 512);
+  // 錆と汚れ
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${90 + r() * 40},${40 + r() * 20},10,${.05 + r() * .08})`; g.beginPath(); g.ellipse(r() * 256, r() * 512, 6 + r() * 20, 4 + r() * 14, r() * 3, 0, 7); g.fill(); }
+  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(.3, 'rgba(0,0,0,0)'); gr.addColorStop(.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return _dt[k] = t; }
+function sigilTex() { if (_dt.sig) return _dt.sig; const [c, g] = cvs(256, 256); g.translate(128, 128); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 8;
+  g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 118, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 104, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 56, 0, 7); g.stroke();
+  for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.translate(0, -111); const k = i % 4; g.beginPath(); if (k === 0) { g.moveTo(-4, -5); g.lineTo(4, -5); g.lineTo(0, 6); g.closePath(); g.fill(); } else if (k === 1) { g.fillRect(-1, -6, 2, 12); g.fillRect(-5, -1, 10, 2); } else if (k === 2) { g.arc(0, 0, 4, 0, 7); g.stroke(); } else { g.moveTo(-5, 5); g.lineTo(0, -6); g.lineTo(5, 5); g.stroke(); } g.restore(); }
+  g.lineWidth = 3; for (let i = 0; i < 2; i++) { g.beginPath(); for (let j = 0; j < 4; j++) { const a = -Math.PI / 2 + j / 3 * Math.PI * 2 + i * Math.PI; g.lineTo(Math.cos(a) * 100, Math.sin(a) * 100); } g.stroke(); }
+  g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); g.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 24, Math.sin(a) * 24); g.lineTo(Math.cos(a) * 52, Math.sin(a) * 52); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _dt.sig = t; }
+function leakTex() { if (_dt.leak) return _dt.leak; const [c, g] = cvs(64, 256); const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256); const v = g.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.15, 'rgba(0,0,0,0)'); v.addColorStop(.9, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 64, 256); const t = new THREE.CanvasTexture(c); return _dt.leak = t; }
+export function heavyDoor(room: Room, x: number, z: number, w: number, h: number, col: number): HeavyDoor {
+  const g = new THREE.Group(); const sm = stoneMat(0xb8a898, 1), dk = stoneMat(0x6a6058, 1); const C = new THREE.Color(col);
+  // 枠:段のついた柱・台座・まぐさ石・要石
+  for (const s of [-1, 1]) { sbox(1.0, h + .2, 1.3, sm, s * (w / 2 + .5), (h + .2) / 2, 0, g); sbox(.3, h, 1.5, dk, s * (w / 2 + .12), h / 2, 0, g); sbox(1.4, .5, 1.7, sm, s * (w / 2 + .5), .25, 0, g); sbox(1.25, .25, 1.55, sm, s * (w / 2 + .5), h + .05, 0, g); }
+  sbox(w + 2.6, 1.0, 1.5, sm, 0, h + .7, 0, g); sbox(w + 3.0, .3, 1.75, sm, 0, h + 1.35, 0, g); sbox(w + .4, .25, 1.45, dk, 0, h + .1, 0, g);
+  const key = sbox(.9, 1.3, 1.65, sm, 0, h + .8, .05, g); key.scale.set(1, 1, 1);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.26), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .5, roughness: .3 })); gem.position.set(0, h + .85, .9); g.add(gem);
+  // 両開きの扉(内側=奥へ開く)
+  const im = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: .5, metalness: .7 }); const leaves: THREE.Group[] = []; const lw = w / 2;
+  for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * w / 2, 0, -.05); const lm = new THREE.MeshStandardMaterial({ map: leafTex(s), roughness: .78, metalness: .08, bumpMap: leafTex(s), bumpScale: 1.5 });
+    const lf = new THREE.Mesh(new THREE.BoxGeometry(lw, h, .32), [im, im, im, im, lm, lm]); lf.position.set(-s * lw / 2, h / 2, 0); piv.add(lf);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.24, .055, 8, 18), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: .35, metalness: .9 })); ring.position.set(-s * (lw - .5), h * .42, .22); piv.add(ring);
+    const lion = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .12, 10), ring.material); lion.rotation.x = Math.PI / 2; lion.position.set(-s * (lw - .5), h * .42 + .26, .2); piv.add(lion);
+    g.add(piv); leaves.push(piv); }
+  // 封印の紋(合わせ目の中央)
+  const sig = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: sigilTex(), color: C, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55 })); sig.position.set(0, h * .55, .2); g.add(sig);
+  const sig2 = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), sig.material.clone()); sig2.position.set(0, h * .55, .21); g.add(sig2);
+  // 封印の鎖(横の鉄棒)
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(w - .2, .22, .14), im); bar.position.set(0, h * .42, .26); g.add(bar);
+  // 開いた隙間から漏れる光
+  const leak = new THREE.Mesh(new THREE.PlaneGeometry(.6, h), new THREE.MeshBasicMaterial({ map: leakTex(), color: new THREE.Color(0xfff0d0).lerp(C, .3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); leak.position.set(0, h / 2, -.3); g.add(leak);
+  const fan = new THREE.Mesh(new THREE.PlaneGeometry(w + .6, 6), new THREE.MeshBasicMaterial({ map: leakTex(), color: new THREE.Color(0xffe8c0).lerp(C, .25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fan.rotation.x = -Math.PI / 2 + .25; fan.position.set(0, .05, 2.4); g.add(fan);
+  const L = new THREE.PointLight(0xffe0b0, 0, 11, 1.5); L.position.set(0, h * .5, 1.4); g.add(L);
+  const sL = new THREE.PointLight(col, 2.5, 5, 1.8); sL.position.set(0, h * .55, 1); g.add(sL);
+  g.position.set(x, 0, z); room.group.add(g);
+  room.cols.push({ x0: x - w / 2 - 1, x1: x - w / 2, z0: z - .65, z1: z + .65 }, { x0: x + w / 2, x1: x + w / 2 + 1, z0: z - .65, z1: z + .65 });
+  let state: 'locked' | 'opening' | 'open' = 'locked', ot = 0, prox = 99, glow = 0; let hk: Parameters<HeavyDoor['open']>[1] = {}; let stage = 0;
+  const setOpen = (e: number) => { leaves[0].rotation.y = e * 1.45; leaves[1].rotation.y = -e * 1.45; };
+  room.anim.push((t, dt) => { gem.rotation.y = t * .8;
+    if (state === 'locked') { const tgt = prox < 4.5 ? 1 : 0; glow += (tgt - glow) * Math.min(1, dt * 3); const pul = .5 + .5 * Math.sin(t * (2 + glow * 3));
+      (sig.material as THREE.MeshBasicMaterial).opacity = .35 + glow * .45 + pul * .15; (sig2.material as THREE.MeshBasicMaterial).opacity = .25 + glow * .5; sig.rotation.z = t * (.15 + glow * .5); sig2.rotation.z = -t * (.3 + glow * .9); sL.intensity = 2 + glow * 5 + pul * 1.5; sig.scale.setScalar(1 + glow * .06 * pul); return; }
+    if (state !== 'opening') return; ot += dt;
+    // 0〜0.7: 封印が光って砕ける
+    if (ot < .7) { const k = ot / .7; (sig.material as THREE.MeshBasicMaterial).opacity = .8 + k * .6; sig.scale.setScalar(1 + k * k * .9); sig.rotation.z += dt * 6; (sig2.material as THREE.MeshBasicMaterial).opacity = 1 - k; sL.intensity = 6 + k * 18; bar.position.y = h * .42 + Math.sin(ot * 60) * .02 * k; if (stage === 0) { stage = 1; Sfx.play('blinkd'); } return; }
+    if (stage === 1) { stage = 2; Sfx.play('door'); hk?.shake?.(.35); sig.visible = sig2.visible = false; bar.visible = false; for (let i = 0; i < 18; i++) hk?.dust?.(x + (Math.random() - .5) * 1.4, h * .55 + (Math.random() - .5) * 1.4, z + .4); }
+    // 0.7〜1.0: ためらい(少しだけ動く)  1.0〜2.8: 重く開く
+    const t2 = ot - .7; let e: number;
+    if (t2 < .35) e = Math.sin(t2 / .35 * Math.PI) * .025; else { if (stage === 2) { stage = 3; Sfx.play('creak'); hk?.shake?.(.15); } const k = Math.min(1, (t2 - .35) / 1.9); e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+    setOpen(e); sL.intensity = Math.max(0, sL.intensity - dt * 20);
+    (leak.material as THREE.MeshBasicMaterial).opacity = Math.min(1, e * 6) * (1 - e * .4); leak.scale.x = 1 + e * (w / .6 - 1) * .9; (fan.material as THREE.MeshBasicMaterial).opacity = e * .32; L.intensity = e * 22;
+    if (Math.random() < .5 && e > .02 && e < .9) hk?.dust?.(x + (Math.random() - .5) * w, Math.random() * .6, z + .2);
+    if (e >= 1 && stage === 3) { stage = 4; Sfx.play('thud'); hk?.shake?.(.2); state = 'open'; hk?.done?.(); } });
+  return { group: g,
+    open(silent, hooks) { if (state !== 'locked') return; hk = hooks || {}; if (silent) { state = 'open'; setOpen(1); sig.visible = sig2.visible = bar.visible = false; (leak.material as THREE.MeshBasicMaterial).opacity = .6; leak.scale.x = w / .6 * .9; (fan.material as THREE.MeshBasicMaterial).opacity = .32; L.intensity = 22; sL.intensity = 0; return; } state = 'opening'; ot = 0; stage = 0; },
+    close() { state = 'locked'; setOpen(0); sig.visible = sig2.visible = bar.visible = true; sig.scale.setScalar(1); (leak.material as THREE.MeshBasicMaterial).opacity = 0; (fan.material as THREE.MeshBasicMaterial).opacity = 0; L.intensity = 0; },
+    near(d) { prox = d; }, get passable() { return state === 'open' || (state === 'opening' && ot > 2.2); } };
+}

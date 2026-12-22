@@ -7,7 +7,7 @@ import { Renderer } from '../engine/renderer';
 import { FX } from '../engine/fx';
 import { Assets } from '../engine/assets';
 import { Input } from '../engine/input';
-import { buildRoom, pillar, portal, Room, wallMat, corridor, sbox, stoneMat } from '../engine/field';
+import { buildRoom, pillar, portal, Room, wallMat, corridor, sbox, stoneMat, heavyDoor } from '../engine/field';
 import { buildLobbyScene, buildTrainScene, TowerDoor, TrainParts } from './lobby';
 import { Sfx, Bgm } from '../engine/audio';
 import { Actor } from '../engine/sprite';
@@ -157,7 +157,7 @@ export class Game {
     if (roof) { (R as any).circle = { cx: 0, cz: (R.z0 + R.z1) / 2, r: 18.5 }; R.group.children[0].visible = false; }
     decorate(R, roof ? 'summit' : B.id, this.fx, big, roof);
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
-    if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const door = portal(R, 0, R.z0 + .7, 3.4, 4.4, 0x1a0a3a, shadow ? 0x9a5aff : 0xa88bff, false); R.door = { x: 0, z: R.z0 + 1.6, open: false, mesh: door.group as any, mat: door.mat }; }
+    if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const hd = heavyDoor(R, 0, R.z0 + .7, 3.4, 4.4, shadow ? 0x9a5aff : 0xa88bff); R.door = { x: 0, z: R.z0 + 1.6, open: false, heavy: hd, mesh: hd.group }; }
     else R.door = undefined as any;
     const H = this.W.hero; H.x = 0; H.z = R.z1 - 1.5; H.state = 'free'; this.R.follow(H.x, H.z, 1, true); this.petX = H.x - 1; this.petZ = H.z; this.party.place(H.x, H.z); for (const c of this.party.list) c.max = c.maxHp();
     // 階層の強さ(エンドレスは青天井)
@@ -213,8 +213,10 @@ export class Game {
       this.waveIdx = 1; this.spawnWave(); this.ui.banner(k.name, k.desc); } });
   }
   trialFail(msg: string) { if (!this.trial || this.trial.done) return; this.trial.done = true; this.ui.banner('試練 失敗', msg); Sfx.play('hurt'); }
-  openDoor(silent = false) { const D = this.W.room.door; if (!D || D.open) return; D.open = true; D.mat.uniforms.uOn.value = 1; if (!silent) { this.fx.pillar(D.x, D.z - .6, 0xa88bff); Sfx.play('door'); this.ui.toast('奥の門が開いた'); } }
-  closeDoor() { const D = this.W.room.door; if (!D) return; D.open = false; D.mat.uniforms.uOn.value = 0; }
+  openDoor(silent = false) { const D = this.W.room.door; if (!D || D.open) return; D.open = true; if (D.mat) D.mat.uniforms.uOn.value = 1;
+    if (D.heavy) { const c = new THREE.Color(0xd8c8b0); D.heavy.open(silent, { shake: v => { this.R.shake = Math.max(this.R.shake, v); }, dust: (x, y, z) => this.fx.p.emit({ x, y, z, vx: (Math.random() - .5) * 1.5, vy: Math.random() * 1.2, vz: .5 + Math.random() * 1.5, c, s: .1 + Math.random() * .12, life: .9 + Math.random() * .6, drag: 1.2 }) }); if (!silent) this.ui.toast('封印が解け、奥の扉が開く'); return; }
+    if (!silent) { this.fx.pillar(D.x, D.z - .6, 0xa88bff); Sfx.play('door'); this.ui.toast('奥の門が開いた'); } }
+  closeDoor() { const D = this.W.room.door; if (!D) return; D.open = false; if (D.mat) D.mat.uniforms.uOn.value = 0; D.heavy?.close(); }
   onKill(e: Enemy) {
     if (e.d.id === 'dummy' || e.d.id === 'dummyk') { this.W.combat.kill(); return; } this.W.combat.kill(); Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const base = e.boss ? (this.run?.floor > 100 ? 50 : 15) : (e.d.tier || 0) >= 2 ? 3 : 1; const gain = Math.max(1, Math.round(base * (1 + .03 * (this.run?.floor || 0)) * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); this.gainXp(gain, e.boss ? 15 : (e.d.tier || 0) >= 2 ? 3 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (e.boss) this.W.stat('boss', 1); Save.write();
     if (this.mode !== 'tower') return; if (e.parentSummon) return; this.waveLeft--;
@@ -302,7 +304,8 @@ export class Game {
     if (this.trial && !this.trial.done) { const T = this.trial; T.t += dt; if (W.hero.hp < T.hp0) { T.hits++; T.hp0 = W.hero.hp; } if (W.hero.state === 'dodge') T.dodged = true; if (T.k.id === 'time' && T.t > 25) this.trialFail('時間切れ'); if (T.k.id === 'nohit' && T.hits >= 3) this.trialFail('3回攻撃を受けた'); if (T.k.id === 'nodash' && T.dodged) this.trialFail('回避を使った'); if (T.done && !this.cleared) { /* 失敗しても戦闘は続く */ } }
     // 調べる
     let near: Spot | null = null, nd = 1e9; if (!blocked) for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < nd) { near = s; nd = dd; } }
-    if (this.mode === 'tower' && W.room.door?.open && !this.busy && (this.cleared || this.trial === null) && Math.hypot(W.hero.x - W.room.door.x, W.hero.z - W.room.door.z) < 1.3) this.nextRoom();
+    if (W.room.door?.heavy) W.room.door.heavy.near(Math.hypot(W.hero.x - W.room.door.x, W.hero.z - W.room.door.z));
+    if (this.mode === 'tower' && W.room.door?.open && (W.room.door.heavy ? W.room.door.heavy.passable : true) && !this.busy && (this.cleared || this.trial === null) && Math.hypot(W.hero.x - W.room.door.x, W.hero.z - W.room.door.z) < 1.3) this.nextRoom();
     if (this.mode === 'tower' && this.stairs && !this.busy && Math.abs(W.hero.x - this.stairs.x) < 1.5 && Math.abs(W.hero.z - this.stairs.z) < 1.2) this.nextRoom(true);
     if (near && !blocked) { const p = this.R.toScreen(new THREE.Vector3(near.x, 2.6, near.z)); this.ui.prompt(near.label, p.x, p.y); if (Input.hit(Input.K.act, 'act')) { Sfx.play('ui'); this.ui.prompt(null); near.act(); } } else this.ui.prompt(null);
     // ボスの体力

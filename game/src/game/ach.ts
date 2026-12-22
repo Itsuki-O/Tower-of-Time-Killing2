@@ -72,7 +72,7 @@ export const ACHS: Ach[] = [
 ];
 export const Ach = {
   pending: [] as Ach[],
-  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) Build.addCxp(a.rw.sp * 3); (Save.d as any).stars = ((Save.d as any).stars || 0) + 5; onGet?.(a); } } Save.write(); },
+  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) Build.addCxp(a.rw.sp * 3); onGet?.(a); } } Save.write(); },
   has(id: string) { return !!Save.d.ach?.[id]; },
   skinOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.skin === id && this.has(a.id)); },
   outfitOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.outfit === id && this.has(a.id)); },

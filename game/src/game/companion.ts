@@ -26,7 +26,7 @@ const AI: Record<string, { kind: string; range: number; cd: number; sk: number; 
 };
 export const aiOf = (id: string) => AI[id] || AI.pyon;
 const starMul = (s: number) => s >= 5 ? 1.55 : s >= 4 ? 1.25 : 1;
-export function petInfo(id: string) { const o = (Save.d as any).pets?.[id]; return o ? { star: RARITY[id] || 3, lv: o.lv || 1 } : null; }
+export function petInfo(id: string) { const G: any = (window as any).GAME; return { star: RARITY[id] || 3, lv: 1 + Math.min(9, G?.petLv || 0) }; }
 
 export class Comp {
   a: Actor; x: number; z: number; hp: number; max: number; cd = 1; sk = 4; downT = 0; t = 0; tgt: Enemy | null = null; hop = 0; bar: THREE.Group; fill: THREE.Mesh; lv: number; star: number; flash = 0; facing = 1;
@@ -35,8 +35,9 @@ export class Comp {
   constructor(public W: World, public d: PetDef, x: number, z: number, public P: Party) { const inf = petInfo(d.id) || { star: RARITY[d.id] || 3, lv: 1 }; this.lv = inf.lv; this.star = inf.star;
     this.a = new Actor(Assets.sheets['pet_' + d.id], W.R.scene, .82); this.a.play('idle'); this.x = x; this.z = z; this.max = this.hp = this.maxHp();
     this.bar = new THREE.Group(); const bg = new THREE.Mesh(new THREE.PlaneGeometry(.9, .09), new THREE.MeshBasicMaterial({ color: 0x0a0610, depthTest: false })); this.fill = new THREE.Mesh(new THREE.PlaneGeometry(.86, .06), new THREE.MeshBasicMaterial({ color: 0x8aff9a, depthTest: false })); this.fill.geometry.translate(.43, 0, 0); this.fill.position.set(-.43, 0, .001); this.bar.add(bg, this.fill); bg.renderOrder = this.fill.renderOrder = 9; W.R.scene.add(this.bar); }
-  maxHp() { const fl = this.W.floor || 1; return Math.round(70 * aiOf(this.d.id).hp * starMul(this.star) * (1 + .06 * (this.lv - 1)) * (1 + fl * .04) * (Build.hasTag(this.W.hero.w.id, 'petDef') ? 1.5 : 1)); }
-  power() { const fl = this.W.floor || 1; return 6 * starMul(this.star) * (1 + .08 * (this.lv - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
+  get lvNow() { return petInfo(this.d.id).lv; }
+  maxHp() { const fl = this.W.floor || 1; return Math.round(70 * aiOf(this.d.id).hp * starMul(this.star) * (1 + .06 * (this.lvNow - 1)) * (1 + fl * .04) * (Build.hasTag(this.W.hero.w.id, 'petDef') ? 1.5 : 1)); }
+  power() { const fl = this.W.floor || 1; return 6 * starMul(this.star) * (1 + .08 * (this.lvNow - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
   dispose() { this.a.dispose(); this.bar.parent?.remove(this.bar); }
   hurt(dmg: number) { if (!this.alive) return; const d = Math.max(1, Math.round(dmg * (Build.hasTag(this.W.hero.w.id, 'petDef') ? .6 : 1) * (this.d.id === 'gaogao' ? .8 : 1))); this.hp -= d; this.flash = 1; this.W.combat.taken(d, this.key); this.W.fx.dmg(this.x, 1.4, this.z, d, 'hero');
     if (this.hp <= 0) { this.hp = 0; this.downT = 12; this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
@@ -92,7 +93,9 @@ export class Comp {
 export class Party {
   list: Comp[] = []; orbs: { m: THREE.Mesh; x: number; z: number; t: number }[] = [];
   constructor(public W: World) { }
-  static ids(): string[] { const P = ((Save.d as any).party ||= []) as string[]; return P.filter(id => (Save.d as any).pets?.[id]).slice(0, 2); }
+  // この挑戦のお供(挑戦のはじめに塔がランダムに選ぶ)
+  static run: string[] = [];
+  static ids(): string[] { return Party.run.slice(0, 2); }
   spawn(ids: string[]) { this.clear(); const H = this.W.hero; ids.forEach((id, i) => { const d = PETS.find(p => p.id === id); if (d && Assets.sheets['pet_' + id]) this.list.push(new Comp(this.W, d, H.x + (i ? 1 : -1), H.z + 1, this)); }); }
   clear() { for (const c of this.list) c.dispose(); this.list = []; for (const o of this.orbs) o.m.parent?.remove(o.m); this.orbs = []; }
   place(x: number, z: number) { this.list.forEach((c, i) => { c.x = x + (i ? 1 : -1); c.z = z + .8; }); }

@@ -477,3 +477,7 @@ body.mobile .results .rgrid{grid-template-columns:1fr}body.mobile .results .rbox
 .summon .ok{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);z-index:3}
 body.mobile .summon .cards{grid-template-columns:repeat(5,110px)}body.mobile .summon .card{height:150px}body.mobile .gacha .gpull{grid-template-columns:1fr}
 .hud .pet .pm i{border:none!important;border-radius:0!important;box-shadow:none!important;width:80px!important;height:5px!important;padding:0!important;background:rgba(0,0,0,.6)!important;overflow:hidden}.hud .pet .pm b{text-align:left}
+.bmeter .bbar i.ear{background:rgba(154,216,255,.22)!important;box-shadow:none}.bmeter .bn .fr b{font-size:22px;color:#ffe6a0}.bmeter .bn{display:flex;flex-direction:column;align-items:flex-end}.bmeter .brs{background:rgba(255,255,255,.06);border:none;color:#bcc;font:inherit;font-size:11px;padding:4px 10px;cursor:pointer;margin-left:8px}.bmeter .brs:hover{color:#fff}
+.bc .cost em{font-style:normal;font-size:11px;color:#8affb0}.bc.st-have .cost em{color:#9ad8ff}.bc.st-can{box-shadow:inset 0 0 0 1px rgba(255,230,160,.5)}
+.summon .scap{position:absolute;left:0;right:0;top:12%;text-align:center;color:#fff;font-size:20px;letter-spacing:.25em;text-shadow:0 0 12px rgba(160,200,255,.8);z-index:2}
+.bc.on::after{display:none!important}

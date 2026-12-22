@@ -1,6 +1,6 @@
 // ビルド編成: 武器ごとに「流派・技(4つ)・技の改造・特性・回避の型・奥義」を、SPの上限の中で選んで組む。
 // 取り外しはいつでも自由(拠点で組み替え)。上限は全部の合計より大幅に小さいので、何を取るかがビルドになる。
-// 共通の「心得」も同じく、共通SPの上限の中で選ぶ。旧来の強化ツリー(取ったら永久)は撤去した。
+// 共通の「心得」も、キャラLvで獲得する共通SPで覚える。獲得できるSPの総量には上限がある(=全部覚えられる量)。
 import { Save } from './save';
 
 export interface LibSkill { id: string; n: string; d: string; cd: number; t: any; cost: number; col: string }
@@ -69,25 +69,38 @@ export const Build = {
   wxp(w: string) { const x = (Save.d.wx ||= {}); return x[w] || 0; },
   addWxp(w: string, v: number) { const x = (Save.d.wx ||= {}); x[w] = (x[w] || 0) + v; },
   wlv(w: string) { return Math.min(20, Math.floor(Math.sqrt(this.wxp(w) / 4))); },
-  wcap(w: string) { return Math.min(60, 12 + Math.round(this.wlv(w) * 2.4)); },
+  // ---- SP: 武器Lv・キャラLvが上がるたびに獲得。獲得できる総量には上限があり、その上限は「その武器で覚えられるもの全部」の合計 ----
+  // (上限まで貯めれば、どの技も取り逃さない。途中では何を先に覚えるかを選ぶ)
+  wmax(w: string) { const L = LIB[w]; if (!L) return 0; const st = new Set(this.starters(w)); let s = 0; for (const x of L.skills) if (!st.has(x.id)) s += x.cost; for (const x of L.traits) s += x.cost; for (const x of L.ougi) s += x.cost; for (const x of DCARDS) s += x.cost; for (const m of this.modList(w)) s += m.cost; return s; },
+  wearn(w: string) { return Math.round(this.wmax(w) * this.wlv(w) / 20); },
+  wcap(w: string) { return this.wearn(w); },
+  cmax() { return PERKS.reduce((a, p) => a + p.cost, 0); },
+  cearn() { return Math.round(this.cmax() * this.clv() / 17); },
+  ccap() { return this.cearn(); },
   cxp() { return Save.d.cx || 0; }, addCxp(v: number) { Save.d.cx = (Save.d.cx || 0) + v; },
   clv() { return Math.min(17, Math.floor(Math.sqrt(this.cxp() / 5))); },
-  ccap() { return Math.min(40, 6 + this.clv() * 2); },
   nextW(w: string) { const l = this.wlv(w); return l >= 20 ? null : 4 * (l + 1) * (l + 1); }, nextC() { const l = this.clv(); return l >= 17 ? null : 5 * (l + 1) * (l + 1); },
-  // ---- 編成 ----
-  lo(w: string): Loadout { const B = (Save.d.bl ||= {}); if (!B[w]) { const L = LIB[w]; const firsts = L ? [...new Set(L.skills.map(s => s.col))].map(c => L.skills.find(s => s.col === c)!.id).slice(0, 4) : []; B[w] = { style: 'go', sk: [...firsts, null, null, null, null].slice(0, 4), mods: {}, traits: [], dodge: [], ou: null }; } return B[w]; },
-  used(w: string) { const L = LIB[w], o = this.lo(w); if (!L) return 0; let s = 0; for (const id of o.sk) if (id) s += L.skills.find(x => x.id === id)?.cost || 0; for (const k in o.mods) s += MODS.find(m => m.id === o.mods[k])?.cost || 0; for (const id of o.traits) s += L.traits.find(x => x.id === id)?.cost || 0; for (const id of o.dodge) s += DCARDS.find(x => x.id === id)?.cost || 0; if (o.ou) s += L.ougi.find(x => x.id === o.ou)?.cost || 0; return s; },
-  free(w: string) { return this.wcap(w) - this.used(w); },
+  starters(w: string) { const L = LIB[w]; return L ? [...new Set(L.skills.map(s => s.col))].map(c => L.skills.find(s => s.col === c)!.id).slice(0, 4) : []; },
+  modList(w: string) { const L = LIB[w]; if (!L) return []; const ids = new Set<string>(); for (const s of L.skills) for (const m of modsFor(s.t)) ids.add(m.id); return MODS.filter(m => ids.has(m.id)); },
+  // ---- 覚えたもの / 付けているもの ----
+  lo(w: string): Loadout { const B = (Save.d.bl ||= {}); if (!B[w]) { const f = this.starters(w); B[w] = { style: 'go', sk: [...f, null, null, null, null].slice(0, 4), mods: {}, traits: [], dodge: [], ou: null, ls: [...f], lu: [], lm: [] } as any; } const o: any = B[w]; o.ls ||= this.starters(w); o.lu ||= o.ou ? [o.ou] : []; o.lm ||= [...new Set(Object.values(o.mods || {}))]; return o; },
+  costOf(w: string, kind: string, id: string) { const L = LIB[w]; if (kind === 'sk') return this.starters(w).includes(id) ? 0 : L.skills.find(x => x.id === id)?.cost || 0; if (kind === 'tr') return L.traits.find(x => x.id === id)?.cost || 0; if (kind === 'ou') return L.ougi.find(x => x.id === id)?.cost || 0; if (kind === 'dg') return DCARDS.find(x => x.id === id)?.cost || 0; if (kind === 'mod') return MODS.find(x => x.id === id)?.cost || 0; return 0; },
+  used(w: string) { const o: any = this.lo(w); let s = 0; for (const id of o.ls) s += this.costOf(w, 'sk', id); for (const id of o.traits) s += this.costOf(w, 'tr', id); for (const id of o.lu) s += this.costOf(w, 'ou', id); for (const id of o.dodge) s += this.costOf(w, 'dg', id); for (const id of o.lm) s += this.costOf(w, 'mod', id); return s; },
+  free(w: string) { return Math.max(0, this.wearn(w) - this.used(w)); },
   cused() { let s = 0; for (const id of (Save.d.perks || [])) s += PERKS.find(p => p.id === id)?.cost || 0; return s; },
-  // 付け外し(上限を超えるものは付けられない)。成功で true
-  toggle(w: string, kind: 'trait' | 'dodge' | 'ougi', id: string) { const o = this.lo(w), L = LIB[w]; const list = kind === 'trait' ? o.traits : o.dodge;
-    if (kind === 'ougi') { if (o.ou === id) { o.ou = null; Save.write(); return true; } const c = L.ougi.find(x => x.id === id)!.cost - (o.ou ? L.ougi.find(x => x.id === o.ou)!.cost : 0); if (c > this.free(w)) return false; o.ou = id; Save.write(); return true; }
-    const i = list.indexOf(id); if (i >= 0) { list.splice(i, 1); Save.write(); return true; } const c = (kind === 'trait' ? L.traits.find(x => x.id === id) : DCARDS.find(x => x.id === id))!.cost; if (c > this.free(w)) return false; list.push(id); Save.write(); return true; },
-  setSkill(w: string, slot: number, id: string | null) { const o = this.lo(w), L = LIB[w]; const j = id ? o.sk.indexOf(id) : -1; const old = o.sk[slot]; if (j >= 0) { o.sk[j] = old; o.sk[slot] = id; Save.write(); return true; }
-    const c = (id ? L.skills.find(x => x.id === id)!.cost : 0) - (old ? L.skills.find(x => x.id === old)!.cost + (MODS.find(m => m.id === o.mods[old])?.cost || 0) : 0); if (c > this.free(w)) return false; if (old) delete o.mods[old]; o.sk[slot] = id; Save.write(); return true; },
-  setMod(w: string, sid: string, mid: string | null) { const o = this.lo(w); const cur = o.mods[sid]; if (!mid || cur === mid) { delete o.mods[sid]; Save.write(); return true; } const c = MODS.find(m => m.id === mid)!.cost - (cur ? MODS.find(m => m.id === cur)!.cost : 0); if (c > this.free(w)) return false; o.mods[sid] = mid; Save.write(); return true; },
+  has(w: string, kind: string, id: string) { const o: any = this.lo(w); return (kind === 'sk' ? o.ls : kind === 'tr' ? o.traits : kind === 'ou' ? o.lu : kind === 'dg' ? o.dodge : o.lm).includes(id); },
+  // 覚える(SPを使う)。特性・回避の型は覚えた時点でずっと効く
+  learn(w: string, kind: 'sk' | 'tr' | 'ou' | 'dg' | 'mod', id: string) { if (this.has(w, kind, id)) return true; const c = this.costOf(w, kind, id); if (c > this.free(w)) return false; const o: any = this.lo(w); (kind === 'sk' ? o.ls : kind === 'tr' ? o.traits : kind === 'ou' ? o.lu : kind === 'dg' ? o.dodge : o.lm).push(id); if (kind === 'ou' && !o.ou) o.ou = id; if (kind === 'sk') { const e = o.sk.indexOf(null); if (e >= 0) o.sk[e] = id; } Save.write(); return true; },
+  // 覚え直し: 最初の技以外を忘れて、使ったSPを全部戻す
+  reset(w: string) { const o: any = this.lo(w); const f = this.starters(w); o.ls = [...f]; o.traits = []; o.lu = []; o.dodge = []; o.lm = []; o.mods = {}; o.ou = null; o.sk = [...f, null, null, null, null].slice(0, 4); Save.write(); },
+  // 付け替え(SPは使わない。覚えた技だけ)
+  setSkill(w: string, slot: number, id: string | null) { const o: any = this.lo(w); if (id && !o.ls.includes(id)) return false; const j = id ? o.sk.indexOf(id) : -1; const old = o.sk[slot]; if (j >= 0) { o.sk[j] = old; o.sk[slot] = id; Save.write(); return true; } if (old) delete o.mods[old]; o.sk[slot] = id; Save.write(); return true; },
+  setMod(w: string, sid: string, mid: string | null) { const o: any = this.lo(w); const cur = o.mods[sid]; if (!mid || cur === mid) { delete o.mods[sid]; Save.write(); return true; } if (!o.lm.includes(mid)) return false; o.mods[sid] = mid; Save.write(); return true; },
+  setOugi(w: string, id: string) { const o: any = this.lo(w); if (!o.lu.includes(id)) return false; o.ou = id; Save.write(); return true; },
   setStyle(w: string, id: string) { this.lo(w).style = id; Save.write(); },
-  togglePerk(id: string) { const P = (Save.d.perks ||= []); const i = P.indexOf(id); if (i >= 0) { P.splice(i, 1); Save.write(); return true; } const c = PERKS.find(p => p.id === id)!.cost; if (this.cused() + c > this.ccap()) return false; P.push(id); Save.write(); return true; },
+  learnPerk(id: string) { const P = (Save.d.perks ||= []); if (P.includes(id)) return true; const c = PERKS.find(p => p.id === id)!.cost; if (this.cused() + c > this.cearn()) return false; P.push(id); Save.write(); return true; },
+  resetPerks() { Save.d.perks = []; Save.write(); },
+  togglePerk(id: string) { return this.learnPerk(id); },
   // ---- 戦闘へ渡す ----
   load_(w: string) { const o = this.lo(w); return { sk: o.sk, ou: o.ou }; },
   skill(w: string, id: string) { const L = LIB[w]; const s = L?.skills.find(x => x.id === id); if (!s) return null; const t = JSON.parse(JSON.stringify(s.t)); const c = { cd: s.cd }; const o = this.lo(w); const m = MODS.find(x => x.id === o.mods[id]); if (m) m.apply(t, c);
@@ -106,4 +119,6 @@ export const Build = {
   // 旧来の強化(技の書・共通ツリー)を撤去し、使ったポイントは経験として引き継ぐ
   migrate() { const d: any = Save.d; if (d.buildV >= 1) return; d.wx = d.wx || {}; for (const w in (d.wm || {})) d.wx[w] = (d.wx[w] || 0) + (d.wm[w] || 0) * 3; for (const w in (d.wn || {})) d.wx[w] = (d.wx[w] || 0) + (d.wn[w] || []).length * 6;
     d.cx = (d.cx || 0) + (d.sp || 0) * 2 + ((d.nodes || []).length - 1) * 8; delete d.wn; delete d.wl; delete d.wm; d.nodes = []; d.sp = 0; d.perks = []; d.bl = {}; d.buildV = 1; Save.write(); },
+  // v2: 「上限の中で付け外し」から「獲得したSPで覚える(獲得総量に上限)」へ。付けていたものは覚えたことにする
+  migrate2() { const d: any = Save.d; if (d.buildV >= 2) return; for (const w in (d.bl || {})) { const o = d.bl[w]; o.ls = [...new Set([...this.starters(w), ...(o.sk || []).filter(Boolean)])]; o.lu = o.ou ? [o.ou] : []; o.lm = [...new Set(Object.values(o.mods || {}))]; } d.buildV = 2; Save.write(); },
 };

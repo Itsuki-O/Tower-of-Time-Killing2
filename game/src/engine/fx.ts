@@ -39,13 +39,14 @@ export class FX {
     this.add({ t: 0, T: 1.4, objs: [a, b], up: (f, dt) => { const p = f.t / f.T; for (const o of f.objs) { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial; m.uniforms.uP.value = p; m.uniforms.uT.value = this.time; } b.quaternion.copy(this.R.cam.quaternion); if (Math.random() < .7) { const an = Math.random() * 6.28, rr = Math.random() * r; this.p.emit({ x: x + Math.cos(an) * rr, y: .1, z: z + Math.sin(an) * rr, vy: 1.2 + Math.random() * 1.6, c, s: .35, s1: .05, life: .9, drag: .5 }); } } });
   }
   // 斬撃
-  slash(x: number, y: number, z: number, ang: number, arc: number, r: number, col: number, w = 1) {
+  muteSlash = false;
+  slash(x: number, y: number, z: number, ang: number, arc: number, r: number, col: number, w = 1) { if (this.muteSlash) return;
     const geo = new THREE.RingGeometry(r * .35, r, 40, 1); const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uCol: { value: new THREE.Color(col) }, uA0: { value: -ang - arc / 2 }, uAL: { value: arc }, uR0: { value: r * .35 }, uR1: { value: r }, uW: { value: w } }, vertexShader: VS, fragmentShader: SLASH_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .2, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } });
   }
   // 墨の筆跡(普通の合成で暗く残る)
-  ink(x: number, y: number, z: number, ang: number, arc: number, r: number, col = 0x0c0c16) {
+  ink(x: number, y: number, z: number, ang: number, arc: number, r: number, col = 0x0c0c16) { if (this.muteSlash) return;
     const geo = new THREE.RingGeometry(r * .3, r, 48, 1); const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uCol: { value: new THREE.Color(col) }, uA0: { value: -ang - arc / 2 }, uAL: { value: arc }, uR0: { value: r * .3 }, uR1: { value: r }, uW: { value: 1 } }, vertexShader: VS, fragmentShader: INK_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .75, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }

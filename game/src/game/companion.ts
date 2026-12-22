@@ -1,5 +1,6 @@
 // お供: 主人公についてくるだけでなく、それぞれが状況を見て独立して戦うAI。体力があり、倒れると少しして起き上がる。
 import * as THREE from 'three';
+import { hitFam, ground as bfGround, lightFlash, Fam } from './battlefx';
 import { Actor } from '../engine/sprite';
 import { Assets } from '../engine/assets';
 import { Sfx } from '../engine/audio';
@@ -8,6 +9,7 @@ import { PETS, PetDef } from './data';
 import { Build } from './build';
 import type { World, Enemy } from './world';
 
+const PFAM: Record<string, Fam> = { pyon: 'wind', hinoko: 'lava', kiraboshi: 'light', mofu: 'petal', kame: 'rock', hotaru: 'light', kumo: 'thorn', yuki: 'ice', nemu: 'petal', gaogao: 'rock', piyo: 'light', kogane: 'light' };
 export const RARITY: Record<string, number> = { kiraboshi: 5, hotaru: 5, kogane: 5, hinoko: 4, kame: 4, yuki: 4, nemu: 4, pyon: 3, mofu: 3, kumo: 3, gaogao: 3, piyo: 3 };
 // 役割ごとの性格: 間合い・攻撃の間隔・特技の間隔・体力の倍率
 const AI: Record<string, { kind: string; range: number; cd: number; sk: number; hp: number; desc: string; skill: string }> = {
@@ -43,7 +45,7 @@ export class Comp {
     if (this.hp <= 0) { this.hp = 0; this.downT = 12; this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
   revive(r = .4) { this.downT = 0; this.hp = Math.max(this.hp, Math.round(this.max * r)); this.W.fx.pillar(this.x, this.z, new THREE.Color(this.d.col).getHex()); }
   foes() { return this.W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.state !== 'rest' && e.d.id !== 'dummy' || e.d.id === 'dummy'); }
-  hitE(e: Enemy, mul: number, o: { st?: string; root?: number; slow?: number; stun?: number } = {}) { const W = this.W; W.combat.setSrc(this.src, this.key); W.combat.attempt(this.key); const crit = Math.random() < .08; const d = Math.max(1, Math.round(this.power() * mul * (crit ? 1.5 : 1) * (.9 + Math.random() * .2))); e.hit(d, crit, 0, 0); (e as any).markT = 4;
+  hitE(e: Enemy, mul: number, o: { st?: string; root?: number; slow?: number; stun?: number } = {}) { hitFam(this.W, e.x, e.h * .5 + .8, e.z, PFAM[this.d.id] || 'light'); const W = this.W; W.combat.setSrc(this.src, this.key); W.combat.attempt(this.key); const crit = Math.random() < .08; const d = Math.max(1, Math.round(this.power() * mul * (crit ? 1.5 : 1) * (.9 + Math.random() * .2))); e.hit(d, crit, 0, 0); (e as any).markT = 4;
     if (o.st) W.skills.status(e, o.st, 1); if (o.root && !e.boss) e.rootT = Math.max(e.rootT, o.root); if (o.slow) e.slowT = Math.max(e.slowT, o.slow); if (o.stun && !e.boss) e.rootT = Math.max(e.rootT, o.stun); W.fx.sparks(e.x, 1, e.z, new THREE.Color(this.d.col).getHex(), 6, 4);
     if (Build.hasTag(W.hero.w.id, 'petSyn')) (W.hero as any).petSynT = 3; }
   near(r: number, x = this.x, z = this.z) { return this.foes().filter(e => Math.hypot(e.x - x, e.z - z) < r + e.d.r); }
@@ -67,7 +69,7 @@ export class Comp {
     this.cd -= dt; this.sk -= dt; const col = new THREE.Color(this.d.col).getHex();
     // 通常の行動
     if (this.cd <= 0) { this.cd = A.cd * (.9 + Math.random() * .2); this.act(T, col, false); }
-    if (this.sk <= 0 && (T || A.kind === 'healer' && H.hp < H.maxHp * .6)) { this.sk = A.sk; this.act(T, col, true); }
+    if (this.sk <= 0 && (T || A.kind === 'healer' && H.hp < H.maxHp * .6)) { this.sk = A.sk; /* 特技: 体が光って跳ね、狙った所の地面が割れる */ this.hop = 1; this.flash = 1; lightFlash(W, this.x, 1, this.z, col, 1.2, .4); if (T && A.kind !== 'healer' && A.kind !== 'guard') bfGround(W, T.x, T.z, 1.6, PFAM[this.d.id] || 'light', this.d.id, .7); this.act(T, col, true); }
   }
   // 行動の中身(skill=特技)
   act(T: Enemy | null, col: number, skill: boolean) { const W = this.W, H = W.hero, id = this.d.id, fx = W.fx; const dist = T ? Math.hypot(T.x - this.x, T.z - this.z) : 99; const A = aiOf(id);

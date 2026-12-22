@@ -35,23 +35,23 @@ export class Game {
   buildLobby() {
     this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
     const trophies = [Save.d.runs > 0, Save.d.bestFloor >= 5, Save.d.bestFloor >= 10, Save.d.kills >= 100, Save.d.firstClear && Save.d.bestFloor >= 100, Save.d.hasKey];
-    const P = buildLobbyScene(this.fx, { firstClear: Save.d.firstClear, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.R.scene.fog = new THREE.Fog(0x0b0a18, 36, 85); this.lobbyDoor = P.door; this.guideA = P.guide;
-    this.spots.push({ x: 0, z: R.z0 + 5.6, r: 2.4, label: '塔へ挑む', act: () => this.askEnter() });
-    this.spots.push({ x: 10.6, z: -2.2, r: 1.9, label: 'エンドレスの門', act: () => { if (!Save.d.firstClear) this.ui.dialog('封じられた門', ['石の輪は地に落ち、鎖で縛られている。', '一度でも塔に挑めば、この門は目を覚ますらしい。']); else this.ui.dialog('エンドレスの門', ['石の輪が静かに回り、終わりのない塔へ続く渦が開いている。', '(エンドレスモードは次の更新で遊べるようになります)']); } });
-    this.spots.push({ x: -10.5, z: .9, r: 1.9, label: '地下への階段', act: () => { if (!Save.d.hasKey) this.ui.dialog('封じられた階段', ['鉄格子の上で、紫の封印がゆっくり回っている。', '塔のどこかにある「マスターキー」があれば開けられそうだ。']); else this.ui.dialog('地下への階段', ['封印は解けている。冷たい風が下から吹き上がってくる。', '(地下の塔は次の更新で遊べるようになります)']); } });
-    this.spots.push({ x: 13.6, z: 2.4, r: 1.8, label: 'トロフィー', act: () => this.ui.dialog('トロフィー棚', [`到達した最高の層: 第${Save.d.bestFloor}層 / 挑戦した回数: ${Save.d.runs}回 / 倒した敵: ${Save.d.kills}体`, `集めたトロフィー: ${trophies.filter(Boolean).length} / ${trophies.length}`, '金色に輝く杯が増えるほど、塔はあなたを覚えていく。']) });
-    this.spots.push({ x: -4.4, z: .2, r: 1.6, label: '案内人ミルラ', act: () => this.talkGuide() });
+    const P = buildLobbyScene(this.fx, { firstClear: Save.d.firstClear, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.lobbyDoor = P.door; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 5); this.guideA = P.guide;
+    this.spots.push({ x: 0, z: R.z0 + 3.4, r: 2.8, label: '塔へ挑む', act: () => this.askEnter() });
+    this.spots.push({ x: 10.6, z: -2.8, r: 1.9, label: 'エンドレスの門', act: () => { if (!Save.d.firstClear) this.ui.dialog('封じられた門', ['石の輪は地に落ち、鎖で縛られている。', '一度でも塔に挑めば、この門は目を覚ますらしい。']); else this.ui.dialog('エンドレスの門', ['石の輪が静かに回り、終わりのない塔へ続く渦が開いている。', '(エンドレスモードは次の更新で遊べるようになります)']); } });
+    this.spots.push({ x: -10.5, z: -1.2, r: 1.9, label: '地下への階段', act: () => { if (!Save.d.hasKey) this.ui.dialog('封じられた階段', ['鉄格子の上で、紫の封印がゆっくり回っている。', '塔のどこかにある「マスターキー」があれば開けられそうだ。']); else this.ui.dialog('地下への階段', ['封印は解けている。冷たい風が下から吹き上がってくる。', '(地下の塔は次の更新で遊べるようになります)']); } });
+    this.spots.push({ x: 14.6, z: 2.4, r: 2.6, label: 'トロフィー', act: () => this.ui.dialog('トロフィー棚', [`到達した最高の層: 第${Save.d.bestFloor}層 / 挑戦した回数: ${Save.d.runs}回 / 倒した敵: ${Save.d.kills}体`, `集めたトロフィー: ${trophies.filter(Boolean).length} / ${trophies.length}`, '金色に輝く杯が増えるほど、塔はあなたを覚えていく。']) });
+    this.spots.push({ x: -4.4, z: -1.2, r: 1.75, label: '案内人ミルラ', act: () => this.talkGuide() });
   }
   // ---------- 訓練場(案内人に連れて行ってもらう) ----------
   trainRacks: TrainParts['racks'] = [];
   buildTraining() {
     this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
     const names: Record<string, string> = {}; for (const w of WEAPONS) names[w.id] = w.name;
-    const P = buildTrainScene(this.fx, names); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 30, 70);
-    for (const [x, z] of [[-7.4, -2.2], [-4.6, -3.6], [-6.4, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練人形', sheet: '', hp: 99999, atk: 0, spd: 0, r: .55, ai: 'melee', range: 0, wind: 9, cd: 9e9, col: 0xffe0a0, sp: 0 } as EnemyDef, x, z, this.dummySh); this.W.enemies.push(d); }
-    for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + 1.7, r: .85, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
-    this.spots.push({ x: R.x0 + 2.6, z: .5, r: 1.3, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
-    this.spots.push({ x: R.x0 + 1.2, z: 1.5, r: 1.4, label: '拠点へ戻る', act: () => this.enterLobby() });
+    const P = buildTrainScene(this.fx, names); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
+    for (const [x, z] of [[-7.6, -1.8], [-4.4, -3.4], [-6.8, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練の的', sheet: 'dummy', hp: 99999, atk: 0, spd: 0, r: .55, scale: .82, ai: 'melee', range: 0, wind: 9, cd: 9e9, col: 0xffe0a0, sp: 0 } as EnemyDef, x, z); this.W.enemies.push(d); R.cols.push({ x0: x - .4, x1: x + .4, z0: z - .3, z1: z + .3 }); }
+    for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
+    this.spots.push({ x: R.x0 + 2.6, z: -.7, r: 1.75, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
+    this.spots.push({ x: R.x0 + .4, z: 1.5, r: 1.7, label: '拠点へ戻る', act: () => this.enterLobby() });
   }
   async talkGuideTrain() { const c = await this.ui.dialog('案内人ミルラ', ['ここは訓練場。人形は何度でも起き上がるよ。', '奥の棚に近づけば、武器を持ち替えられる。溜め攻撃も試してみて。'], ['拠点に戻る', 'もう少し練習する']); if (c === 0) this.enterLobby(); }
   enterTraining() { this.ui.wipe(() => { this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
@@ -81,7 +81,7 @@ export class Game {
     this.W.clearEntities(); this.R.scene.remove(this.W.room.group); this.spots = []; this.cleared = false; this.trial = null;
     const boss = this.floor % 10 === 0 && this.roomIdx === this.roomsPer - 1;
     const w = boss ? 34 : 26 + ((Math.random() * 3) | 0) * 2, d = boss ? 22 : 16 + ((Math.random() * 2) | 0) * 2;
-    const R = buildRoom(w, d, { tint: 0xdcd4ff, amb: .65 }); this.W.room = R; this.R.scene.add(R.group); this.W.floor = this.floor;
+    const R = buildRoom(w, d, { tint: 0xdcd4ff, amb: .65 }); this.W.room = R; this.R.scene.add(R.group); this.W.floor = this.floor; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120);
     if (!boss) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) pillar(R, (Math.random() - .5) * (w - 10), R.z0 + 3 + Math.random() * (d - 9), .55); }
     const door = portal(R, 0, R.z0 + .7, 3.4, 4.4, 0x1a0a3a, 0xa88bff, false); R.door = { x: 0, z: R.z0 + 1.6, open: false, mesh: door.group as any, mat: door.mat };
     const H = this.W.hero; H.x = 0; H.z = R.z1 - 1.5; H.state = 'free'; this.R.follow(H.x, H.z, 1, true); this.petX = H.x - 1; this.petZ = H.z;

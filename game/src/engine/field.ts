@@ -21,22 +21,29 @@ export function flameSprite(parent: THREE.Object3D, x: number, y: number, z: num
   const ph = Math.random() * 4; anim?.push((tt) => { t.offset.x = (Math.floor(tt * 10 + ph) % 4) * .25; m.rotation.x = -.3; });
   return m;
 }
-export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; wallH?: number; sideH?: number; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
+export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; wallH?: number; sideH?: number; shadow?: boolean; nscale?: number; gap?: { x0: number; x1: number; y1: number }; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
   const g = new THREE.Group(); const x0 = -w / 2, x1 = w / 2, z0 = -d / 2 - 2, z1 = d / 2 - 2; const set = opt.set || 'dungeon';
   let fl: THREE.BufferGeometry;
   if (opt.holes && opt.holes.length) { const sh = new THREE.Shape(); const fx0 = x0 - 1, fx1 = x1 + 1, fz0 = z0 - 1, fz1 = z1 + 3; sh.moveTo(fx0, -fz0); sh.lineTo(fx1, -fz0); sh.lineTo(fx1, -fz1); sh.lineTo(fx0, -fz1); sh.closePath(); for (const h of opt.holes) { const p = new THREE.Path(); p.moveTo(h.x - h.w / 2, -(h.z - h.d / 2)); p.lineTo(h.x - h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z - h.d / 2)); p.closePath(); sh.holes.push(p); } fl = new THREE.ShapeGeometry(sh); fl.rotateX(-Math.PI / 2); }
   else { fl = new THREE.PlaneGeometry(w + 2, d + 4, 1, 1); fl.rotateX(-Math.PI / 2); fl.translate(0, 0, (z0 + z1) / 2 + 1); }
-  worldUV(fl); const floor = new THREE.Mesh(fl, floorMat(opt.tint, set)); g.add(floor);
-  const wm = wallMat(opt.wallTint, set); const HB = opt.wallH || 4.2, H = HB, HS = opt.sideH || HB;
+  worldUV(fl); const fm = floorMat(opt.tint, set); if (opt.nscale) fm.normalScale.set(opt.nscale, opt.nscale); const floor = new THREE.Mesh(fl, fm); g.add(floor);
+  const wm = wallMat(opt.wallTint, set); if (opt.nscale) wm.normalScale.set(opt.nscale * 1.3, opt.nscale * 1.3); const HB = opt.wallH || 4.2, H = HB, HS = opt.sideH || HB;
   const wall = (ax: number, az: number, bx: number, bz: number, H = HB) => { const L = Math.hypot(bx - ax, bz - az); const geo = new THREE.BoxGeometry(L, H, 1.2); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 16, uv.getY(i) * H / 8); const m = new THREE.Mesh(geo, wm); m.position.set((ax + bx) / 2, H / 2, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax); g.add(m); return m; };
-  wall(x0 - .6, z0 - .6, x1 + .6, z0 - .6); wall(x0 - .6, z0 - .6, x0 - .6, z1 + 1, HS); wall(x1 + .6, z0 - .6, x1 + .6, z1 + 1, HS);
+  if (opt.gap) { const G = opt.gap; wall(x0 - .6, z0 - .6, G.x0, z0 - .6); wall(G.x1, z0 - .6, x1 + .6, z0 - .6); const lt = new THREE.Mesh(new THREE.BoxGeometry(G.x1 - G.x0, HB - G.y1, 1.2), wm); lt.position.set((G.x0 + G.x1) / 2, G.y1 + (HB - G.y1) / 2, z0 - .6); g.add(lt); }
+  else wall(x0 - .6, z0 - .6, x1 + .6, z0 - .6);
+  wall(x0 - .6, z0 - .6, x0 - .6, z1 + 1, HS); wall(x1 + .6, z0 - .6, x1 + .6, z1 + 1, HS);
   if (HS < HB) for (const sx of [x0 - .6, x1 + .6]) { const geo = new THREE.BoxGeometry(1.2, HB - HS, 3); const m = new THREE.Mesh(geo, wm); m.position.set(sx, HS + (HB - HS) / 2, z0 + .9); g.add(m); }
   // 壁の上の笠石と腰の帯(のっぺり防止)
   const cap = stoneMat(0xb8aa98, 1); for (const [ax, az, bx, bz] of [[x0 - 1.3, z0 - .6, x1 + 1.3, z0 - .6], [x0 - .6, z0 - .6, x0 - .6, z1 + 1], [x1 + .6, z0 - .6, x1 + .6, z1 + 1]]) { const L = Math.hypot(bx - ax, bz - az) + .2; const along = Math.abs(bx - ax) > .1; const c = sbox(along ? L : 1.6, .35, along ? 1.6 : L, cap, (ax + bx) / 2, (along ? HB : HS) + .17, (az + bz) / 2, g); c.renderOrder = 0; const b2 = sbox(along ? L : 1.36, .4, along ? 1.36 : L, cap, (ax + bx) / 2, .2, (az + bz) / 2, g); }
   // 手前の低い縁
   const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip);
   const amb = new THREE.HemisphereLight(0xb8c4ff, 0x2a1c18, opt.amb ?? .75); g.add(amb);
-  const sun = new THREE.DirectionalLight(0xfff0d8, .9); sun.position.set(-6, 14, 8); g.add(sun);
+  const sun = new THREE.DirectionalLight(0xfff0d8, opt.shadow ? 1.25 : .9); sun.position.set(-7, 16, 9); g.add(sun);
+  if (opt.shadow) { sun.castShadow = true; const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -w / 2 - 3; sc.right = w / 2 + 3; sc.top = d / 2 + 6; sc.bottom = -d / 2 - 6; sc.near = 1; sc.far = 60; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.target.position.set(0, 0, (z0 + z1) / 2); g.add(sun.target); }
+  // 壁ぎわの床を暗く(接地の陰)
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d')!; const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c);
+    const ao = (cx: number, cz: number, len: number, rot: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(cx, .012, cz); m.renderOrder = 1; g.add(m); };
+    ao(0, z0 + .8, w + 2, 0); ao(x0 + .8, (z0 + z1) / 2 + 1, d + 4, -Math.PI / 2); ao(x1 - .8, (z0 + z1) / 2 + 1, d + 4, Math.PI / 2); }
   const lights: THREE.PointLight[] = []; const anim: Room['anim'] = [];
   const iron = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: .55, metalness: .7 });
   const ty = Math.min(H - 1.2, 2.9);

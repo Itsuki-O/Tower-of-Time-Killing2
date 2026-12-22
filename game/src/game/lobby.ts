@@ -53,7 +53,7 @@ function brazier(R: Room, fx: FX, x: number, z: number, col = 0xff9a3a) {
   R.cols.push({ x0: x - .65, x1: x + .65, z0: z - .65, z1: z + .65 }); }
 function banner(R: Room, x: number, y: number, z: number, col: string, emb: 'tower' | 'star') { const t = bannerTex(col, emb); const m = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 3.25, 1, 6), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: .5, roughness: .9, side: THREE.DoubleSide })); m.geometry.translate(0, -1.62, 0); m.position.set(x, y, z); R.group.add(m);
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.6, 6), goldMat()); rod.rotation.z = Math.PI / 2; rod.position.set(x, y + .02, z + .03); R.group.add(rod); for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), goldMat()); k.position.set(x + s * .82, y + .02, z + .03); R.group.add(k); }
-  const ph = Math.random() * 6; R.anim.push(t => { m.rotation.x = Math.sin(t * .9 + ph) * .04; m.rotation.y = Math.sin(t * .6 + ph) * .05; }); }
+  const ph = Math.random() * 6; for (const s2 of [-1, 1]) sbox(.08, .08, .34, goldMat(), x + s2 * .7, y + .02, z - .17, R.group); R.anim.push(t => { m.rotation.x = .04 + Math.max(0, Math.sin(t * .9 + ph)) * .05; m.rotation.y = Math.sin(t * .6 + ph) * .02; }); }
 
 // ---------- 塔の扉(重い両開き) ----------
 export interface TowerDoor { open: (onDone: () => void) => void; }
@@ -75,18 +75,26 @@ function towerGate(R: Room, fx: FX): TowerDoor {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: 0xc89aff })); gem.position.set(0, .5 + hh + hw + .6, zf + .9); g.add(gem);
   // 上のステンドグラス(半円)
   const gl = new THREE.Mesh(new THREE.CircleGeometry(hw, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ map: glassTex(), color: 0xc8b8d8 })); gl.position.set(0, .5 + hh, zf - .3); g.add(gl);
-  // 扉の奥の光(開くと見える)
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hh), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); glow.position.set(0, .5 + hh / 2, zf - .45); g.add(glow);
+  // 扉の奥: 上へ続く石の大階段(塔の内部へつながっている。壁の上から見えない高さに収める)
+  { const cm = stoneMat(0x9a8e80, 1), cd = stoneMat(0x5a5048, 1); const zc = z0 - 1.2; const N = 8, SD = .75, SR = .34; const LEN = N * SD + 1.2;
+    for (let i = 0; i < N; i++) { const hh2 = .5 + (i + 1) * SR; const st = sbox(hw * 2 + .2, hh2, SD + .02, i % 2 ? cm : cd, 0, hh2 / 2, zc - .4 - i * SD, g); (st.material as THREE.MeshStandardMaterial).color.multiplyScalar(Math.max(.45, 1 - i * .06)); sbox(hw * 2 + .2, .05, .06, goldMat(), 0, hh2 + .02, zc - .4 - i * SD + SD / 2, g); }
+    for (const s of [-1, 1]) sbox(.6, 5.2, LEN, cd, s * (hw + .3), 2.6, zc - LEN / 2, g);
+    sbox(hw * 2 + 1.2, .3, LEN, cd, 0, 5.05, zc - LEN / 2, g);
+    const end = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 2.6), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); end.position.set(0, .5 + N * SR + 1.2, zc - LEN + .05); g.add(end);
+    const haze = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 5), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false })); haze.position.set(0, 2.8, zc - 2.2); g.add(haze);
+    for (const s of [-1, 1]) flameSprite(g, s * (hw - .1), 2.8, zc - 1.8, .45, R.anim);
+    const L2 = new THREE.PointLight(0xffb060, 8, 7, 1.6); L2.position.set(0, 3, zc - 2); g.add(L2); const L3 = new THREE.PointLight(0xffe8b0, 16, 10, 1.4); L3.position.set(0, 3.2, zc - LEN + 1.5); g.add(L3);
+    sbox(hw * 2 + 2, 2.2, 1.2, stoneMat(0xb8a898, 1), 0, 6.4, zc + .1, g); }
   // 両開きの扉
   const dm = new THREE.MeshStandardMaterial({ map: doorTex(), roughness: .7, metalness: .1 }); const leaves: THREE.Group[] = [];
   for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * hw, .5, zf - .2); const lf = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, .28), [ironMat(), ironMat(), ironMat(), ironMat(), dm, dm]); lf.position.set(-s * hw / 2, hh / 2, 0); piv.add(lf);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.28, .06, 8, 18), gold); ring.position.set(-s * (hw - .45), hh * .45, .2); piv.add(ring); const boss = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .1, 10), gold); boss.rotation.x = Math.PI / 2; boss.position.set(-s * (hw - .45), hh * .45 + .3, .18); piv.add(boss);
     for (const y of [.5, hh - .5]) { const hg = new THREE.Mesh(new THREE.BoxGeometry(1.2, .22, .06), ironMat()); hg.position.set(-s * .6, y, .17); piv.add(hg); }
-    g.add(piv); leaves.push(piv); }
+    piv.rotation.y = -s * .7; g.add(piv); leaves.push(piv); }
   const L = new THREE.PointLight(0xffd08a, 0, 14, 1.4); L.position.set(0, 2.6, zf + 2); g.add(L);
   R.anim.push(t => { gem.rotation.y = t; });
   R.cols.push({ x0: -5.6, x1: 5.6, z0: z0 - .5, z1: z0 + 2.7 });
-  return { open: (done) => { let t = 0; const c = new THREE.Color(0xffe6b0); const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / 1.4); const e = 1 - Math.pow(1 - k, 3); leaves[0].rotation.y = e * 1.45; leaves[1].rotation.y = -e * 1.45; L.intensity = e * 40; for (let i = 0; i < 4; i++) fx.p.emit({ x: (Math.random() - .5) * 5, y: .6 + Math.random() * 4, z: zf, vz: 2 + Math.random() * 2, vy: Math.random(), c, s: .12, life: .8, drag: .5 }); if (k >= 1 && t < 9) { t = 99; done(); } }; R.anim.push(f); } };
+  return { open: (done) => { let t = 0; const c = new THREE.Color(0xffe6b0); const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / 1.4); const e = 1 - Math.pow(1 - k, 3); leaves[0].rotation.y = .7 + e * .8; leaves[1].rotation.y = -.7 - e * .8; L.intensity = e * 40; for (let i = 0; i < 4; i++) fx.p.emit({ x: (Math.random() - .5) * 5, y: .6 + Math.random() * 4, z: zf, vz: 2 + Math.random() * 2, vy: Math.random(), c, s: .12, life: .8, drag: .5 }); if (k >= 1 && t < 9) { t = 99; done(); } }; R.anim.push(f); } };
 }
 
 // ---------- 地下への階段(石の縁・鎖・封印) ----------
@@ -159,7 +167,7 @@ function endlessGate(R: Room, fx: FX, x: number, z: number, on: boolean) {
 }
 
 // ---------- トロフィー棚 ----------
-function trophyCase(R: Room, x: number, z: number, got: boolean[]) { const g = R.group; const wm = woodMat(0x8a5a3a);
+function trophyCase(R: Room, x: number, z: number, got: boolean[]) { const g = R.group; const wm = woodMat(0xc08a5a); { const L0 = new THREE.PointLight(0xffd8a0, 4, 4, 1.6); L0.position.set(x - 1.2, 2.6, z); g.add(L0); }
   sbox(1.1, 3.6, 4.6, wm, x, 1.8, z, g, 1); sbox(1.3, .25, 4.9, goldMat(), x, 3.7, z, g); sbox(1.25, .3, 4.8, wm, x, .15, z, g);
   for (const y of [1.0, 2.0, 3.0]) sbox(1.0, .08, 4.4, woodMat(0xa87050), x - .1, y, z, g);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 3.2), new THREE.MeshStandardMaterial({ color: 0x3a1a2a, roughness: 1 })); back.rotation.y = -Math.PI / 2; back.position.set(x + .4, 1.9, z); g.add(back);
@@ -172,13 +180,14 @@ function trophyCase(R: Room, x: number, z: number, got: boolean[]) { const g = R
 // ---------- 案内人 ----------
 export function guideActor(R: Room, x: number, z: number) { const S = Assets.sheets.guide; const L2 = S.layout!; const a = new Actor(S, R.group, .82, { idle: L2.idle_f.map(c => [c, 260]) as any, talk: L2.talk_f.map(c => [c, 160]) as any, idle_s: L2.idle_s.map(c => [c, 260]) as any }); a.play('idle'); a.place(x, 0, z, false);
   const L = new THREE.PointLight(0xffc870, 5, 4, 1.8); L.position.set(x - .7, 2.1, z + .5); R.group.add(L);
-  R.anim.push((t, dt) => { a.update(dt); L.intensity = 5 * (.85 + .15 * Math.sin(t * 8) * Math.sin(t * 5.3)); }); R.cols.push({ x0: x - .45, x1: x + .45, z0: z - .3, z1: z + .3 }); return a; }
+  R.anim.push((t, dt) => { a.update(dt); L.intensity = 5 * (.85 + .15 * Math.sin(t * 8) * Math.sin(t * 5.3)); }); R.cols.push({ x0: x - .5, x1: x + .5, z0: z - .4, z1: z + .4 }); return a; }
 
+function castAll(R: Room) { R.group.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const mt = m.material as THREE.Material; const std = (mt as any).isMeshStandardMaterial; if (std && !mt.transparent) { m.receiveShadow = true; const p = (m.geometry as any).parameters; m.castShadow = !(m.geometry.type === 'ShapeGeometry' || (m.geometry.type === 'PlaneGeometry' && m.rotation.x !== 0)); } }); }
 // ---------- ロビー全体 ----------
 export interface LobbyParts { R: Room; door: TowerDoor; guide: Actor; }
 export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boolean; trophies: boolean[] }): LobbyParts {
   const bx = -10.5, bz = -3.6, bw = 3.2, bd = 4.4;
-  const R = buildRoom(32, 22, { set: 'lobby', tint: 0xfff2e4, wallTint: 0xf2e6d8, amb: .55, wallH: 7.5, sideH: 3.2, torches: [[-14.6, -13], [14.6, -13], [-9.3, -13], [9.3, -13]], holes: [{ x: bx, z: bz, w: bw, d: bd }] });
+  const R = buildRoom(32, 22, { set: 'lobby', tint: 0xfff2e4, wallTint: 0xf2e6d8, amb: .5, wallH: 7.5, sideH: 3.2, shadow: true, nscale: 2.6, gap: { x0: -2.7, x1: 2.7, y1: 5.1 }, torches: [[-14.6, -13], [14.6, -13], [-9.3, -13], [9.3, -13]], holes: [{ x: bx, z: bz, w: bw, d: bd }] });
   // 側面の柱列と壁のアーチ窓
   for (const s of [-1, 1]) for (const z of [-9.5, -2.2]) pillar(R, s * 14.4, z, .55, 7.5);
   for (const s of [-1, 1]) { const wx = s * 11.9; const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ color: 0xbfd8ff })); win.position.set(wx, 5.6, R.z0 + .02); R.group.add(win); const arch = new THREE.Mesh(new THREE.CircleGeometry(.7, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xd8e8ff })); arch.position.set(wx, 6.9, R.z0 + .02); R.group.add(arch);
@@ -186,7 +195,7 @@ export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boole
     shaft(R, new THREE.Vector3(wx, 6.2, R.z0 + .2), new THREE.Vector3(wx - s * 2.2, 0, R.z0 + 6.5), 1.6, 0xcfe0ff); }
   const door = towerGate(R, fx);
   brazier(R, fx, -6.6, R.z0 + 3.4); brazier(R, fx, 6.6, R.z0 + 3.4);
-  banner(R, -7.6, 6.6, R.z0 + .05, '#4a2a7a', 'tower'); banner(R, 7.6, 6.6, R.z0 + .05, '#4a2a7a', 'tower');
+  banner(R, -7.6, 6.6, R.z0 + .34, '#4a2a7a', 'tower'); banner(R, 7.6, 6.6, R.z0 + .34, '#4a2a7a', 'tower');
   basement(R, fx, bx, bz, bw, bd, !st.hasKey);
   endlessGate(R, fx, 10.6, -5.2, st.firstClear);
   trophyCase(R, 15.2, 2.4, st.trophies);
@@ -195,7 +204,7 @@ export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boole
   const wm = woodMat(0x9a6a40); for (const [x, z, s] of [[-14.8, 6.4, .9], [-13.7, 6.9, .7], [14.6, 6.6, .8]] as const) sbox(s, s, s, wm, x, s / 2, z, R.group, 1.2);
   for (const [x, z] of [[-14.9, 4.9], [13.6, 7.2]] as const) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .38, 1.0, 14), wm); b.position.set(x, .5, z); R.group.add(b); for (const y of [.22, .78]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.42, .03, 4, 16), ironMat()); h.rotation.x = Math.PI / 2; h.position.set(x, y, z); R.group.add(h); } R.cols.push({ x0: x - .45, x1: x + .45, z0: z - .45, z1: z + .45 }); }
   R.cols.push({ x0: -15.4, x1: -13.2, z0: 5.8, z1: 7.4 }, { x0: 14.1, x1: 15.1, z0: 6.1, z1: 7.1 });
-  dust(R, fx, [-15, 15, -12, 8]);
+  dust(R, fx, [-15, 15, -12, 8]); castAll(R);
   return { R, door, guide };
 }
 
@@ -214,7 +223,7 @@ export function weaponModel(id: string) { const g = new THREE.Group(); const ste
   return g; }
 export interface TrainParts { R: Room; racks: { id: string; x: number; z: number; light: THREE.PointLight; g: THREE.Group }[]; guide: Actor; }
 export function buildTrainScene(fx: FX, names: Record<string, string>): TrainParts {
-  const R = buildRoom(26, 16, { set: 'train', tint: 0xfff0e0, wallTint: 0xfff4ea, amb: .85, wallH: 5, sideH: 2.6, torches: [[-10, -10], [-4, -10], [-.2 + 1.75 * 3.5, -10.6 + .6]] });
+  const R = buildRoom(26, 16, { set: 'train', tint: 0xfff0e0, wallTint: 0xfff4ea, amb: .75, wallH: 5, sideH: 2.6, shadow: true, nscale: 2.4, torches: [[-10, -10], [-4, -10], [-.2 + 1.75 * 3.5, -10.6 + .6]] });
   const g = R.group; const wm = woodMat(0x9a6a40);
   // 武器棚(奥の壁ぞい)
   const racks: TrainParts['racks'] = [];
@@ -234,6 +243,6 @@ export function buildTrainScene(fx: FX, names: Record<string, string>): TrainPar
   const ex = R.x0 + .1, ez = 1.5; const fr = stoneMat(0xc8b8a0, 1); sbox(.6, 3.2, .4, fr, ex, 1.6, ez - 1.3, g); sbox(.6, 3.2, .4, fr, ex, 1.6, ez + 1.3, g); sbox(.6, .5, 3.0, fr, ex, 3.3, ez, g);
   const dr = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshStandardMaterial({ map: doorTex(), roughness: .7 })); dr.rotation.y = Math.PI / 2; dr.position.set(ex + .05, 1.5, ez); g.add(dr);
   const guide = guideActor(R, R.x0 + 2.6, ez - 2.2);
-  dust(R, fx, [-12, 12, -9, 5], 0xffe8c0, 12);
+  dust(R, fx, [-12, 12, -9, 5], 0xffe8c0, 12); castAll(R);
   return { R, racks, guide };
 }

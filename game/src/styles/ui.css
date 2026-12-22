@@ -79,3 +79,78 @@
 .weplist button small{display:block;color:var(--dim);font-weight:400;font-size:10px;margin-top:2px}
 
 @keyframes petIn{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}
+
+/* ===== お供が決まる演出 ===== */
+.petsel{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:hidden;cursor:pointer}
+.petsel .ps-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(40,24,80,.82),rgba(4,3,12,.96) 70%);animation:psFade .5s both}
+.petsel .ps-circle{position:absolute;left:50%;top:56%;width:min(560px,80vw);aspect-ratio:1;transform:translate(-50%,-50%) rotateX(68deg);transform-style:preserve-3d;animation:psIn .8s both}
+.petsel .ps-circle i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(242,198,106,.75);box-shadow:0 0 24px rgba(242,198,106,.5),inset 0 0 24px rgba(168,139,255,.4);animation:spin 9s linear infinite}
+.petsel .ps-circle i:nth-child(2){inset:9%;border:1px dashed rgba(168,139,255,.9);animation-duration:6s;animation-direction:reverse}
+.petsel .ps-circle i:nth-child(3){inset:20%;border:none;background:repeating-conic-gradient(rgba(242,198,106,.55) 0 2deg,transparent 2deg 15deg);mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);-webkit-mask:radial-gradient(circle,transparent 58%,#000 60%,#000 66%,transparent 68%);animation-duration:14s}
+.petsel .ps-title{position:absolute;top:12%;left:0;right:0;text-align:center;font:400 clamp(16px,2.2vw,24px) var(--f-title);letter-spacing:.4em;color:var(--gold);text-shadow:0 0 16px rgba(242,198,106,.6);animation:blink 1.4s ease-in-out infinite}
+.petsel.hit .ps-title{opacity:0;transition:opacity .3s;animation:none}
+.petsel .ps-ring{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;perspective:1000px}
+.petsel .ps-it{position:absolute;left:-60px;top:-70px;width:120px;height:140px;display:grid;place-items:end center;transform:rotateY(var(--a)) translateZ(min(230px,25vw));transition:opacity .4s,transform .6s cubic-bezier(.2,1.4,.4,1)}
+.petsel .ps-it::before{content:'';position:absolute;bottom:0;left:15%;right:15%;height:16px;border-radius:50%;background:radial-gradient(var(--pc),transparent 70%);opacity:.6}
+.petsel .ps-it img{position:relative;max-width:110px;max-height:130px;image-rendering:pixelated}
+.petsel .ps-it.out{opacity:0!important;transform:rotateY(var(--a)) translateZ(min(230px,25vw)) scale(.4)}
+.petsel .ps-it.win{transform:rotateY(var(--a)) translateZ(min(230px,25vw)) scale(1.5)}
+.petsel.show .ps-ring{opacity:0;transition:opacity .25s}
+.petsel .ps-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.petsel.hit .ps-flash{animation:psFlash .6s ease-out}
+.petsel .ps-rays{position:absolute;left:50%;top:50%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:repeating-conic-gradient(rgba(255,236,180,.16) 0 6deg,transparent 6deg 18deg);mask:radial-gradient(circle,#000 0,transparent 45%);-webkit-mask:radial-gradient(circle,#000 0,transparent 45%);opacity:0;pointer-events:none}
+.petsel.hit .ps-rays{opacity:1;transition:opacity .4s;animation:spin 30s linear infinite}
+.petsel .ps-spark{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;box-shadow:0 0 10px currentColor;animation:psSpark .9s cubic-bezier(.1,.8,.3,1) both;pointer-events:none}
+.petsel .ps-card{position:relative;display:none;grid-template-columns:auto 1fr;gap:26px;align-items:center;width:min(760px,90vw);padding:28px 34px;background:linear-gradient(180deg,rgba(26,22,58,.94),rgba(10,9,26,.96));border:1px solid rgba(242,198,106,.5);clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% calc(100% - 18px),calc(100% - 18px) 100%,18px 100%,0 calc(100% - 18px),0 18px);box-shadow:0 0 60px rgba(0,0,0,.6)}
+.petsel.show .ps-card{display:grid;animation:psCard .55s cubic-bezier(.2,1.3,.4,1) both}
+.petsel .pc-art{position:relative;width:220px;height:220px;display:grid;place-items:center}
+.petsel .pc-halo{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--pc) 0,transparent 66%);opacity:.6;animation:petGlow 2.2s ease-in-out infinite}
+.petsel .pc-art img{position:relative;width:auto;height:190px;image-rendering:pixelated;animation:psPop .6s cubic-bezier(.2,1.6,.4,1) both,petBob 1.8s 0.6s ease-in-out infinite}
+.petsel .pc-sub{font-size:12px;letter-spacing:.45em;color:var(--dim)}
+.petsel h3{margin:6px 0 4px;font:400 clamp(30px,4vw,44px) var(--f-title);letter-spacing:.14em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 18px var(--pc)}
+.petsel h3 span{display:inline-block;animation:psChar .4s cubic-bezier(.2,1.8,.4,1) both}
+.petsel .pc-role{display:inline-block;padding:3px 16px;font-size:13px;letter-spacing:.3em;color:#1a1206;background:linear-gradient(180deg,#f8dc92,#c88a2e);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:psStamp .45s .35s cubic-bezier(.2,1.8,.4,1) both}
+.petsel .ps-card p{color:#d4d6f0;font-size:14px;line-height:1.8;margin:12px 0 8px}
+.petsel .pc-br{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:16px}.petsel .pc-br small{width:100%;color:var(--dim);font-size:11px;letter-spacing:.08em}
+.petsel .pc-br span{font-size:12px;padding:4px 10px;border:1px solid var(--pc);color:#fff;background:rgba(255,255,255,.05);animation:psUp .4s both}
+.petsel .ps-skip{position:absolute;bottom:4vh;left:0;right:0;text-align:center;color:var(--dim);font-size:12px;letter-spacing:.3em}.petsel.hit .ps-skip{display:none}
+.petsel.bye{animation:psFade .38s reverse both}
+body.mobile .petsel .ps-card{grid-template-columns:150px 1fr;padding:18px 22px;gap:16px}body.mobile .petsel .pc-art{width:150px;height:150px}body.mobile .petsel .pc-art img{height:130px}
+@keyframes psFade{from{opacity:0}to{opacity:1}}@keyframes psIn{from{opacity:0;transform:translate(-50%,-50%) rotateX(68deg) scale(.4)}to{opacity:1}}
+@keyframes psFlash{0%{opacity:.9}100%{opacity:0}}@keyframes psSpark{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+@keyframes psCard{from{opacity:0;transform:scale(.86) translateY(14px)}to{opacity:1;transform:none}}@keyframes psPop{from{transform:scale(.2) translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes psChar{from{transform:translateY(-18px) scale(1.6);opacity:0}to{transform:none;opacity:1}}@keyframes psStamp{from{transform:scale(2.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}@keyframes psUp{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.petsel{perspective:1500px}
+
+/* ===== 会話・HUDの仕上げ ===== */
+.dialog{animation:dlgIn .3s ease both!important;padding:22px 30px 22px 30px;background:linear-gradient(180deg,rgba(22,18,48,.95),rgba(9,8,24,.96));border:1px solid rgba(242,198,106,.45)}
+.dialog::after{content:'';position:absolute;left:14px;right:14px;top:8px;height:1px;background:linear-gradient(90deg,transparent,rgba(242,198,106,.6),transparent)}
+.dialog.has-por{padding-left:168px;min-height:150px}
+.dialog .por{position:absolute;left:14px;bottom:0;width:140px;height:150px;display:grid;place-items:end center;overflow:hidden}
+.dialog .por::before{content:'';position:absolute;inset:18px 6px 0;background:radial-gradient(ellipse at 50% 70%,rgba(120,220,200,.28),transparent 70%)}
+.dialog .por img{position:relative;width:132px;image-rendering:pixelated;animation:porIn .4s cubic-bezier(.2,1.5,.4,1) both}
+.dialog .who{display:inline-block;margin:-4px 0 10px;padding:3px 18px 3px 12px;background:linear-gradient(90deg,rgba(242,198,106,.28),transparent);border-left:3px solid var(--gold);font:400 15px var(--f-title);letter-spacing:.25em}
+.dialog .who span{color:var(--gold);text-shadow:0 0 8px rgba(242,198,106,.5)}
+.dialog .txt{font-size:16px;line-height:1.9;text-shadow:0 2px 0 rgba(0,0,0,.6)}
+.dialog .choices .btn{font-size:14px;padding:9px 18px}
+@keyframes porIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.prompt{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;font:400 14px var(--f-ui);background:linear-gradient(180deg,rgba(28,22,56,.95),rgba(10,8,28,.95));border:1px solid var(--gold2);box-shadow:0 0 14px rgba(242,198,106,.25);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);animation:promptIn .25s ease both}
+.prompt::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--gold2)}
+.prompt b{font-weight:400;letter-spacing:.08em}.prompt .pk{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--gold);color:#2a1a06;font-style:normal;font-size:12px}
+@keyframes promptIn{from{opacity:0;transform:translate(-50%,-80%)}to{opacity:1;transform:translate(-50%,-100%)}}
+.hud .hp{padding-left:64px}
+.hud .hp .por{position:absolute;left:0;bottom:-6px;width:56px;height:56px;border:2px solid var(--gold2);background:radial-gradient(circle at 50% 70%,#2c3a70,#0c0a20);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);overflow:hidden}
+.hud .hp .por img{position:absolute;left:50%;top:6px;width:50px;margin-left:-25px;image-rendering:pixelated}
+.hud .hp .bar{height:16px;border-color:rgba(242,198,106,.7);box-shadow:0 0 0 2px rgba(10,8,24,.8),0 4px 10px rgba(0,0,0,.5)}
+.hud .hp .fill{background:linear-gradient(180deg,#ffb0b8 0,#ff5a74 40%,#b81c3a 100%)}
+.hud .hp .bar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 23px,rgba(0,0,0,.35) 23px 24px);pointer-events:none}
+.hud .wep{left:22px;bottom:80px}
+.hud .wep .ic{width:50px;height:50px;background:radial-gradient(circle at 50% 40%,#3a3470,#120f2a);border:2px solid var(--gold2);clip-path:none;border-radius:50%;box-shadow:0 0 12px rgba(242,198,106,.35)}
+.hud .wep .ic img{max-width:40px;max-height:40px;image-rendering:pixelated}
+.hud .floor .n{text-shadow:0 2px 0 #000,0 0 14px rgba(140,120,255,.5)}
+.hud .floor::after{content:'';display:block;width:180px;height:1px;margin-top:6px;background:linear-gradient(90deg,var(--gold),transparent)}
+body.mobile .dialog.has-por{padding-left:128px;min-height:120px}body.mobile .dialog .por{width:110px;height:120px}body.mobile .dialog .por img{width:104px}
+body.mobile .hud .hp{padding-left:0}body.mobile .hud .hp .por{display:none}
+
+@keyframes dlgIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
+body.mobile .petsel .pc-art img{max-width:150px;height:auto;max-height:130px;object-fit:contain}body.mobile .petsel .ps-card{width:min(680px,92vw)}body.mobile .petsel h3{font-size:26px}body.mobile .petsel .ps-card p{font-size:12px;margin:6px 0}

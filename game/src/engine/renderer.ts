@@ -12,7 +12,7 @@ export class Renderer {
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
     this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
-    this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
     this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
     this.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.scene.background = new THREE.Color(0x07061a);
     this.comp = new EffectComposer(this.r);
@@ -20,7 +20,7 @@ export class Renderer {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), Platform.mobile ? 0.55 : 0.7, 0.5, 0.82);
     this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
     // HD-2D風の仕上げ: 上下がぼける(ミニチュア感)・色味・周辺減光
-    this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .52 }, uBand: { value: .16 }, uBlur: { value: Platform.mobile ? 2.2 : 3.2 }, uWarm: { value: 1 } },
+    this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 1.6 : 2.4 }, uWarm: { value: 1 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uWarm;varying vec2 vUv;
       void main(){float d=abs(vUv.y-uFocus);float k=smoothstep(uBand,uBand+0.3,d)*uBlur;vec3 c=texture2D(tDiffuse,vUv).rgb;
@@ -32,8 +32,14 @@ export class Renderer {
     this.comp.addPass(this.hd);
     addEventListener('resize', () => this.resize()); this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); if (this.fixed) { const b = this.fixed.box; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.fitRoom(b[0], b[1], b[2], b[3], b[4]); } this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  fixed: { x: number; z: number; zoom: number; box: number[] } | null = null;
+  // 部屋全体が収まる固定カメラ(床の四隅と奥の壁の上端が画面に入る距離を探す)
+  fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
+    for (let i = 0; i < 80; i++) { this.camTarget.set(cx, 0, cz); const o = this.camOff.clone().multiplyScalar(zoom); this.cam.position.set(cx + o.x, o.y, cz + o.z); this.cam.lookAt(cx, .6, cz - 2.6); this.cam.updateMatrixWorld(); let ok = true; for (const p of pts) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.cam); if (Math.abs(v.x) > .97 || v.y > .9 || v.y < -.93) { ok = false; break; } } if (ok) break; zoom += .02; }
+    this.fixed = { x: cx, z: cz, zoom, box: [x0, x1, z0, z1, wallH] }; this.zoom = zoom; this.camTarget.set(cx, 0, cz); }
   follow(x: number, z: number, dt: number, snap = false) {
+    if (this.fixed) { x = this.fixed.x; z = this.fixed.z; this.zoom = this.fixed.zoom; snap = true; }
     const k = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.camTarget.x += (x - this.camTarget.x) * k; this.camTarget.z += (z - this.camTarget.z) * k;
     const o = this.camOff.clone().multiplyScalar(this.zoom);

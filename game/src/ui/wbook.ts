@@ -3,7 +3,7 @@ import { WT, WNode } from '../game/wtree';
 import { Sfx } from '../engine/audio';
 import { Platform } from '../platform';
 import { skillGlyph } from './ui';
-const KN: Record<string, string> = { skill: '技', pass: '受け身', stat: '能力', up: '技の強化', key: '要の力', ougi: '奥義', root: '始まり' };
+const KN: Record<string, string> = { skill: '技', pass: '受け身', stat: '能力', up: '技の強化', key: '要の力', ougi: '奥義', oup: '奥義の強化', root: '始まり' };
 const ON: Record<string, string> = { hit: '攻撃が当たったとき', dodge: '回避したとき', final: '3段目・溜め攻撃のとき', skill: '技を使ったとき', kill: '敵を倒したとき', hurt: '攻撃を受けたとき', hit6: '6回当てるごと' };
 const MN: Record<string, string> = { multi: '連続斬り', spin: '回転', rain: '降りそそぐ', nova: '衝撃', beam: '光線', dash: '突進', zone: '領域', line: '連なる衝撃', vortex: '渦', proj: '飛び道具', orbit: '周回', trap: '設置', summon: '呼び出し', buff: '強化', leap: '跳躍', chain: '連鎖', blinkStab: '瞬身', cdr: '短縮' };
 const hex2 = (c: string, a: number) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
@@ -16,8 +16,8 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   let zoom = .5, ox = 0, oy = 0, sel: WNode | null = null, hov: WNode | null = null, t = 0, alive = true; const fit = () => { zoom = Math.max(.34, Math.min(.8, Math.min(W, H) / 1250)); }; fit();
   const S = (x: number, y: number) => [W / 2 + (x + ox) * zoom, H / 2 + (y + oy) * zoom];
   const owned = (n: WNode) => WT.has(w, n.id), av = (n: WNode) => WT.avail(w, n);
-  const colOf = (n: WNode) => n.b < 0 ? T.col : T.br[n.b].col;
-  const RAD = (n: WNode) => n.k === 'root' ? 46 : n.k === 'ougi' ? 40 : n.k === 'skill' ? 26 : n.k === 'key' ? 26 : n.k === 'up' ? 18 : 15;
+  const colOf = (n: WNode) => n.b === -2 ? '#e8e4f0' : n.b < 0 ? T.col : T.br[n.b].col;
+  const RAD = (n: WNode) => n.k === 'root' ? 46 : n.k === 'oup' ? 22 : n.k === 'ougi' ? 40 : n.k === 'skill' ? 26 : n.k === 'key' ? 26 : n.k === 'up' ? 18 : 15;
   const stars = Array.from({ length: 220 }, () => ({ x: (Math.random() - .5) * 2400, y: (Math.random() - .5) * 2400, r: Math.random() * 1.3 + .3, p: Math.random() * 6 }));
   const icon = new Image(); icon.src = import.meta.env.BASE_URL + 'ui/' + w + '.webp';
   const glyphs = new Map<string, HTMLImageElement>(); const glyph = (n: WNode) => { let im = glyphs.get(n.id); if (!im) { im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(skillGlyph(n, colOf(n)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); glyphs.set(n.id, im); } return im; };
@@ -27,7 +27,7 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   function info(n: WNode | null) {
     if (!n) { side.innerHTML = `<h4 style="color:${T.col}">技の書</h4><p>5つの道それぞれに、技・受け身・能力があり、最後に<b>奥義</b>が眠っている。</p><p class="dim">技は4つまで、奥義は1つ装備できる。熟練はこの武器で敵を倒すとたまる。</p>`; return; }
     const c = colOf(n), sk = n.k === 'skill' ? WT.skill(w, n.id) : null; const o = owned(n), a = av(n); const L = WT.load_(w);
-    let body = `<span class="kind" style="--c:${c}">${KN[n.k]}${n.b >= 0 ? ' ・ ' + T.br[n.b].n + 'の道' : ''}</span><h4 style="color:${c}">${n.n}</h4><p>${n.d}</p>`;
+    let body = `<span class="kind" style="--c:${c}">${KN[n.k]}${n.b >= 0 ? ' ・ ' + T.br[n.b].n + 'の道' : n.b === -2 ? ' ・ 操作の輪' : ''}</span><h4 style="color:${c}">${n.n}</h4><p>${n.d}</p>`;
     if (sk) body += `<div class="meta"><span>型 <b>${MN[sk.t.m] || '—'}</b></span><span>待ち時間 <b>${sk.cd}秒</b></span>${sk.t.elem ? `<span>属性 <b>${({ burn: '炎', poison: '毒', shock: '雷', ice: '氷', bleed: '出血', curse: '呪い', slow: '鈍足', root: '拘束' } as any)[sk.t.elem] || sk.t.elem}</b></span>` : ''}</div><canvas class="demo" width="240" height="120"></canvas>`;
     if ((n.k === 'pass' || n.k === 'key') && n.on) body += `<div class="meta"><span>きっかけ <b>${ON[n.on] || '常に'}</b></span>${n.p && n.p < 1 ? `<span>確率 <b>${Math.round(n.p * 100)}%</b></span>` : ''}</div>`;
     if (n.k === 'key') body += `<p class="dim">要の力は3つのうち1つだけ選べる。</p>`;
@@ -74,6 +74,7 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
       else if (n.k === 'ougi') { g.save(); g.translate(x, y); g.rotate(t * (o ? .5 : .12)); star(0, 0, r * 1.25, 8); g.fillStyle = o ? hex2(c, .9) : 'rgba(18,14,40,.95)'; g.fill(); g.lineWidth = 2 * zoom; g.strokeStyle = '#f2c66a'; g.stroke(); g.restore(); g.beginPath(); g.arc(x, y, r * .72, 0, 7); g.fillStyle = '#100c26'; g.fill(); g.strokeStyle = o ? '#fff' : c; g.lineWidth = 2 * zoom; g.stroke();
         g.font = `900 ${Math.max(10, 26 * zoom)}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o ? '#fff' : '#f2c66a'; g.fillText('奥', x, y + 1); }
       else if (n.k === 'skill') { const im = glyph(n); if (im.complete) g.drawImage(im, x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2); hex(x, y, r * 1.02); g.lineWidth = (o ? 3 : 1.6) * zoom + .5; g.strokeStyle = o ? '#fff' : a ? c : 'rgba(110,116,150,.6)'; if (a && !o) g.globalAlpha = .6 + .4 * Math.sin(t * 4); g.stroke(); }
+      else if (n.k === 'oup') { g.save(); g.translate(x, y); g.rotate(t * .3); star(0, 0, r * 1.1, 6); g.restore(); g.fillStyle = o ? '#f2c66a' : 'rgba(30,24,10,.95)'; g.fill(); g.lineWidth = 1.6 * zoom; g.strokeStyle = o ? '#fff' : '#f2c66a'; g.stroke(); }
       else if (n.k === 'key') { g.save(); g.translate(x, y); g.rotate(Math.PI / 4 + (o ? t * .4 : 0)); star(0, 0, r * 1.1, 4); g.restore(); g.fillStyle = o ? '#f2c66a' : 'rgba(30,24,10,.95)'; g.fill(); g.lineWidth = 2 * zoom; g.strokeStyle = o ? '#fff' : '#f2c66a'; g.stroke(); }
       else { g.beginPath(); if (n.k === 'stat') { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); } else g.arc(x, y, r, 0, 7); g.fillStyle = o ? c : 'rgba(16,14,36,.95)'; g.fill(); g.lineWidth = 1.8 * zoom + .4; g.strokeStyle = o ? '#fff' : a ? c : 'rgba(110,116,150,.5)'; if (a && !o) g.globalAlpha = .6 + .4 * Math.sin(t * 4); g.stroke();
         if (n.k === 'up') { g.strokeStyle = o ? '#10102a' : c; g.lineWidth = 2.4 * zoom; g.beginPath(); g.moveTo(x - r * .45, y); g.lineTo(x + r * .45, y); g.moveTo(x, y - r * .45); g.lineTo(x, y + r * .45); g.stroke(); } else if (n.k === 'pass') { g.fillStyle = o ? '#10102a' : c; g.beginPath(); g.arc(x, y, r * .3, 0, 7); g.fill(); } }

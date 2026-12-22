@@ -13,7 +13,7 @@ export class Renderer {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
     this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
     this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
-    this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
+    this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 950);
     this.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.scene.background = new THREE.Color(0x07061a);
     this.comp = new EffectComposer(this.r);
     this.comp.addPass(new RenderPass(this.scene, this.cam));
@@ -50,7 +50,12 @@ export class Renderer {
     this.cam.lookAt(this.camTarget.x + sx * .5, 0.6, this.camTarget.z - 2.6);
   }
   nopost = new URLSearchParams(location.search).has('nopost');
-  render() { if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
+  // 自動の画質合わせ: 重いときは解像度を少し下げ、余裕があれば戻す(なめらかさ優先)
+  ft = 16; fT = 0; last = performance.now(); prMax = Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2); auto = true;
+  adapt() { const now = performance.now(); const d = Math.min(100, now - this.last); this.last = now; this.ft = this.ft * .95 + d * .05; this.fT += d; if (!this.auto || this.low || this.fT < 1500) return; this.fT = 0; const pr = this.r.getPixelRatio();
+    if (this.ft > 21 && pr > .7) { this.setPR(Math.max(.7, pr * .85)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
+  setPR(pr: number) { this.r.setPixelRatio(pr); this.comp.setPixelRatio(pr); this.resize(); }
+  render() { this.adapt(); if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
   // ワールド座標→画面座標(ダメージ数字など)
   toScreen(v: THREE.Vector3) { const p = v.clone().project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, vis: p.z < 1 }; }
 }

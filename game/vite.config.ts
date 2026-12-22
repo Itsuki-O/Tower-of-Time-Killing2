@@ -4,4 +4,4 @@ import { writeFileSync, mkdirSync } from 'fs';
 const BUILD = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
 export default defineConfig({ base: './', define: { __BUILD__: JSON.stringify(BUILD) },
   build: { outDir: 'dist', assetsInlineLimit: 0, chunkSizeWarningLimit: 2000 },
-  plugins: [{ name: 'version-file', apply: 'build', closeBundle() { mkdirSync('dist', { recursive: true }); writeFileSync('dist/version.json', JSON.stringify({ build: BUILD })); } }] });
+  plugins: (() => { let out = 'dist'; return [{ name: 'version-file', apply: 'build', configResolved(c: any) { out = c.build.outDir; }, closeBundle() { mkdirSync(out, { recursive: true }); writeFileSync(out + '/version.json', JSON.stringify({ build: BUILD })); } }]; })() });

@@ -16,6 +16,7 @@ export const Assets = {
     const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout };
     if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
     this.sheets[key] = S; return S; },
+  suf() { try { const o = JSON.parse(localStorage.getItem(import.meta.env.MODE === 'test' ? 't2.save.test' : 't2.save.v1') || '{}').outfit; return o && o !== 'base' ? '-' + o : ''; } catch { return ''; } },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
     this.meta = await (await fetch(base + 'sprites/meta.json')).json(); this.emeta = await (await fetch(base + 'sprites/e/meta.json')).json(); this.roster = await (await fetch(base + 'data/roster.json')).json();
@@ -24,7 +25,7 @@ export const Assets = {
     let n = 0; const total = keys.length + fields.length;
     const loadAtlas = (name: string, key: string) => this.atlas(name, key);
     const _unused = async (name: string, key: string) => { const A = await (await fetch(base + 'sprites/' + name + '.atlas.json')).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + 'sprites/' + name + '_' + i + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })); this.sheets[key] = { key, tex: pages[0], img: null as any, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout }; };
-    await Promise.all([loadAtlas('hero3', 'hero'),
+    await Promise.all([loadAtlas('hero3' + this.suf(), 'hero'),
       ...keys.map(async k => { const img = await this.loadImage(base + 'sprites/' + k + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
       ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f); const k = f.replace(/\.(webp|png)$/, ''); const t = new THREE.Texture(img); t.colorSpace = k.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; if (k === 'flame') { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } t.needsUpdate = true; this.tex[k] = t; progress(++n / total); }),
     ]);

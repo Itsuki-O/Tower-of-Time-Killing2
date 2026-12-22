@@ -1,3 +1,4 @@
+import { Gimmick } from './gimmick';
 import { WT } from './wtree';
 import { Ach } from './ach';
 import { playIntro } from '../ui/intro';
@@ -34,7 +35,7 @@ export class Game {
     this.W.onKillCb = (e) => this.onKill(e); this.W.onHeroDeadCb = () => this.onDead();
     this.buildLobby(); this.W.hero = new Hero(this.W); this.W.hero.x = 0; this.W.hero.z = 4; this.W.hero.lock = true; this.W.hero.a.place(0, 0, 4, false);
     this.mode = 'title'; this.ui.title(async () => { if (!Save.d.seenIntro) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); });
-    let last = performance.now(); const loop = (now: number) => { const dt = Math.min(.05, (now - last) / 1000); last = now; this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; this.frame(sm); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   // ---------- 拠点ロビー ----------
   lobbyDoor: TowerDoor | null = null; guideA: Actor | null = null;
@@ -110,7 +111,8 @@ export class Game {
     const shadow = this.run.kind === 'basement';
     const R = buildRoom(w, d, { gap: big ? undefined : { x0: -1.7, x1: 1.7, y1: 4.4 }, noWalls: roof, set: roof ? 'b_summit' : B.field, tint: shadow ? 0x9a90c8 : roof ? 0xffffff : B.tint, amb: roof ? 1.1 : (B.amb ?? .7) * (shadow ? .7 : 1), shadow: true, nscale: 2.2, torches: roof ? [] : undefined }); this.W.room = R; this.R.scene.add(R.group);
     for (const L of R.lights) L.color.set(shadow ? 0x9a7aff : B.torch);
-    this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); this.R.scene.fog = roof ? new THREE.Fog(0xcfe4ff, 70, 220) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
+    this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); (this.R as any).bloom0 ??= this.R.bloom.strength; this.R.bloom.strength = roof ? .22 : (this.R as any).bloom0; this.R.bloom.threshold = roof ? .95 : .82; this.R.scene.fog = roof ? new THREE.Fog(0xc4d8ea, 150, 620) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
+    if (roof) { (R as any).circle = { cx: 0, cz: (R.z0 + R.z1) / 2, r: Math.min(R.x1 - R.x0, R.z1 - R.z0 + 4) / 2 }; R.group.children[0].visible = false; }
     decorate(R, roof ? 'summit' : B.id, this.fx, big, roof);
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
     if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const door = portal(R, 0, R.z0 + .7, 3.4, 4.4, 0x1a0a3a, shadow ? 0x9a5aff : 0xa88bff, false); R.door = { x: 0, z: R.z0 + 1.6, open: false, mesh: door.group as any, mat: door.mat }; }
@@ -150,7 +152,8 @@ export class Game {
     list.forEach((id, i) => setTimeout(() => { if (this.mode !== 'tower') return; const d = this.edef(id); if (!d) { this.waveLeft--; return; } const [x, z] = this.formPos(room.form, list.length, i); this.W.enemies.push(new Enemy(this.W, d, x, z)); }, 300 + i * 220));
     this.waveLeft = list.length; }
   spawnGuard(id: string) { if (this.mode !== 'tower') return; const d = this.edef(id); const R = this.W.room; this.fx.flash(.4); this.R.shake = .6;
-    this.W.enemies.push(new Enemy(this.W, d, 0, R.z0 + 6)); this.waveLeft = 1; this.ui.banner(d.name, this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`); Sfx.play('slam'); }
+    const ge = new Enemy(this.W, d, 0, R.z0 + 6); const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') ge.gim = new Gimmick(ge, bid); this.W.enemies.push(ge); this.waveLeft = 1; this.ui.banner(d.name, this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`); Sfx.play('slam'); }
+  testSpawn(id: string, ox = 0) { const d = this.edef(id); if (!d) return; Assets.sheetsFor([d.sheet]).then(() => { const R = this.W.room; const e = new Enemy(this.W, d, Math.max(R.x0 + 1, Math.min(R.x1 - 1, ox)), R.z0 + 5); const bid = this.biomeOf(this.run?.floor || 1).id; if (d.boss && (bid === 'water' || bid === 'magma')) e.gim = new Gimmick(e, bid); this.W.enemies.push(e); }); }
   petLv = 0; petBranch = -1;
   // 試練の部屋: 真ん中の装置を起動すると戦闘。条件を満たせば報酬、失敗なら無し。無視して先へ進んでもよい。
   makeTrial(R: Room) {
@@ -233,7 +236,7 @@ export class Game {
   frame(dt: number) {
     const W = this.W; if (!W) return; let gdt = dt;
     if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * .08; }
-    if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; }
+    if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy;
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     W.hero.lock = blocked; if (!blocked) {

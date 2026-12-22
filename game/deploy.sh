@@ -1,9 +1,11 @@
 #!/bin/sh
-# ビルドしてリポジトリ直下(GitHub Pages の公開場所)へ配置する
+# ビルドしてリポジトリ直下(GitHub Pages の公開場所)へ配置する。テスト版(テストパネル付き)は test/ に置き、絵やデータは本番と共有する
 set -e
 cd "$(dirname "$0")"
 npx tsc --noEmit
 npx vite build
+npx vite build --mode test --base ../ --outDir dist-test --emptyOutDir
 cd ..
-rm -rf assets sprites field data pets ui index.html version.json
+rm -rf assets sprites field data pets ui index.html version.json test
 cp -r game/dist/* .
+mkdir -p test && cp game/dist-test/index.html test/index.html && cp -r game/dist-test/assets/* assets/

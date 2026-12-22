@@ -348,3 +348,39 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}.cw{appearance:none;border:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px;color:#fff;font:400 12px var(--f-ui);background:rgba(14,12,34,.95);box-shadow:inset 0 0 0 1px rgba(150,170,255,.2)}
 .cw i{width:40px;height:16px;background:linear-gradient(90deg,transparent,var(--c),#fff,var(--c),transparent);box-shadow:0 0 10px var(--c)}.cw.on{box-shadow:inset 0 0 0 2px #f2c66a}.cw[disabled]{opacity:.4;cursor:default}.cw[disabled] i{background:#333;box-shadow:none}
 .tlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tt{appearance:none;border:none;cursor:pointer;padding:7px 14px;color:#fff;font:400 13px "Hiragino Mincho ProN","Yu Mincho",serif;background:rgba(14,12,34,.95);box-shadow:inset 0 0 0 1px rgba(242,198,106,.35)}.tt.on{background:linear-gradient(180deg,#f8dc92,#c88a2e);color:#2a1606}.tt[disabled]{opacity:.35;cursor:default}
+
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.of{appearance:none;border:none;cursor:pointer;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font:400 13px var(--f-ui);background:radial-gradient(ellipse at 50% 35%,rgba(140,120,240,.3),rgba(14,12,34,.95));box-shadow:inset 0 0 0 1px rgba(150,170,255,.2)}
+.of img{height:150px;image-rendering:pixelated;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}.of small{font-size:10px;color:var(--dim);text-align:center;line-height:1.5}.of.on{box-shadow:inset 0 0 0 2px #f2c66a,0 0 14px rgba(242,198,106,.4)}.of[disabled]{cursor:default;opacity:.7}.of.loading{opacity:.5}
+
+.ougidark{position:fixed;inset:0;z-index:40;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 20%,rgba(4,2,14,.78) 75%);animation:fadeIn .4s both}.ougidark.out{animation:odo .6s both}@keyframes odo{to{opacity:0}}
+
+/* テスト版パネル */
+.tpanel{position:fixed;left:8px;top:50%;z-index:300;font:400 11px var(--f-ui);color:#fff}.tpanel .tpt{appearance:none;border:none;padding:6px 8px;background:#a03030;color:#fff;cursor:pointer;writing-mode:vertical-rl;box-shadow:0 0 0 1px #fff4}
+.tpanel .tpb{display:none;position:absolute;left:34px;top:-160px;width:min(560px,80vw);max-height:70vh;overflow:auto;padding:8px;background:rgba(10,8,24,.95);box-shadow:inset 0 0 0 1px #a03030}.tpanel.open .tpb{display:block}
+.tpanel .tr{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}.tpanel b{width:40px;color:#ff9a9a;font-weight:400}.tpanel button{appearance:none;border:none;padding:4px 8px;background:#2a2460;color:#fff;cursor:pointer;font:inherit}.tpanel button.on{background:#a03030}
+.tpanel input,.tpanel select{background:#14112e;color:#fff;border:1px solid #4a4680;font:inherit;padding:3px}.tpanel .fl{width:54px}.tpanel .q{width:120px}.tpanel select{max-width:220px}.tpanel .info{color:#9fffc8;min-height:14px}
+
+/* 奥義カットイン(第2版) */
+.oc{position:fixed;inset:0;z-index:150;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--c) 35%,#000) 0%,rgba(4,2,12,.92) 70%);animation:ocbg .25s ease-out both}
+@keyframes ocbg{from{opacity:0}}
+.oc .ocsp{position:absolute;inset:0;width:100%;height:100%;opacity:.8;mix-blend-mode:screen}
+.oc .ocbar{position:absolute;left:0;right:0;height:10%;background:#000;z-index:5;animation:ocb .3s cubic-bezier(.2,.9,.2,1) both}.oc .ocbar.t{top:0}.oc .ocbar.b{bottom:0;animation-name:ocb2}@keyframes ocb{from{transform:translateY(-100%)}}@keyframes ocb2{from{transform:translateY(100%)}}
+.oc .ocp{position:absolute;left:-15%;right:-15%;overflow:hidden;transform:skewY(-9deg);box-shadow:0 0 0 3px #fff,0 0 30px var(--c);background:linear-gradient(100deg,#07060e 0%,color-mix(in srgb,var(--c) 30%,#05040a) 50%,color-mix(in srgb,var(--c) 70%,#000) 100%)}
+.oc .p1{top:12%;height:14%;animation:ocl .35s .05s cubic-bezier(.15,1,.3,1) both}.oc .p2{top:30%;height:40%;animation:ocr .4s .12s cubic-bezier(.15,1,.3,1) both}.oc .p3{top:74%;height:12%;animation:ocl .35s .2s cubic-bezier(.15,1,.3,1) both}
+@keyframes ocl{from{transform:skewY(-9deg) translateX(-120%)}}@keyframes ocr{from{transform:skewY(-9deg) translateX(120%)}}
+.oc .ocin{position:absolute;left:15%;right:15%;top:-60%;bottom:-60%;background-size:34% auto;background-position:30% 9%;background-repeat:no-repeat;transform:skewY(9deg);filter:contrast(1.15) saturate(1.15) drop-shadow(0 0 10px #fff);animation:ocz 1.5s linear both}
+@keyframes ocz{from{background-position:36% 9%}to{background-position:28% 9%}}
+.oc .p1:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.85),transparent 25%,transparent 75%,rgba(0,0,0,.85))}
+.oc .p2 .ocglow{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 30px,rgba(255,255,255,.12) 30px 34px);animation:ocsl .3s linear infinite}@keyframes ocsl{to{background-position:-64px 0}}
+.oc .occh{position:absolute;left:14%;bottom:-18%;height:150%;image-rendering:pixelated;transform:skewY(9deg);filter:drop-shadow(0 0 18px #fff);animation:occ 1.4s cubic-bezier(.1,.9,.2,1) both}
+.oc .occh.g1{opacity:.35;filter:blur(2px) brightness(2);animation-delay:.05s;left:10%}.oc .occh.g2{opacity:.2;filter:blur(4px) brightness(2.5);animation-delay:.1s;left:6%}
+@keyframes occ{from{transform:skewY(9deg) translateX(-40%) scale(1.15)}to{transform:skewY(9deg) translateX(4%)}}
+.oc .ocw{position:absolute;right:12%;top:-30%;height:160%;image-rendering:pixelated;transform:skewY(9deg) rotate(-20deg);filter:drop-shadow(0 0 16px var(--c)) brightness(1.3);animation:ocw 1.4s cubic-bezier(.1,.9,.2,1) both}@keyframes ocw{from{transform:skewY(9deg) rotate(-80deg) translateX(60%)}}
+.oc .octt{position:absolute;right:7%;top:50%;transform:translateY(-50%);text-align:right;z-index:6}
+.oc .octt small{display:block;font:700 20px "Hiragino Mincho ProN","Yu Mincho",serif;color:#fff;letter-spacing:.8em;text-shadow:0 0 12px var(--c);animation:fadeIn .2s .45s both}
+.oc .octt b{display:block;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:900;color:#fff;letter-spacing:.06em;-webkit-text-stroke:2px #000;text-shadow:0 0 28px var(--c),0 0 60px var(--c),4px 6px 0 rgba(0,0,0,.7);clip-path:inset(0 100% 0 0);animation:ocwr .55s .5s cubic-bezier(.4,.1,.2,1) both}
+@keyframes ocwr{to{clip-path:inset(0 0 0 0)}}
+.oc .octt .ink{position:absolute;right:-4%;top:40%;width:110%;height:30%;background:radial-gradient(ellipse at 30% 50%,rgba(0,0,0,.85),transparent 60%),radial-gradient(ellipse at 70% 40%,rgba(0,0,0,.6),transparent 55%);z-index:-1;transform:scaleX(0);transform-origin:100% 50%;animation:ocink .5s .45s ease-out both}@keyframes ocink{to{transform:scaleX(1)}}
+.oc .ocflash{position:absolute;inset:0;background:#fff;opacity:0;z-index:7}
+.oc.out .ocflash{animation:ocfl .55s ease-out both}@keyframes ocfl{0%{opacity:.95}100%{opacity:0}}
+.oc.out .ocp,.oc.out .octt{animation:ocsh .35s ease-in both}@keyframes ocsh{to{opacity:0;transform:skewY(-9deg) scale(1.3)}}

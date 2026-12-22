@@ -90,7 +90,28 @@ def conv_ext(w):
         keys.append(o)
     return out, keys
 
-COST = {'skill': 2, 'pass': 2, 'stat': 1, 'up': 3, 'key': 6, 'ougi': 8}
+# 操作の輪(旧ツリーの「操作」系を取り入れる)
+CTL_DEF = [['回避距離', '回避の距離 +15%', {'mul': {'dodgeDist': 1.15}}], ['見切りの受付', '回避の無敵時間 +20%', {'mul': {'iframe': 1.2}}], ['攻撃中の歩み', '攻撃中も少し動ける', {'add': {'atkMove': .3}}],
+           ['二の足', '回避を続けて2回できる', {'add': {'dodge2': 1}}], ['溜めの冴え', '溜めが速くなる +20%', {'mul': {'chgspd': 1.2}}], ['息継ぎ', '技の待ち時間 -6%', {'mul': {'cdr': .94}}]]
+CTLS = {}
+for w, src in MAP.items():
+    if src[0] == 'core' and core[src[1]].get('ctl'):
+        out = []
+        for c in core[src[1]]['ctl'][:6]:
+            st = c[2] if isinstance(c[2], dict) else {}
+            mul, add = st.get('mul', {}), st.get('add', {})
+            if 'dodgeDist' in mul: out.append([c[0], c[1], {'mul': {'dodgeDist': mul['dodgeDist']}}])
+            elif 'dodgeInv' in add: out.append([c[0], c[1], {'mul': {'iframe': 1.2}}])
+            elif 'dodgeBonus' in add: out.append([c[0], c[1], {'add': {'dodge2': 1}}])
+            elif 'dodgeRech' in mul: out.append([c[0], c[1], {'mul': {'dodgeRech': mul['dodgeRech']}}])
+            elif 'chargeSpd' in mul: out.append([c[0], c[1], {'mul': {'chgspd': mul['chargeSpd']}}])
+            elif 'atkMoveAdd' in add or 'chargeMoveAdd' in add: out.append([c[0], c[1], {'add': {'atkMove': .3}}])
+        names = {o[0] for o in out}
+        for d in CTL_DEF:
+            if len(out) >= 6: break
+            if d[0] not in names: out.append(d)
+        CTLS[w] = out[:6]
+COST = {'skill': 2, 'pass': 2, 'stat': 1, 'up': 3, 'key': 6, 'ougi': 8, 'oup': 6}
 def build(wid):
     if wid in MAP:
         src, k = MAP[wid]; w = (core if src == 'core' else ext)[k]
@@ -118,7 +139,18 @@ def build(wid):
             nodes.append(k); last = k['id']; r += 64
         # 奥義: 枝の最後の技の型を大きくしたもの
         big = next(n for n in reversed(seq) if n['k'] == 'skill')
+        # 枝の後半: 最後の技を極める・奥義ゲージの溜まり
+        lastsk = [n for n in nodes if n.get('b') == bi and n['k'] == 'skill']
+        if lastsk:
+            t3 = lastsk[-1]; nodes.append({'id': f'{bi}_X', 'b': bi, 'k': 'up', 'n': t3['n'] + '・極', 'd': t3['n'] + 'の威力が1.3倍になり、待ち時間が15%短くなる。', 'tgt': t3['id'], 'up': {'dmgMul': 1.3, 'cdMul': .85}, 'cost': 4, 'req': [t3['id']], 'x': round(t3['x'] + px * 46, 1), 'y': round(t3['y'] + py * 46, 1)})
+        nodes.append({'id': f'{bi}_G', 'b': bi, 'k': 'stat', 'n': '奥義の心得', 'd': '奥義ゲージの溜まり +15%', 'stat': {'mul': {'gauge': 1.15}}, 'cost': 2, 'req': [last], 'x': round(ca * (r - 30) - px * 50, 1), 'y': round(sa * (r - 30) - py * 50, 1)})
         nodes.append({'id': f'{bi}_O', 'b': bi, 'k': 'ougi', 'n': '奥義「' + ougi[bi] + '」', 'name': ougi[bi], 'd': f'{brn[bi]["n"]}の極み。画面の敵すべてを巻きこむ大技。ゲージが満ちたら放てる。', 'style': big['t']['m'], 'elem': big['t'].get('elem'), 'cost': COST['ougi'], 'req': [last], 'x': round(ca * (r + 10), 1), 'y': round(sa * (r + 10), 1)})
+        for u in (1, 2):
+            nodes.append({'id': f'{bi}_U{u}', 'b': bi, 'k': 'oup', 'n': '奥義強化「' + ougi[bi] + '」' + ('壱' if u == 1 else '弐'), 'd': '奥義の威力が上がる(+35%)。' + ('さらに奥義の間、受けるダメージがなくなる時間が伸びる。' if u == 2 else ''), 'cost': 6 + u * 2, 'req': [f'{bi}_O' if u == 1 else f'{bi}_U1'], 'x': round(ca * (r + 10 + u * 58), 1), 'y': round(sa * (r + 10 + u * 58), 1)})
+    CTL = CTLS.get(wid) or CTL_DEF
+    for i, c in enumerate(CTL):
+        a = -math.pi / 2 + (i + .5) * 2 * math.pi / 6
+        nodes.append({'id': f'C_{i}', 'b': -2, 'k': 'stat', 'ctl': 1, 'n': c[0], 'd': c[1] + '(操作)', 'stat': c[2], 'cost': 2, 'req': ['root'], 'x': round(math.cos(a) * 78, 1), 'y': round(math.sin(a) * 78, 1)})
     return {'col': COL[wid], 'br': brn, 'nodes': nodes}
 
 ALL = ['sword', 'dagger', 'spear', 'bow', 'gadget', 'hammer', 'staff', 'brush', 'axe', 'scythe', 'whip', 'fist', 'tome', 'fan', 'gunlance', 'kusari', 'shield', 'umbrella', 'harp', 'boomerang', 'hero']

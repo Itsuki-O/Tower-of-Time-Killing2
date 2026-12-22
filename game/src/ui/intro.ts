@@ -281,7 +281,7 @@ export async function playIntro(): Promise<void> { await loadSheets(); SEED = 20
       if (T > TTL + 1.6 && once('two') && titleEl) { const em = titleEl.querySelector('em') as HTMLElement; em.classList.add('slam'); setTimeout(() => { Sfx.play('thud'); Sfx.play('bossdown'); const bu = document.createElement('div'); bu.className = 'burst'; em.appendChild(bu); wrap.classList.add('quake'); setTimeout(() => wrap.classList.remove('quake'), 460); }, 300); }
     }
     // 見通し: カメラのすぐそばの草木と、カメラと主人公のあいだに入る巨木は、始まる前に通し稽古で調べて取り除く(再生中に消したり透かしたりしない)
-    if (DRY) { for (let i = 0; i < veg.length; i++) { const w = vegW[i]; const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z); if (!(d > 2.4 + (veg[i] as THREE.Sprite).scale.x * .45 || w.y > cam.position.y + 6)) occVeg.add(veg[i]); }
+    if (DRY) { for (let i = 0; i < veg.length; i++) { const w = vegW[i]; const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z); if (d < .8 + (veg[i] as THREE.Sprite).scale.x * .32 && w.y < cam.position.y + 2) occVeg.add(veg[i]); }
       if (hero.mesh.visible) { const hx = hero.mesh.position.x, hz = hero.mesh.position.z; const ax = cam.position.x, az = cam.position.z; const vx = hx - ax, vz = hz - az, vl = vx * vx + vz * vz || 1;
         for (const g of giants) { const u = Math.max(0, Math.min(1, ((g.position.x - ax) * vx + (g.position.z - az) * vz) / vl)); const d = Math.hypot(ax + vx * u - g.position.x, az + vz * u - g.position.z); const dc = Math.hypot(ax - g.position.x, az - g.position.z); if ((d < g.userData.r + 1.2 && u < .97) || dc < g.userData.r * 1.6 + 2.5) occG.add(g); }
         // 主人公とカメラのあいだの草木(足もとの低い草は残す)

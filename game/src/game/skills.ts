@@ -33,7 +33,7 @@ export class Skills {
     this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill' }); if (S.t.echo) this.objs.push({ t: 0, life: S.t.echo, up: (ob) => { if (ob.t >= ob.life) { this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', mul: .5 }); return false; } } }); if (S.t.vamp) this.heal(S.t.vamp); this.trigger('skill'); this.W.stat('skill', 1); this.gauge = Math.min(100, this.gauge + 4); return true; }
   canOugi() { return this.gauge >= 100 && !!Build.ougi(this.wid()) && this.ougiT <= 0; }
   tick(dt: number) { this.dodgeCastT -= dt; }
-  // 心得による倍率(先手・背水・連携の印)と、吸血
+  // 共通の星図による倍率(先手・背水・連携の印)と、吸血
   perkMul(e: Enemy) { const w = this.wid(); let m = 1; if (Build.hasTag(w, 'first') && e.hp >= e.max) m *= 1.5; if (Build.hasTag(w, 'back') && this.H.hp < this.H.maxHp * .3) m *= 1.35; if (Build.hasTag(w, 'petMark') && (e as any).markT > 0) m *= 1.2; if ((this.H as any).petSynT > 0) m *= 1.1; return m; }
   vampAcc = 0; onDealt(_e: Enemy, d: number) { if (this.W.combat.cur.who !== 'hero') return; if (!Build.hasTag(this.wid(), 'vamp')) return; this.vampAcc += d * .01; if (this.vampAcc >= 1) { const v = Math.floor(this.vampAcc); this.vampAcc -= v; this.H.hp = Math.min(this.H.maxHp, this.H.hp + v); } }
   // ---- きっかけ(受け身・要の力) ----
@@ -136,7 +136,7 @@ export class Skills {
   // ---- 奥義 ----
   // ---- 奥義: 暗転→溜め→カットイン→型ごとの大技→一斉に炸裂 ----
   async ougi() { if (!this.canOugi()) return; const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; (window as any).TUT?.ev('ougi'); this.ougiT = 6; H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
-    const lv = 1 + Math.min(.7, Build.wlv(w) * .035); const D = 4.2 * lv; const elem = n.elem || undefined; const style = n.style || 'nova';
+    const lv = 1 + .7 * Build.wfrac(w); const OP = Build.ougiPow(w); const D = 4.2 * lv * OP.mul; H.inv = Math.max(H.inv, 6.5 + OP.inv); const elem = n.elem || undefined; const style = n.style || 'nova';
     const wait = (s: number) => new Promise<void>(r => this.objs.push({ t: 0, life: s, up: (o) => { if (o.t >= o.life) { r(); return false; } } }));
     W.freezeT = 99; H.lock = true; W.R.focus = { x: H.x, z: H.z, zoom: (W.R.fixed?.zoom || 1) * .62, k: 0, tk: 1 };
     // 差し込み画面は使わない。部屋の明かりを落とし、主人公だけが光る。足もとから地面が割れて力が噴き出す

@@ -44,7 +44,9 @@ export class Game {
     let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; this.frame(sm); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   // 経験: 共通(キャラ)と武器。レベルが上がるとSPの上限が増える
-  gainXp(c: number, w: number) { const id = this.W.hero.w.id; if (this.party.list.some(x => x.d.id === 'kogane')) { c = Math.round(c * 1.2); w = Math.round(w * 1.2); } const cl = Build.clv(), wl = Build.wlv(id), ce = Build.cearn(), we = Build.wearn(id); Build.addCxp(c); Build.addWxp(id, w); if (Build.clv() > cl) { this.ui.toast(`キャラLv ${Build.clv()} ― 共通SP +${Build.cearn() - ce}(獲得 ${Build.cearn()} / 総上限 ${Build.cmax()})`); Sfx.play('unlock'); } if (Build.wlv(id) > wl) { this.ui.toast(`${this.W.hero.w.name} Lv ${Build.wlv(id)} ― 武器SP +${Build.wearn(id) - we}(獲得 ${Build.wearn(id)} / 総上限 ${Build.wmax(id)})`); Sfx.play('unlock'); } }
+  // 経験 → この挑戦のSP(共通・武器)。総上限(ツリー全部の合計)に届いたら知らせる
+  gainXp(c: number, w: number) { if (this.mode !== 'tower') return; const id = this.W.hero.w.id; if (this.party.list.some(x => x.d.id === 'kogane')) { c *= 1.2; w *= 1.2; } const cf = Build.cearn() >= Build.cmax(), wf = Build.wearn(id) >= Build.wmax(id); const c0 = Build.cearn(), w0 = Build.wearn(id); Build.addC(c * .14); Build.addW(id, w * .21);
+    if (Build.cearn() > c0 || Build.wearn(id) > w0) this.ui.spGain(Build.cearn() - c0, Build.wearn(id) - w0); if (!cf && Build.cearn() >= Build.cmax()) this.ui.toast('共通SPがこの挑戦の上限に届いた。星脈の回路をすべて覚えられる'); if (!wf && Build.wearn(id) >= Build.wmax(id)) this.ui.toast(`${this.W.hero.w.name}の武器SPがこの挑戦の上限に届いた`); }
   // ---------- 訓練場のDPS測定(同じ条件で繰り返し測れる。結果は保存して前回と比べる) ----------
   async askDps() { const c = await this.ui.dialog('測定の台', ['人形を攻撃して、与えたダメージを測る。お供の攻撃も一緒に記録される。', '測り方を選んで。'], ['30秒', '60秒', '時間制限なし(もう一度台を調べると終了)', '大きな的を倒すまで(体力30000)', 'やめる']); if (c > 3) return;
     const mode = ['30秒', '60秒', '無制限', '撃破'][c]; let target: Enemy | null = null; if (c === 3) { await Assets.sheetsFor(['dummy']); target = new Enemy(this.W, { id: 'dummyk', name: '大きな的', sheet: 'dummy', hp: 30000, atk: 0, spd: 0, r: .7, scale: 1.2, ai: 'static', moves: [], col: 0xffe0a0, sp: 0 } as any, -2.4, -5.6); target.state = 'chase'; target.a.mat.uniforms.uEmerge.value = 1; this.W.enemies.push(target); }
@@ -100,8 +102,9 @@ export class Game {
     this.spots.push({ x: R.x0 + 2.6, z: -.7, r: 1.75, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
     this.spots.push({ x: R.x0 + .4, z: 1.5, r: 1.7, label: '拠点へ戻る', act: () => this.enterLobby() });
   }
-  openBuildPanel(w: string) { this.paused = true; const el = document.createElement('div'); el.className = 'perks'; el.innerHTML = `<div class="panel fade-in"><div class="phead"><h3>${WEAPONS.find(x => x.id === w)?.name || w}のビルド</h3><button class="x">✕</button></div><div class="bhost"></div></div>`; document.getElementById('ui')!.appendChild(el);
-    openBuild(el.querySelector('.bhost') as HTMLElement, w, () => this.W.hero.refresh()); const close = () => { removeEventListener('keydown', key, true); el.remove(); this.paused = false; this.W.hero.refresh(); }; const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }; addEventListener('keydown', key, true); (el.querySelector('.x') as HTMLElement).onclick = close; }
+  openBuildPanel(w: string) { this.paused = true; const el = document.createElement('div'); el.className = 'perks'; el.innerHTML = `<div class="panel fade-in"><div class="phead"><h3>${WEAPONS.find(x => x.id === w)?.name || w}のビルド</h3><button class="btn sm tostar">星脈の回路へ <small>Tab</small></button><button class="x">✕</button></div><div class="bhost"></div></div>`; document.getElementById('ui')!.appendChild(el);
+    openBuild(el.querySelector('.bhost') as HTMLElement, w, () => this.W.hero.refresh()); const close = () => { removeEventListener('keydown', key, true); el.remove(); this.paused = false; this.W.hero.refresh(); }; const toStar = () => { close(); this.openStar(); }; const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.code === Input.K.tree) { e.preventDefault(); e.stopImmediatePropagation(); toStar(); } }; addEventListener('keydown', key, true); (el.querySelector('.x') as HTMLElement).onclick = close; (el.querySelector('.tostar') as HTMLElement).onclick = toStar; }
+  openStar() { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
   async offerTutorial() { if (this.mode !== 'lobby' || Tutorial.cur) return; const c = await this.ui.dialog('案内人ミルラ', ['ようこそ。この塔は初めて?', '訓練場で、戦い方をひととおり練習していかない?'], ['練習する', 'あとで(メニューからいつでもできる)']); if (c === 0) this.startTutorial(0); }
   async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
   startTutorial(i: number) { Tutorial.cur?.end(false); const go = () => { new Tutorial(this, i); }; if (this.mode === 'train') go(); else { this.enterTraining(); setTimeout(go, 2800); } }
@@ -112,7 +115,7 @@ export class Game {
     if (c === 0) { await this.ui.dialog('案内人ミルラ', ['いいよ。ランタンについてきて。']); this.enterTraining(); return; }
     const T: string[][] = [[Platform.mobile ? '左側をなぞると歩ける。右下の大きなボタンで攻撃、長押しで溜め攻撃。' : 'WASDで歩いて、Jかクリックで攻撃。長押しすると溜め攻撃になる。', Platform.mobile ? '「回避」で素早く身をかわせる。かわしている間は攻撃が当たらない。' : 'Spaceで回避。かわしている間は攻撃が当たらない。', '部屋の敵を全部倒すと、奥の門が開く。'],
       ['最初から使える武器は、剣・双短剣・槍・弓・機巧・大鎚・杖・筆の8つ。', '塔を登るほど、新しい武器が見つかるはず。', '訓練場の棚で持ち替えて、人形で試してみて。わたしに声をかければ連れて行くよ。'],
-      ['敵を倒すとキャラと武器に経験が入る。Lvが上がるたびにSPが手に入る。', '武器のSPは、その武器の技・特性・改造・回避の型・奥義を覚えるのに使う。奥の棚で「ビルド」を開こう。', Platform.mobile ? '共通のSPは、どの武器でも効く「心得」に使う。右上の✦で開ける。' : '共通のSPは、どの武器でも効く「心得」に使う。Tabで開ける。', '手に入るSPの総量には上限があるけど、上限まで貯めれば全部覚えられる。「覚え直す」でSPを戻すこともできる。'],
+      ['塔の中で敵を倒す・部屋を片付けると、共通SPと武器SPが貯まる。SPとツリーは挑戦ごとに0からやり直し(中断した挑戦は残る)。', '武器のSPは、その武器のツリー(技・受け身・技の強化・要の力・奥義・回避の型・流派・改造)を覚えるのに使う。奥の棚で「ビルド」を開こう。', Platform.mobile ? '共通のSPは、どの武器でも効く星図「星脈の回路」に使う。右上の✦で開ける。' : '共通のSPは、どの武器でも効く星図「星脈の回路」に使う。Tabで開ける。', '1回の挑戦で貯まるSPには上限があるけど、上限まで貯めれば全部覚えられる。「覚え直す」でSPを戻すこともできる。'],
       ['塔に挑むたびに、塔がお供を1匹選んでくれる。だれが来るかは、その時までわからない。', 'お供は自分で考えて戦う。体力があって、倒れても少しすると起き上がる。', '層を登るほど、その子は強くなっていく。全部で12匹。いつか全員に会えるといいね。']];
     if (c >= 1 && c < 5) await this.ui.dialog('案内人ミルラ', T[c - 1]);
     if (c === 5) this.askTutorial();
@@ -136,7 +139,7 @@ export class Game {
   async chooseWeapon() { const w = await this.ui.weaponSelect(ownedWeapons(Save.d.weapons).map(x => x.id), Save.d.weapon, id => this.W.hero.ensureWeapon(id)); if (!w) return false; await this.W.hero.setWeapon(w); return true; }
   async enterTower(kind: 'tower' | 'basement' | 'endless' = 'tower') {
     const pid = roll(); const p: PetDef | null = PETS.find(x => x.id === pid) || null; Party.run = p ? [p.id] : []; Save.d.runs++; Save.d.firstClear = true; Save.write();
-    this.run = { kind, floor: 1, room: 0, rooms: 3 }; this.W.combat.start(kind === 'basement' ? '地下' : kind === 'endless' ? 'エンドレス' : '塔'); delete (Save.d as any).suspend; this.floor = 1; this.roomIdx = 0; this.W.hero.refresh(); this.W.hero.hp = this.W.hero.maxHp; this.petLv = 0; this.petBranch = -1;
+    this.run = { kind, floor: 1, room: 0, rooms: 3 }; Build.newRun(); this.W.combat.start(kind === 'basement' ? '地下' : kind === 'endless' ? 'エンドレス' : '塔'); delete (Save.d as any).suspend; this.floor = 1; this.roomIdx = 0; this.W.hero.refresh(); this.W.hero.hp = this.W.hero.maxHp; this.petLv = 0; this.petBranch = -1;
     // 塔の記憶: これまでの戦い方を敵が覚えている
     const M = Save.d.mem; this.W.memory = { dodges: 0, hits: 0, dodgeRate: M.dodge * .6, ranged: false, far: M.far * .3, near: M.near * .3 };
     this.paused = true; await revealPet(pid); this.paused = false;
@@ -294,7 +297,7 @@ export class Game {
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     W.hero.lock = blocked; if (!blocked) {
       if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ inRun: this.mode === 'tower' && !this.busy, onSuspend: () => this.suspendRun(), onAbandon: () => this.abandonRun(), onHistory: () => showHistory((Save.d as any).hist || []), onTut: this.mode === 'tower' ? undefined : () => this.askTutorial(), weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }
-      else if (Input.hit(Input.K.tree, 'treeBtn')) { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
+      else if (Input.hit(Input.K.tree, 'treeBtn')) this.openStar();
     }
     // 攻撃ボタンでも調べられる(近くに敵がいないとき)
     if (!blocked && W.hero.state === 'free' && Input.attackHit()) { let best: Spot | null = null, bd = 1e9; for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < bd) { best = s; bd = dd; } }

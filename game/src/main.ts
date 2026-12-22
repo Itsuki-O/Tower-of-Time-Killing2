@@ -2,6 +2,7 @@ import '@fontsource/dotgothic16/400.css';
 import './styles/base.css';
 import './styles/ui.css';
 import './styles/hud.css';
+import './styles/tree.css';
 import './styles/pc.css';
 import './styles/mobile.css';
 import { Platform } from './platform';

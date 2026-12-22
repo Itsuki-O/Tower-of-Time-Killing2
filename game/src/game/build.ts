@@ -1,7 +1,10 @@
-// ビルド編成: 武器ごとに「流派・技(4つ)・技の改造・特性・回避の型・奥義」を、SPの上限の中で選んで組む。
-// 取り外しはいつでも自由(拠点で組み替え)。上限は全部の合計より大幅に小さいので、何を取るかがビルドになる。
-// 共通の「心得」も、キャラLvで獲得する共通SPで覚える。獲得できるSPの総量には上限がある(=全部覚えられる量)。
+// 強化ツリー: 共通の「星脈の回路」(星図)と、武器ごとのツリー(5つの道・回避の型の輪・流派・改造・奥義)。
+// 旧ひまつぶしの塔と同じく、SPもツリーも「挑戦ごと」: 挑戦を始めるとSPは0から(少しだけ手持ちあり)、ツリーもはじめの状態に戻る。
+// 中断した挑戦はそのまま残る。SPは塔の中で敵を倒す・部屋を片付けると、共通SP と 武器SP の2つに貯まる。
+// 1回の挑戦で獲得できるSPの総量には上限があり、その上限は「そのツリーで覚えられるもの全部の合計」(取り逃しは出ない)。
+// 覚えた技・奥義・流派・改造は、編成でいつでも付け替えられる(SPは使わない)。
 import { Save } from './save';
+import { TREE, TMAP, TNode } from './startree';
 
 export interface LibSkill { id: string; n: string; d: string; cd: number; t: any; cost: number; col: string }
 export interface LibTrait { id: string; n: string; d: string; cost: number; on?: string; p?: number; t?: any; heal?: number; st?: string; stat?: any; tag?: string }
@@ -38,87 +41,125 @@ export const DCARDS: LibTrait[] = [
   { id: 'dg_just', n: '明鏡', d: '見切り(無敵中に攻撃を受け流す)でゲージがすべて戻る。', cost: 5, tag: 'justFull' },
   { id: 'dg_ctr', n: '返し刃', d: '回避直後の反撃の威力がさらに+30%。', cost: 3, stat: { after: .3 } },
 ];
-// ---- 共通の心得(共通SPの上限の中で選ぶ) ----
-export const PERKS: LibTrait[] = [
-  { id: 'p_hp', n: '頑健', d: '体力+20。', cost: 2, stat: { hp: 20 } }, { id: 'p_hp2', n: '金剛', d: '体力+40、移動速度-5%。', cost: 4, stat: { hp: 40, spd: -.05 } },
-  { id: 'p_def', n: '鉄壁', d: '受けるダメージ-8%。', cost: 3, stat: { def: .08 } }, { id: 'p_crit', n: '鋭眼', d: '会心率+6%。', cost: 3, stat: { crit: .06 } },
-  { id: 'p_critd', n: '必殺', d: '会心ダメージ+30%。', cost: 3, stat: { critd: .3 } }, { id: 'p_spd', n: '俊足', d: '移動速度+8%。', cost: 2, stat: { spd: .08 } },
-  { id: 'p_chg', n: '渾身', d: '溜め攻撃+25%、溜めが速い+15%。', cost: 3, stat: { chg: .25, chgspd: .15 } }, { id: 'p_fin', n: '締めの一撃', d: '3段目の威力+25%。', cost: 3, stat: { fin: .25 } },
-  { id: 'p_area', n: '広域', d: '範囲攻撃の広さ+15%。', cost: 3, stat: { area: .15 } }, { id: 'p_regen', n: '息吹', d: '部屋を片付けると体力回復+8。', cost: 3, stat: { regen: 8 } },
-  { id: 'p_guts', n: '不屈', d: '一度だけ倒れずに耐える。', cost: 5, stat: { guts: 1 } }, { id: 'p_luck', n: '天運', d: 'まれに攻撃を無効にする(5%)。', cost: 4, stat: { dodgeLuck: .05 } },
-  { id: 'p_sp', n: '収集家', d: '敵から得る経験(SPの伸び)+20%。', cost: 2, stat: { sp: .2 } },
-  { id: 'p_first', n: '先手必勝', d: '体力が満タンの敵へのダメージ+50%。', cost: 4, tag: 'first' }, { id: 'p_back', n: '背水', d: '体力3割以下で攻撃+35%。', cost: 4, tag: 'back' },
-  { id: 'p_vamp', n: '吸血', d: '与えたダメージの1%を回復する。', cost: 5, tag: 'vamp' },
-  { id: 'p_pet', n: '絆', d: 'お供の攻撃+30%。', cost: 3, stat: { pet: .3 } }, { id: 'p_petdef', n: '守護獣', d: 'お供の受けるダメージ-40%、お供の体力+50%。', cost: 3, tag: 'petDef' },
-  { id: 'p_petsyn', n: '号令', d: 'お供の攻撃が当たると、主人公の攻撃+10%(3秒)。', cost: 4, tag: 'petSyn' }, { id: 'p_mark', n: '連携の印', d: 'お供が当てた敵に、主人公の攻撃が+20%。', cost: 4, tag: 'petMark' },
-];
+
+// ---- 武器のツリーのノード ----
+export interface WNode { id: string; b: number; k: 'root' | 'skill' | 'pass' | 'stat' | 'up' | 'key' | 'ougi' | 'oup' | 'dodge' | 'style' | 'mod'; n: string; d: string; cost: number; req: string[]; x: number; y: number; cd?: number; t?: any; on?: string; p?: number; st?: string; heal?: number; stat?: any; tag?: string; tgt?: string; up?: any; ex?: string[]; free?: number; name?: string; style?: string; elem?: string; ref?: string; col?: string }
+export interface WTree { col: string; br: { n: string; col: string }[]; nodes: WNode[]; map: Map<string, WNode>; old: Record<string, string> }
+const TR: Record<string, WTree> = {};
+const SP0 = 3; // 挑戦の始めに手持ちのSP
 const LIB: Record<string, Lib> = {};
-const cnt = (w: string) => Object.keys(LIB).length && LIB[w];
+const GAP = (i: number) => (-90 + 36 + i * 72) * Math.PI / 180; // 5つの道のあいだの角度
 export const Build = {
   async load(base: string) { let D: any = {}; try { D = await (await fetch(base + 'data/skilllib.json')).json(); } catch { }
-    for (const w in D) { const T = D[w]; const brc = (b: number) => T.br?.[b]?.col || T.col; const L: Lib = { col: T.col, skills: [], traits: [], ougi: [] }; const seen = new Set<string>(); let si = 0;
-      for (const n of T.nodes) {
-        if (n.k === 'skill') { const j = L.skills.filter(s => s.col === brc(n.b)).length; L.skills.push({ id: 's' + (si++), n: n.n, d: n.d, cd: n.cd || 6, t: n.t, cost: [2, 3, 3, 4, 5][Math.min(4, j)], col: brc(n.b) }); }
-        else if ((n.k === 'pass' || n.k === 'key') && !seen.has(n.n)) { seen.add(n.n); L.traits.push({ id: 't' + L.traits.length, n: n.n, d: n.d, cost: n.k === 'key' ? 5 : 3, on: n.on, p: n.p, t: n.t, heal: n.heal, st: n.st }); }
-        else if (n.k === 'stat' && !seen.has(n.n) && !/回避|受付|二の足|息継ぎ|奥義の心得/.test(n.n)) { seen.add(n.n); L.traits.push({ id: 't' + L.traits.length, n: n.n, d: n.d, cost: 2, stat: n.stat }); }
-        else if (n.k === 'ougi') L.ougi.push({ id: 'o' + L.ougi.length, n: n.n, name: n.name, d: n.d, style: n.style, elem: n.elem || undefined, cost: 6, col: brc(n.b) }); }
-      L.traits.push({ id: 'tg', n: '奥義の心得', d: '奥義ゲージが20%たまりやすい。', cost: 2, stat: { mul: { gauge: 1.2 } } });
-      LIB[w] = L; } void cnt; },
+    for (const w in D) { const T = D[w]; const brc = (b: number) => T.br?.[b]?.col || T.col; const nodes: WNode[] = []; const old: Record<string, string> = {}; const seen = new Set<string>(); let si = 0, ti = 0, oi = 0; let firstG = '';
+      for (const n0 of T.nodes) { const n: WNode = { ...n0 }; if (n.k === 'root') { n.free = 1; n.cost = 0; }
+        // 旧ビルド(v2)のidとの対応(セーブ引き継ぎ用)
+        if (n.k === 'skill') old['s' + (si++)] = n.id;
+        else if ((n.k === 'pass' || n.k === 'key') && !seen.has(n.n)) { seen.add(n.n); old['t' + (ti++)] = n.id; }
+        else if (n.k === 'stat' && n.b !== -2 && !seen.has(n.n) && !/回避|受付|二の足|息継ぎ|奥義の心得/.test(n.n)) { seen.add(n.n); old['t' + (ti++)] = n.id; }
+        else if (n.k === 'ougi') old['o' + (oi++)] = n.id;
+        if (n.n === '奥義の心得' && !firstG) firstG = n.id;
+        // 中央の輪は「回避の型」に一新
+        if (n.b === -2) { const i = +n.id.split('_')[1]; const c = DCARDS[i]; if (c) { Object.assign(n, { k: 'dodge', n: c.n, d: c.d, cost: c.cost, stat: c.stat, tag: c.tag, ref: c.id }); delete (n as any).ctl; old[c.id] = n.id; } }
+        if (n.k === 'skill' || n.k === 'ougi') n.col = brc(n.b);
+        if (n.k === 'oup') { n.d = n.id.endsWith('U2') ? '装備したこの奥義の威力+35%。さらに奥義のあいだの無敵が1.5秒のびる。' : '装備したこの奥義の威力+35%。'; }
+        nodes.push(n); }
+      if (firstG) old.tg = firstG;
+      // 流派の枝(5つの道のあいだ・真下)
+      const P = (a: number, r: number, l: number) => ({ x: Math.cos(a) * r - Math.sin(a) * l, y: Math.sin(a) * r + Math.cos(a) * l });
+      const ga = GAP(1); STYLES.forEach((s, i) => { const q = i === 0 ? P(ga, 330, 0) : P(ga, 430, (i === 1 ? -1 : 1) * 62); nodes.push({ id: 'S_' + s.id, b: -3, k: 'style', n: s.n, d: s.d, cost: i === 0 ? 0 : 4, free: i === 0 ? 1 : undefined, req: i === 0 ? ['root'] : ['S_go'], ...q, ref: s.id }); });
+      // 改造の枝(技の挙動を変える。2つの隙間に分けて並べる)
+      const ml = this.modListOf(T.nodes); ml.forEach((m, i) => { const side = i % 2, j = i >> 1; const a = GAP(side ? 4 : 0); const q = P(a, 290 + j * 92, (j % 2 ? 1 : -1) * 34); nodes.push({ id: 'M_' + m.id, b: -4, k: 'mod', n: m.n, d: m.d, cost: m.cost, req: [j === 0 ? 'root' : 'M_' + ml[i - 2].id], ...q, ref: m.id }); old['mod:' + m.id] = 'M_' + m.id; });
+      const map = new Map(nodes.map(n => [n.id, n]));
+      TR[w] = { col: T.col, br: T.br, nodes, map, old };
+      LIB[w] = { col: T.col, skills: nodes.filter(n => n.k === 'skill').map(n => ({ id: n.id, n: n.n, d: n.d, cd: n.cd || 6, t: n.t, cost: n.cost, col: n.col! })), traits: [], ougi: nodes.filter(n => n.k === 'ougi').map(n => ({ id: n.id, n: n.n, name: n.name || n.n, d: n.d, style: n.style || 'nova', elem: n.elem || undefined, cost: n.cost, col: n.col! })) }; } },
+  modListOf(raw: any[]) { const ids = new Set<string>(); for (const n of raw) if (n.k === 'skill' && n.t) for (const m of modsFor(n.t)) ids.add(m.id); return MODS.filter(m => ids.has(m.id)); },
   lib(w: string) { return LIB[w]; },
-  // ---- 経験と上限 ----
-  wxp(w: string) { const x = (Save.d.wx ||= {}); return x[w] || 0; },
-  addWxp(w: string, v: number) { const x = (Save.d.wx ||= {}); x[w] = (x[w] || 0) + v; },
-  wlv(w: string) { return Math.min(20, Math.floor(Math.sqrt(this.wxp(w) / 4))); },
-  // ---- SP: 武器Lv・キャラLvが上がるたびに獲得。獲得できる総量には上限があり、その上限は「その武器で覚えられるもの全部」の合計 ----
-  // (上限まで貯めれば、どの技も取り逃さない。途中では何を先に覚えるかを選ぶ)
-  wmax(w: string) { const L = LIB[w]; if (!L) return 0; const st = new Set(this.starters(w)); let s = 0; for (const x of L.skills) if (!st.has(x.id)) s += x.cost; for (const x of L.traits) s += x.cost; for (const x of L.ougi) s += x.cost; for (const x of DCARDS) s += x.cost; for (const m of this.modList(w)) s += m.cost; return s; },
-  wearn(w: string) { return Math.round(this.wmax(w) * this.wlv(w) / 20); },
+  tree(w: string) { return TR[w]; },
+  node(w: string, id: string) { return TR[w]?.map.get(id); },
+  // ---- この挑戦で獲得したSP(小数で貯めて、整数ぶんが使える) ----
+  rsp(): { c: number; w: Record<string, number> } { const d: any = Save.d; return (d.rsp ||= { c: SP0, w: {} }); },
+  addC(v: number) { const r = this.rsp(); r.c = Math.min(this.cmax(), r.c + v); },
+  addW(w: string, v: number) { const r = this.rsp(); r.w[w] = Math.min(this.wmax(w), (r.w[w] ?? SP0) + v); },
+  // 挑戦を始めるとき: SPとツリー(共通・全武器)をはじめの状態に戻す
+  newRun() { const d: any = Save.d; d.rsp = { c: SP0, w: {} }; d.nodes = ['core']; for (const w in (d.bl || {})) { const o = d.bl[w]; const T = TR[w]; o.nodes = T ? T.nodes.filter(n => n.free).map(n => n.id) : []; o.mods = {}; o.ou = null; o.style = 'go'; o.sk = [...this.starters(w), null, null, null, null].slice(0, 4); } Save.write(); },
+  // ---- 武器SP: 総上限 = このツリーで覚えられるもの全部(要の力は1つだけなので、残りは数えない) ----
+  wmax(w: string) { const T = TR[w]; if (!T) return 0; let s = 0, keyMax = 0; for (const n of T.nodes) { if (n.free) continue; if (n.k === 'key' && n.ex?.length) { keyMax = Math.max(keyMax, n.cost); continue; } s += n.cost; } return s + keyMax; },
+  wearn(w: string) { return Math.min(this.wmax(w), Math.floor(this.rsp().w[w] ?? SP0)); },
+  wfrac(w: string) { const m = this.wmax(w); return m ? this.wearn(w) / m : 0; },
   wcap(w: string) { return this.wearn(w); },
-  cmax() { return PERKS.reduce((a, p) => a + p.cost, 0); },
-  cearn() { return Math.round(this.cmax() * this.clv() / 17); },
-  ccap() { return this.cearn(); },
-  cxp() { return Save.d.cx || 0; }, addCxp(v: number) { Save.d.cx = (Save.d.cx || 0) + v; },
-  clv() { return Math.min(17, Math.floor(Math.sqrt(this.cxp() / 5))); },
-  nextW(w: string) { const l = this.wlv(w); return l >= 20 ? null : 4 * (l + 1) * (l + 1); }, nextC() { const l = this.clv(); return l >= 17 ? null : 5 * (l + 1) * (l + 1); },
-  starters(w: string) { const L = LIB[w]; return L ? [...new Set(L.skills.map(s => s.col))].map(c => L.skills.find(s => s.col === c)!.id).slice(0, 4) : []; },
-  modList(w: string) { const L = LIB[w]; if (!L) return []; const ids = new Set<string>(); for (const s of L.skills) for (const m of modsFor(s.t)) ids.add(m.id); return MODS.filter(m => ids.has(m.id)); },
-  // ---- 覚えたもの / 付けているもの ----
-  lo(w: string): Loadout { const B = (Save.d.bl ||= {}); if (!B[w]) { const f = this.starters(w); B[w] = { style: 'go', sk: [...f, null, null, null, null].slice(0, 4), mods: {}, traits: [], dodge: [], ou: null, ls: [...f], lu: [], lm: [] } as any; } const o: any = B[w]; o.ls ||= this.starters(w); o.lu ||= o.ou ? [o.ou] : []; o.lm ||= [...new Set(Object.values(o.mods || {}))]; return o; },
-  costOf(w: string, kind: string, id: string) { const L = LIB[w]; if (kind === 'sk') return this.starters(w).includes(id) ? 0 : L.skills.find(x => x.id === id)?.cost || 0; if (kind === 'tr') return L.traits.find(x => x.id === id)?.cost || 0; if (kind === 'ou') return L.ougi.find(x => x.id === id)?.cost || 0; if (kind === 'dg') return DCARDS.find(x => x.id === id)?.cost || 0; if (kind === 'mod') return MODS.find(x => x.id === id)?.cost || 0; return 0; },
-  used(w: string) { const o: any = this.lo(w); let s = 0; for (const id of o.ls) s += this.costOf(w, 'sk', id); for (const id of o.traits) s += this.costOf(w, 'tr', id); for (const id of o.lu) s += this.costOf(w, 'ou', id); for (const id of o.dodge) s += this.costOf(w, 'dg', id); for (const id of o.lm) s += this.costOf(w, 'mod', id); return s; },
+  // ---- 武器のツリー: 覚えたノード ----
+  lo(w: string): Loadout & { nodes: string[] } { const B = (Save.d.bl ||= {}); let o: any = B[w]; if (!o || !o.nodes) { o = B[w] = { style: 'go', sk: [null, null, null, null], mods: {}, ou: null, nodes: [] }; } const T = TR[w];
+    if (T) { for (const n of T.nodes) if (n.free && !o.nodes.includes(n.id)) o.nodes.push(n.id); if (!o._init) { o._init = 1; if (!o.sk.some(Boolean)) o.sk = [...this.starters(w), null, null, null, null].slice(0, 4); } }
+    return o; },
+  starters(w: string) { const T = TR[w]; return T ? T.nodes.filter(n => n.k === 'skill' && n.free).map(n => n.id).slice(0, 4) : []; },
+  owned(w: string, id: string) { return this.lo(w).nodes.includes(id); },
+  has(w: string, _kind: string, id?: string) { return this.owned(w, id ?? _kind); },
+  avail(w: string, n: WNode) { const o = this.lo(w).nodes; return !o.includes(n.id) && n.req.every(r => o.includes(r)) && !(n.ex || []).some(e => o.includes(e)); },
+  blockedByKey(w: string, n: WNode) { const o = this.lo(w).nodes; return (n.ex || []).some(e => o.includes(e)); },
+  used(w: string) { const T = TR[w]; if (!T) return 0; let s = 0; for (const id of this.lo(w).nodes) { const n = T.map.get(id); if (n && !n.free) s += n.cost; } return s; },
   free(w: string) { return Math.max(0, this.wearn(w) - this.used(w)); },
-  cused() { let s = 0; for (const id of (Save.d.perks || [])) s += PERKS.find(p => p.id === id)?.cost || 0; return s; },
-  has(w: string, kind: string, id: string) { const o: any = this.lo(w); return (kind === 'sk' ? o.ls : kind === 'tr' ? o.traits : kind === 'ou' ? o.lu : kind === 'dg' ? o.dodge : o.lm).includes(id); },
-  // 覚える(SPを使う)。特性・回避の型は覚えた時点でずっと効く
-  learn(w: string, kind: 'sk' | 'tr' | 'ou' | 'dg' | 'mod', id: string) { if (this.has(w, kind, id)) return true; const c = this.costOf(w, kind, id); if (c > this.free(w)) return false; const o: any = this.lo(w); (kind === 'sk' ? o.ls : kind === 'tr' ? o.traits : kind === 'ou' ? o.lu : kind === 'dg' ? o.dodge : o.lm).push(id); if (kind === 'ou' && !o.ou) o.ou = id; if (kind === 'sk') { const e = o.sk.indexOf(null); if (e >= 0) o.sk[e] = id; } Save.write(); return true; },
-  // 覚え直し: 最初の技以外を忘れて、使ったSPを全部戻す
-  reset(w: string) { const o: any = this.lo(w); const f = this.starters(w); o.ls = [...f]; o.traits = []; o.lu = []; o.dodge = []; o.lm = []; o.mods = {}; o.ou = null; o.sk = [...f, null, null, null, null].slice(0, 4); Save.write(); },
-  // 付け替え(SPは使わない。覚えた技だけ)
-  setSkill(w: string, slot: number, id: string | null) { const o: any = this.lo(w); if (id && !o.ls.includes(id)) return false; const j = id ? o.sk.indexOf(id) : -1; const old = o.sk[slot]; if (j >= 0) { o.sk[j] = old; o.sk[slot] = id; Save.write(); return true; } if (old) delete o.mods[old]; o.sk[slot] = id; Save.write(); return true; },
-  setMod(w: string, sid: string, mid: string | null) { const o: any = this.lo(w); const cur = o.mods[sid]; if (!mid || cur === mid) { delete o.mods[sid]; Save.write(); return true; } if (!o.lm.includes(mid)) return false; o.mods[sid] = mid; Save.write(); return true; },
-  setOugi(w: string, id: string) { const o: any = this.lo(w); if (!o.lu.includes(id)) return false; o.ou = id; Save.write(); return true; },
-  setStyle(w: string, id: string) { this.lo(w).style = id; Save.write(); },
-  learnPerk(id: string) { const P = (Save.d.perks ||= []); if (P.includes(id)) return true; const c = PERKS.find(p => p.id === id)!.cost; if (this.cused() + c > this.cearn()) return false; P.push(id); Save.write(); return true; },
-  resetPerks() { Save.d.perks = []; Save.write(); },
-  togglePerk(id: string) { return this.learnPerk(id); },
+  costOf(w: string, _k: string, id: string) { return this.node(w, id)?.cost || 0; },
+  learn(w: string, _k: any, id?: string) { id = id ?? _k; const n = this.node(w, id!); if (!n) return false; if (this.owned(w, n.id)) return true; if (!this.avail(w, n) || n.cost > this.free(w)) return false; const o: any = this.lo(w); o.nodes.push(n.id);
+    if (n.k === 'skill') { const e = o.sk.indexOf(null); if (e >= 0) o.sk[e] = n.id; } if (n.k === 'ougi' && !o.ou) o.ou = n.id; Save.write(); return true; },
+  // 覚え直し: はじめから覚えているもの以外を忘れて、使ったSPを全部戻す
+  reset(w: string) { const o: any = this.lo(w); const T = TR[w]; o.nodes = T ? T.nodes.filter(n => n.free).map(n => n.id) : []; o.mods = {}; o.ou = null; o.style = 'go'; o.sk = o.sk.map((id: string | null) => id && o.nodes.includes(id) ? id : null); Save.write(); },
+  setSkill(w: string, slot: number, id: string | null) { const o: any = this.lo(w); if (id && !o.nodes.includes(id)) return false; const j = id ? o.sk.indexOf(id) : -1; const old = o.sk[slot]; if (j >= 0) { o.sk[j] = old; o.sk[slot] = id; Save.write(); return true; } if (old) delete o.mods[old]; o.sk[slot] = id; Save.write(); return true; },
+  setMod(w: string, sid: string, mid: string | null) { const o: any = this.lo(w); const cur = o.mods[sid]; if (!mid || cur === mid) { delete o.mods[sid]; Save.write(); return true; } if (!o.nodes.includes('M_' + mid)) return false; o.mods[sid] = mid; Save.write(); return true; },
+  setOugi(w: string, id: string) { const o: any = this.lo(w); if (!o.nodes.includes(id)) return false; o.ou = id; Save.write(); return true; },
+  setStyle(w: string, id: string) { if (!this.owned(w, 'S_' + id)) return false; this.lo(w).style = id; Save.write(); return true; },
+  styles(w: string) { return STYLES.filter(s => this.owned(w, 'S_' + s.id)); },
+  mods(w: string) { return MODS.filter(m => this.owned(w, 'M_' + m.id)); },
+  modList(w: string) { return (TR[w]?.nodes || []).filter(n => n.k === 'mod').map(n => MODS.find(m => m.id === n.ref)!); },
+  // ---- 共通の星図 ----
+  cnodes(): string[] { const a = (Save.d.nodes ||= []); if (!a.includes('core')) a.unshift('core'); return a; },
+  cowned(id: string) { return this.cnodes().includes(id); },
+  cavail(n: TNode) { const o = this.cnodes(); return !o.includes(n.id) && n.req.every(r => o.includes(r)); },
+  cmax() { return TREE.reduce((a, n) => a + n.cost, 0); },
+  cearn() { return Math.min(this.cmax(), Math.floor(this.rsp().c)); },
+  ccap() { return this.cearn(); },
+  cused() { let s = 0; for (const id of this.cnodes()) s += TMAP.get(id)?.cost || 0; return s; },
+  cfree() { return Math.max(0, this.cearn() - this.cused()); },
+  learnC(id: string) { const n = TMAP.get(id); if (!n || !this.cavail(n) || n.cost > this.cfree()) return false; this.cnodes().push(id); Save.write(); return true; },
+  resetC() { Save.d.nodes = ['core']; Save.write(); },
   // ---- 戦闘へ渡す ----
   load_(w: string) { const o = this.lo(w); return { sk: o.sk, ou: this.ougi(w)?.id || null }; },
-  skill(w: string, id: string) { const L = LIB[w]; const s = L?.skills.find(x => x.id === id); if (!s) return null; const t = JSON.parse(JSON.stringify(s.t)); const c = { cd: s.cd }; const o = this.lo(w); const m = MODS.find(x => x.id === o.mods[id]); if (m) m.apply(t, c);
-    const sty = STYLES.find(x => x.id === o.style); if (sty?.stat.skill) t.dmg = (t.dmg ?? 1) * (1 + sty.stat.skill); return { n: { n: s.n, d: s.d }, t, cd: Math.round(c.cd * 10) / 10, mod: m?.n }; },
-  passives(w: string) { const L = LIB[w], o = this.lo(w); if (!L) return []; return o.traits.map(id => L.traits.find(x => x.id === id)!).filter(t => t && t.on); },
-  hasTag(w: string, tag: string) { const o = this.lo(w); return o.dodge.some(id => DCARDS.find(x => x.id === id)?.tag === tag) || (Save.d.perks || []).some(id => PERKS.find(p => p.id === id)?.tag === tag); },
+  skill(w: string, id: string) { const n = this.node(w, id); if (!n || n.k !== 'skill' || !n.t) return null; const t = JSON.parse(JSON.stringify(n.t)); const c = { cd: n.cd || 6 }; const o = this.lo(w);
+    for (const u of TR[w].nodes) if (u.k === 'up' && u.tgt === id && o.nodes.includes(u.id)) { const { dmgMul, cdMul, ...rest } = u.up || {}; Object.assign(t, rest); if (dmgMul) t.dmg = (t.dmg ?? 1) * dmgMul; if (cdMul) c.cd *= cdMul; }
+    const m = MODS.find(x => x.id === o.mods[id]); if (m) m.apply(t, c);
+    const sty = this.style(w); if (sty?.stat.skill) t.dmg = (t.dmg ?? 1) * (1 + sty.stat.skill); return { n: { n: n.n, d: n.d }, t, cd: Math.round(c.cd * 10) / 10, mod: m?.n }; },
+  ups(w: string, id: string) { const o = this.lo(w); return (TR[w]?.nodes || []).filter(u => u.k === 'up' && u.tgt === id && o.nodes.includes(u.id)); },
+  passives(w: string) { const T = TR[w]; if (!T) return []; return this.lo(w).nodes.map(id => T.map.get(id)!).filter(n => n && n.on && (n.k === 'pass' || n.k === 'key')); },
+  hasTag(w: string, tag: string) { const T = TR[w]; if (T && this.lo(w).nodes.some(id => T.map.get(id)?.tag === tag)) return true; return this.cnodes().some(id => TMAP.get(id)?.tag === tag); },
   ougi(w: string) { const L = LIB[w], o = this.lo(w); const u = o.ou ? L?.ougi.find(x => x.id === o.ou) || null : null; return u || ((window as any).TUT?.i === 9 && L?.ougi[0]) || null; }, // チュートリアルの奥義の項目では、まだ覚えていなくてもお試しで使える
-  style(w: string) { return STYLES.find(s => s.id === this.lo(w).style) || STYLES[0]; },
-  // 能力値: 共通の心得 + 武器の特性・回避の型・流派
+  // 奥義の強化(壱・弐): 装備中の奥義の威力と無敵時間
+  ougiPow(w: string) { const u = this.ougi(w); if (!u) return { mul: 1, inv: 0 }; const b = u.id.split('_')[0]; const o = this.lo(w).nodes; const k = (o.includes(b + '_U1') ? 1 : 0) + (o.includes(b + '_U2') ? 1 : 0); return { mul: 1 + .35 * k, inv: o.includes(b + '_U2') ? 1.5 : 0 }; },
+  style(w: string) { const o = this.lo(w); return STYLES.find(s => s.id === o.style && this.owned(w, 'S_' + s.id)) || STYLES[0]; },
+  // 能力値: 共通の星図 + 武器ツリーの能力・回避の型 + 流派
   stats(w: string) { const r: any = { atk: 1, crit: .05, critd: 1.5, hp: 100, def: 0, spd: 1, dodge: 1, iframe: 1, ddist: 1, chg: 1, chgspd: 1, area: 1, sp: 1, norm: 1, aspd: 1, lunge: 1, fin: 1, regen: 0, guts: 0, after: 0, dodge2: 0, luck: 0, dodgeLuck: 0, pet: 1, cdr: 1, reach: 1, atkMove: 0, gauge: 1 };
-    const add = (s: any) => { for (const k in s) { const v = s[k]; if (k === 'mul' || k === 'add') continue; if (k === 'dodge') r.dodge *= v; else if (k === 'iframe' || k === 'ddist') r[k] *= v; else if (k === 'cdr') r.cdr *= 1 - v; else if (k === 'skill') { } else if (k === 'atk' && v === 1) { } else r[k] = (r[k] ?? 0) + v; }
+    const add = (s: any) => { for (const k in s) { const v = s[k]; if (k === 'mul' || k === 'add' || k === 'reachMul') continue; if (k === 'dodge') r.dodge *= v; else if (k === 'iframe' || k === 'ddist') r[k] *= v; else if (k === 'cdr') r.cdr *= 1 - v; else if (k === 'skill') { } else if (k === 'atk' && v === 1) { } else r[k] = (r[k] ?? 0) + v; }
       const m = s.mul || {}, a = s.add || {}; r.atk *= m.atk || 1; r.aspd *= m.atkSpd || 1; r.crit += a.crit || 0; r.critd += a.critMul || 0; r.hp += a.maxHp || 0; r.def += (a.def || 0) * .03; r.spd *= m.moveSpd || 1; r.dodge *= m.dodgeRech || 1; r.cdr *= m.cdr || 1; r.reach *= s.reachMul || 1; r.ddist *= m.dodgeDist || 1; r.iframe *= m.iframe || 1; r.atkMove += a.atkMove || 0; r.dodge2 += a.dodge2 || 0; r.chgspd *= m.chgspd || 1; r.gauge *= m.gauge || 1; };
-    for (const id of (Save.d.perks || [])) { const p = PERKS.find(x => x.id === id); if (p?.stat) add(p.stat); }
-    const L = LIB[w]; if (L) { const o = this.lo(w); add(this.style(w).stat); for (const id of o.traits) { const t = L.traits.find(x => x.id === id); if (t?.stat) add(t.stat); } for (const id of o.dodge) { const d = DCARDS.find(x => x.id === id); if (d?.stat) add(d.stat); } }
+    for (const id of this.cnodes()) { const n = TMAP.get(id); if (n) add(n.eff); }
+    const T = TR[w]; if (T) { add(this.style(w).stat); for (const id of this.lo(w).nodes) { const n = T.map.get(id); if (n?.stat && (n.k === 'stat' || n.k === 'dodge')) add(n.stat); } }
     r.def = Math.min(.7, r.def); r.dodge2 = Math.min(1, r.dodge2); return r; },
-  // 旧来の強化(技の書・共通ツリー)を撤去し、使ったポイントは経験として引き継ぐ
-  migrate() { const d: any = Save.d; if (d.buildV >= 1) return; d.wx = d.wx || {}; for (const w in (d.wm || {})) d.wx[w] = (d.wx[w] || 0) + (d.wm[w] || 0) * 3; for (const w in (d.wn || {})) d.wx[w] = (d.wx[w] || 0) + (d.wn[w] || []).length * 6;
-    d.cx = (d.cx || 0) + (d.sp || 0) * 2 + ((d.nodes || []).length - 1) * 8; delete d.wn; delete d.wl; delete d.wm; d.nodes = []; d.sp = 0; d.perks = []; d.bl = {}; d.buildV = 1; Save.write(); },
-  // v2: 「上限の中で付け外し」から「獲得したSPで覚える(獲得総量に上限)」へ。付けていたものは覚えたことにする
-  migrate2() { const d: any = Save.d; if (d.buildV >= 2) return; for (const w in (d.bl || {})) { const o = d.bl[w]; o.ls = [...new Set([...this.starters(w), ...(o.sk || []).filter(Boolean)])]; o.lu = o.ou ? [o.ou] : []; o.lm = [...new Set(Object.values(o.mods || {}))]; } d.buildV = 2; Save.write(); },
+  // ---- セーブの引き継ぎ ----
+  // v3: ツリーの復旧。旧ツリー(技の書・星図)のidは今のツリーと同じなのでそのまま、v1/v2のビルド(技・特性・回避の型・改造・奥義・心得)は対応するノードへ。
+  // 覚えていたものを持たせたうえで、使ったSPが獲得SPを上回るときはLvを足して、取りこぼしが出ないようにする。
+  migrate() { const d: any = Save.d; if (d.buildV >= 3) return; const v = d.buildV || 0; d.bl ||= {}; d.wx ||= {};
+    if (v < 1) { // 旧ツリーのまま(技の書・星図)
+      for (const w in (d.wm || {})) d.wx[w] = (d.wx[w] || 0) + (d.wm[w] || 0) * 3;
+      for (const w in (d.wn || {})) { const T = TR[w]; if (!T) continue; const L = (d.wl || {})[w] || {}; d.bl[w] = { style: 'go', sk: (L.sk || [null, null, null, null]).map((x: any) => x && T.map.get(x)?.k === 'skill' ? x : null), mods: {}, ou: L.ou && T.map.get(L.ou) ? L.ou : null, nodes: (d.wn[w] || []).filter((x: string) => T.map.has(x)), _init: 1 }; }
+      d.nodes = (d.nodes || []).filter((x: string) => TMAP.has(x)); delete d.wn; delete d.wl; delete d.wm; d.sp = 0; }
+    else { // v1/v2 のビルド
+      for (const w in d.bl) { const o = d.bl[w], T = TR[w]; if (!T || o.nodes) continue; const M = (x: string | null) => x ? T.old[x] || null : null; const ls = o.ls || (o.sk || []).filter(Boolean);
+        const nodes = new Set<string>(); for (const x of [...ls, ...(o.traits || []), ...(o.lu || (o.ou ? [o.ou] : [])), ...(o.dodge || [])]) { const id = M(x); if (id) nodes.add(id); } for (const m of (o.lm || Object.values(o.mods || {}))) { const id = M('mod:' + m); if (id) nodes.add(id); }
+        if (o.style && o.style !== 'go') nodes.add('S_' + o.style);
+        const mods: Record<string, string> = {}; for (const k in (o.mods || {})) { const id = M(k); if (id) mods[id] = o.mods[k]; }
+        d.bl[w] = { style: o.style || 'go', sk: [0, 1, 2, 3].map(i => M((o.sk || [])[i] || null)), mods, ou: M(o.ou), nodes: [...nodes], _init: 1 }; }
+      const pk = new Set<string>(d.perks || []); d.nodes = ['core', ...TREE.filter(n => n.pk && pk.has(n.pk)).map(n => n.id)]; }
+    delete d.perks;
+    // 中断中の挑戦で覚えていたものを失わないよう、この挑戦のSPを使ったぶん以上にしておく(レベル制はやめた)
+    delete d.wx; delete d.cx; const r = this.rsp(); r.c = Math.max(r.c, this.cused()); for (const w in d.bl) r.w[w] = Math.max(r.w[w] ?? SP0, this.used(w));
+    d.buildV = 3; Save.write(); },
+  migrate2() { },
 };

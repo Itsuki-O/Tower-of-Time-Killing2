@@ -6,3 +6,4 @@ body.mobile .news{left:0;right:0;bottom:0;height:78vh;border-radius:0}
 body.mobile .dialog{bottom:2vh;width:min(700px,74vw);left:44%}
 body.mobile .tree .side{position:absolute;left:0;right:0;bottom:0;padding:16px 20px;max-height:42vh}
 body.mobile .tree .top{left:16px;top:10px}
+body.mobile .perks .phead .tostar small{display:none}body.mobile .tree .side{max-height:34vh;padding:10px 16px}body.mobile .tree .side p{font-size:12px;line-height:1.6;margin:6px 0}body.mobile .tree .side h3{font-size:17px}

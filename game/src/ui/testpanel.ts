@@ -10,7 +10,7 @@ export function testPanel(G: any) {
   const el = document.createElement('div'); el.className = 'tpanel'; el.innerHTML = `<button class="tpt">テスト</button><div class="tpb">
   <div class="tr"><b>移動</b><input class="fl" type="number" value="1" min="1" max="101"><button data-a="go">層へ</button><button data-a="p1">+1</button><button data-a="p10">+10</button><button data-a="boss">主の間</button><button data-a="roof">屋上</button><button data-a="base">地下</button><button data-a="endl">エンドレス</button><button data-a="lobby">ロビー</button></div>
   <div class="tr"><b>戦闘</b><button data-t="god">無敵</button><button data-t="atk">攻撃×10</button><button data-t="slow">スロー</button><button data-t="frz">敵停止</button><button data-a="kill">全滅</button><button data-a="heal">回復</button><button data-a="gauge">奥義満タン</button><button data-a="cd">技の待ち0</button><button data-a="gim">主の必殺</button></div>
-  <div class="tr"><b>解放</b><button data-a="sp">キャラLv最大</button><button data-a="wm">武器Lv最大</button><button data-a="weap">全武器</button><button data-a="ach">全実績・服装</button><button data-a="intro">導入映像</button><button data-a="reset">データ消去</button></div>
+  <div class="tr"><b>解放</b><button data-a="sp">共通SP最大</button><button data-a="wm">武器SP最大</button><button data-a="weap">全武器</button><button data-a="ach">全実績・服装</button><button data-a="intro">導入映像</button><button data-a="reset">データ消去</button></div>
   <div class="tr"><b>召喚</b><input class="q" placeholder="敵の名前で絞り込み"><select class="es"></select><button data-a="s1">1体</button><button data-a="s3">3体</button><button data-a="prev">前</button><button data-a="next">次</button></div>
   <div class="tr info"></div></div>`;
   document.body.appendChild(el); el.addEventListener('keydown', e => e.stopPropagation()); el.addEventListener('pointerdown', e => e.stopPropagation());
@@ -25,7 +25,7 @@ export function testPanel(G: any) {
     if (a === 'boss') go(G.run?.kind || 'tower', G.run?.floor || fl, true); if (a === 'roof') go('tower', 101, true); if (a === 'base') go('basement', fl); if (a === 'endl') go('endless', fl); if (a === 'lobby') G.enterLobby();
     if (a === 'kill') G.W.enemies.slice().forEach((e: any) => e.state !== 'dying' && e.d.id !== 'dummy' && e.hit(9e7, false, 0, 0)); if (a === 'heal') { H.hp = H.maxHp; H.sts = {}; } if (a === 'gauge') G.W.skills.gauge = 100; if (a === 'cd') G.W.skills.cds = [0, 0, 0, 0];
     if (a === 'gim') { const b2 = G.W.enemies.find((e: any) => e.gim); if (b2) { b2.gim.cd = 0; b2.gim.done = 0; b2.phase = Math.max(1, b2.phase); b2.gim.start(); info('必殺フェーズ開始'); } else info('必殺を持つ主がいない(水・溶岩の層の主)'); }
-    if (a === 'sp') { Build.addCxp(99999); H.refresh(); info('キャラLv最大'); } if (a === 'wm') { Build.addWxp(w, 99999); H.refresh(); info('武器Lv最大'); }
+    if (a === 'sp') { Build.addC(99999); H.refresh(); info('共通SP最大'); } if (a === 'wm') { Build.addW(w, 99999); H.refresh(); info('武器SP最大'); }
     if (a === 'weap') { for (const n of NEW_WEAPONS) if (!Save.d.weapons.includes(n.id)) Save.d.weapons.push(n.id); info('全武器'); }
     if (a === 'ach') { Save.d.ach ||= {}; for (const x of ACHS) Save.d.ach[x.id] = Date.now(); info('全実績'); }
     if (a === 'intro') G.playIntro(); if (a === 'reset') { if (confirm('テスト版のデータを消しますか?')) { Save.reset(); location.reload(); } }

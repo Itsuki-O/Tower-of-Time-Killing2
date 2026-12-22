@@ -1,4 +1,5 @@
 import { dodgeStats } from './dodge';
+import { BossTurn } from './bossturn';
 import * as THREE from 'three';
 import { Assets } from '../engine/assets';
 import { Actor } from '../engine/sprite';
@@ -54,7 +55,9 @@ export class Hero {
       else if (!this.lock && this.dg.lag <= 0 && Input.attackHit()) { this.charging = true; this.chargeT = 0; this.startStep(0); }
     } else if (this.state === 'atk') {
       const cur = this.cur!; const spd = this.w.spd * this.st.aspd * 1.18 * W.skills.buf('aspd'); const T = cur.dur / spd;
-      if (Input.attackHit()) this.queued = true; if (!this.lock && this.t > T * .55 && Input.hit(Input.K.dodge, 'dodge')) { this.tryDodge(Input.move()); return; }
+      if (Input.attackHit()) this.queued = true; if (!this.lock && (this.hitDone || this.t > T * .3) && Input.hit(Input.K.dodge, 'dodge')) { this.tryDodge(Input.move()); return; }
+      // 当たったあとは、次の段へすぐつなげる(余韻を待たない)
+      if (this.queued && this.hitDone && this.step >= 0 && this.step < 2 && this.t >= Math.max(cur.hit / spd + .05, T * .58)) { const m2 = Input.move(); if (Math.hypot(m2.x, m2.y) > .2) { this.fx = m2.x; this.fz = m2.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } this.startStep(this.step + 1); return; }
       if (this.charging && !this.sts.silence && (Input.down(Input.K.attack, 'attack') || Input.mouseDown)) { this.chargeT += dt * this.st.chgspd; if (this.chargeT > .2 && Math.random() < .6) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.2, y: .2 + Math.random() * 1.4, z: this.z + (Math.random() - .5) * .8, vy: 1.4, c: new THREE.Color(this.w.col), s: .25, life: .5 }); }
       else if (this.charging) { this.charging = false; if (this.chargeT > .38 && this.step === 0) { this.startStep(-1); return; } }
       const lg = (cur.lunge || 0) * this.st.lunge; const p = this.t / T;
@@ -79,7 +82,9 @@ export class Hero {
     (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(this.charging ? this.w.col : 0xffffff);
     this.a.mat.uniforms.uOpacity.value = this.inv > 0 && this.state !== 'dodge' ? (Math.sin(this.t * 40) > 0 ? .55 : 1) : 1;
   }
-  startStep(i: number) { const s = i < 0 ? this.w.charge : this.w.steps[i]; this.cur = s; this.step = i; this.state = 'atk'; this.t = 0; this.hitDone = false; this.queued = false; this.dir = this.faceDir(); const key = this.w.id + '|' + s.anim + '_' + this.dir; this.a.play(key, false, true); const nF = (Assets.sheets.hero.layout![key] || [0, 0, 0, 0]).length; this.a.speed = nF * 90 / (s.dur * 1000 / (this.w.spd * this.st.aspd * 1.18)); Sfx.play(i < 0 ? 'charge' : wsnd(this.w.id)[0]); { const sp = this.w.spd * this.st.aspd * 1.18 * this.W.skills.buf('aspd'); startSwing(this.W, this, s, i < 0, s.dur / sp, s.hit / sp); } (window as any).TUT?.ev(i < 0 ? 'charge' : 'atk'); }
+  // ゆるい自動照準: 向いている方の近い敵へ体を向ける(入力がないときは一番近い敵へ)
+  aim() { const mv = Input.move(); const free = Math.hypot(mv.x, mv.y) < .2; let best: any = null, bd = 1e9; for (const e of this.W.enemies) { if (e.state === 'dying' || e.state === 'spawn' || e.state === 'rest' || e.d.id === 'dummy' && false) continue; const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz); if (d > (free ? 7 : 5.5)) continue; const dot = (dx * this.fx + dz * this.fz) / (d || 1); if (!free && dot < .45) continue; const sc = d - dot * 1.5; if (sc < bd) { bd = sc; best = e; } } if (best) { const dx = best.x - this.x, dz = best.z - this.z, l = Math.hypot(dx, dz) || 1; this.fx = dx / l; this.fz = dz / l; } }
+  startStep(i: number) { this.aim(); const s = i < 0 ? this.w.charge : this.w.steps[i]; this.cur = s; this.step = i; this.state = 'atk'; this.t = 0; this.hitDone = false; this.queued = false; this.dir = this.faceDir(); const key = this.w.id + '|' + s.anim + '_' + this.dir; this.a.play(key, false, true); const nF = (Assets.sheets.hero.layout![key] || [0, 0, 0, 0]).length; this.a.speed = nF * 90 / (s.dur * 1000 / (this.w.spd * this.st.aspd * 1.18)); Sfx.play(i < 0 ? 'charge' : wsnd(this.w.id)[0]); { const sp = this.w.spd * this.st.aspd * 1.18 * this.W.skills.buf('aspd'); startSwing(this.W, this, s, i < 0, s.dur / sp, s.hit / sp); } (window as any).TUT?.ev(i < 0 ? 'charge' : 'atk'); }
   // 技ごとの構え: 型に合わせて、斬る・回る・溜める・突き出す の動きを使い分ける
   skillPose(m = 'nova', dur = .45) { if (this.state !== 'free' && this.state !== 'atk') return; this.state = 'free'; this.dir = this.faceDir(); const st = m === 'spin' || m === 'orbit' || m === 'vortex' ? 2 : m === 'dash' || m === 'leap' || m === 'beam' || m === 'line' ? 3 : m === 'multi' || m === 'proj' || m === 'blinkStab' ? 0 : 3;
     this.playStep(st, dur); this.W.fx.p.emit({ x: this.x, y: 1.2, z: this.z, c: new THREE.Color(this.col), s: 1.4, life: .25 }); }
@@ -101,7 +106,8 @@ export class Hero {
   // 敵の攻撃が無敵中に当たった: 見切り(ゲージを少し返し、時間がゆっくりに)
   justDodge() { const d = this.dg; if (d.just > 0) return; d.just = 1.2; d.cur = Math.min(this.dgs.n, d.cur + .5); d.counter = Math.max(d.counter, this.dgs.counter + .4); this.W.fx.dmgText(this.x, 2.8, this.z, '見切り!'); this.W.fx.sparks(this.x, 1.2, this.z, this.dgs.col, 22, 7); this.W.fx.shock(this.x, this.z, 2.6, this.dgs.col); Sfx.play('just'); this.W.stat('just', 1); (window as any).TUT?.ev('just'); const G0 = (window as any).GAME; if (G0) G0.slowmo = Math.max(G0.slowmo, .3); }
   startDodge(mv: { x: number; y: number }) { if (Math.hypot(mv.x, mv.y) > .15) { this.fx = mv.x; this.fz = mv.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } if (this.dgs.style === 'backstep' && Math.hypot(mv.x, mv.y) <= .15) { this.fx = -this.fx; this.fz = -this.fz; } this.state = 'dodge'; this.t = 0; const G = this.dgs; this.inv = G.inv; this.dir = this.faceDir(); this.a.play('dodge_' + this.dir, false, true); this.a.speed = 1.3 * (.26 / G.dur); this.charging = false; this.cur = null; Sfx.play(G.style === 'blink' ? 'blinkd' : G.style === 'heavy' || G.style === 'quake' || G.style === 'blast' ? 'dodgeh' : G.n >= 4 ? 'dodgel' : 'dodge'); if (G.style === 'blink') this.W.fx.sparks(this.x, 1, this.z, G.col, 14, 4); }
-  hurt(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) {
+  hurt(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) { const r = this.hurt0(dmg, fromX, fromZ, st, dot); if (r) this.W.bossT?.onHeroHurt(); return r; }
+  hurt0(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) {
     if (this.inv > 0 && !dot && this.state === 'dodge') { this.justDodge(); return false; }
     if ((this.inv > 0 && !dot) || this.state === 'dead' || (this.W as any).test?.god) return false;
     if (!dot) this.W.fx.hurtFlash(Math.min(1, dmg / Math.max(1, this.maxHp) * 4));
@@ -118,7 +124,7 @@ export class Hero {
 interface Proj { style?: string; m: THREE.Mesh; x: number; z: number; vx: number; vz: number; dmg: number; col: number; hero: boolean; t: number; pierce: boolean; size: number; hitSet: Set<Enemy>; st?: string; }
 interface Hazard { x: number; z: number; r: number; life: number; t: number; type: string; dmg: number; st?: string; m: THREE.Mesh; tick: number; }
 export class World {
-  combat = new Combat(); R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
+  bossT = new BossTurn(this); combat = new Combat(); R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
   onKillCb: (e: Enemy) => void = () => { }; onHeroDeadCb: () => void = () => { };
   constructor(R: Renderer, fx: FX, ui: any) { this.R = R; this.fx = fx; this.ui = ui; this.skills = new Skills(this); }
   stat(k: string, v: number) { const c = (Save.d.cnt ||= {}); c[k] = (c[k] || 0) + v; }

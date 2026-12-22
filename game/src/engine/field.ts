@@ -164,11 +164,11 @@ export function heavyDoor(room: Room, x: number, z: number, w: number, h: number
       (sig.material as THREE.MeshBasicMaterial).opacity = .35 + glow * .45 + pul * .15; (sig2.material as THREE.MeshBasicMaterial).opacity = .25 + glow * .5; sig.rotation.z = t * (.15 + glow * .5); sig2.rotation.z = -t * (.3 + glow * .9); sL.intensity = 2 + glow * 5 + pul * 1.5; sig.scale.setScalar(1 + glow * .06 * pul); return; }
     if (state !== 'opening') return; ot += dt;
     // 0〜0.7: 封印が光って砕ける
-    if (ot < .7) { const k = ot / .7; (sig.material as THREE.MeshBasicMaterial).opacity = .8 + k * .6; sig.scale.setScalar(1 + k * k * .9); sig.rotation.z += dt * 6; (sig2.material as THREE.MeshBasicMaterial).opacity = 1 - k; sL.intensity = 6 + k * 18; bar.position.y = h * .42 + Math.sin(ot * 60) * .02 * k; if (stage === 0) { stage = 1; Sfx.play('blinkd'); } return; }
+    if (ot < .3) { const k = ot / .3; (sig.material as THREE.MeshBasicMaterial).opacity = .8 + k * .6; sig.scale.setScalar(1 + k * k * .9); sig.rotation.z += dt * 6; (sig2.material as THREE.MeshBasicMaterial).opacity = 1 - k; sL.intensity = 6 + k * 18; bar.position.y = h * .42 + Math.sin(ot * 60) * .02 * k; if (stage === 0) { stage = 1; Sfx.play('blinkd'); } return; }
     if (stage === 1) { stage = 2; Sfx.play('door'); hk?.shake?.(.35); sig.visible = sig2.visible = false; bar.visible = false; for (let i = 0; i < 18; i++) hk?.dust?.(x + (Math.random() - .5) * 1.4, h * .55 + (Math.random() - .5) * 1.4, z + .4); }
     // 0.7〜1.0: ためらい(少しだけ動く)  1.0〜2.8: 重く開く
-    const t2 = ot - .7; let e: number;
-    if (t2 < .35) e = Math.sin(t2 / .35 * Math.PI) * .025; else { if (stage === 2) { stage = 3; Sfx.play('creak'); hk?.shake?.(.15); } const k = Math.min(1, (t2 - .35) / 1.9); e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+    const t2 = ot - .3; let e: number;
+    if (t2 < .12) e = Math.sin(t2 / .12 * Math.PI) * .025; else { if (stage === 2) { stage = 3; Sfx.play('creak'); hk?.shake?.(.15); } const k = Math.min(1, (t2 - .12) / .8); e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
     setOpen(e); sL.intensity = Math.max(0, sL.intensity - dt * 20);
     (leak.material as THREE.MeshBasicMaterial).opacity = Math.min(1, e * 6) * (1 - e * .4); leak.scale.x = 1 + e * (w / .6 - 1) * .9; (fan.material as THREE.MeshBasicMaterial).opacity = e * .32; L.intensity = e * 22;
     if (Math.random() < .5 && e > .02 && e < .9) hk?.dust?.(x + (Math.random() - .5) * w, Math.random() * .6, z + .2);
@@ -176,5 +176,5 @@ export function heavyDoor(room: Room, x: number, z: number, w: number, h: number
   return { group: g,
     open(silent, hooks) { if (state !== 'locked') return; hk = hooks || {}; if (silent) { state = 'open'; setOpen(1); sig.visible = sig2.visible = bar.visible = false; (leak.material as THREE.MeshBasicMaterial).opacity = .6; leak.scale.x = w / .6 * .9; (fan.material as THREE.MeshBasicMaterial).opacity = .32; L.intensity = 22; sL.intensity = 0; return; } state = 'opening'; ot = 0; stage = 0; },
     close() { state = 'locked'; setOpen(0); sig.visible = sig2.visible = bar.visible = true; sig.scale.setScalar(1); (leak.material as THREE.MeshBasicMaterial).opacity = 0; (fan.material as THREE.MeshBasicMaterial).opacity = 0; L.intensity = 0; },
-    near(d) { prox = d; }, get passable() { return state === 'open' || (state === 'opening' && ot > 2.2); } };
+    near(d) { prox = d; }, get passable() { return state === 'open' || (state === 'opening' && ot > .75); } };
 }

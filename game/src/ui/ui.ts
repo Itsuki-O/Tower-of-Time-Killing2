@@ -16,10 +16,10 @@ export class UI {
   root = document.getElementById('ui')!; hud!: HTMLElement; promptEl: HTMLElement | null = null; dlgOpen = false; modal = false;
   add(el: HTMLElement) { this.root.appendChild(el); return el; }
   // 部屋の移動: 横へ流れる帳
-  slide(mid: () => Promise<void> | void) { return new Promise<void>(res => { const el = h(`<div class="slidew"><i></i><i></i><i></i></div>`); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in')); setTimeout(async () => { await mid(); el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 520); }, 480); }); }
+  slide(mid: () => Promise<void> | void) { return new Promise<void>(res => { const el = h(`<div class="slidew"><i></i><i></i><i></i></div>`); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in')); setTimeout(async () => { await mid(); el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 300); }, 260); }); }
   // 層の移動: 螺旋階段をのぼり、層の数字が切りかわる
   climb(from: string, to: string, sub: string, mid: () => Promise<void> | void) { return new Promise<void>(res => { const el = h(`<div class="climb"><div class="steps">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div><div class="cf"><span class="a">${from}</span><span class="ar">▲</span><span class="b">${to}</span><small>${sub}</small></div></div>`); document.body.appendChild(el); Sfx.play('door');
-    setTimeout(async () => { el.classList.add('up'); Sfx.play('unlock'); await mid(); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 600); }, 900); }, 900); }); }
+    setTimeout(async () => { el.classList.add('up'); Sfx.play('unlock'); await mid(); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 400); }, 650); }, 600); }); }
   // 大物の撃破
   defeat(name: string, big: boolean) { const el = h(`<div class="defeat2 ${big ? 'big' : ''}"><i></i><div><small>${big ? '大いなる主' : '層の主'}</small><b>${name}</b><em>討ち果たした</em></div><i></i></div>`); document.body.appendChild(el); setTimeout(() => el.classList.add('out'), big ? 2400 : 1800); setTimeout(() => el.remove(), big ? 3000 : 2400); }
   // 頂: 静かに白くなって花びらが舞う

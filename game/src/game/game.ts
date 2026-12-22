@@ -205,7 +205,7 @@ export class Game {
     list.forEach((id, i) => setTimeout(() => { if (this.mode !== 'tower') return; const d = this.edef(id); if (!d) { this.waveLeft--; return; } const [x, z] = this.formPos(room.form, list.length, i); this.W.enemies.push(new Enemy(this.W, d, x, z)); }, 300 + i * 220));
     this.waveLeft = list.length; }
   spawnGuard(id: string) { if (this.mode !== 'tower') return; const d = this.edef(id); const R = this.W.room; this.fx.flash(.4); this.R.shake = .6;
-    const ge = new Enemy(this.W, d, 0, R.z0 + 6); const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') ge.gim = new Gimmick(ge, bid); this.W.enemies.push(ge); this.waveLeft = 1; this.ui.banner(d.name, this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`); Sfx.play('slam'); }
+    const ge = new Enemy(this.W, d, 0, R.z0 + 6); const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') ge.gim = new Gimmick(ge, bid); this.W.enemies.push(ge); this.waveLeft = 1; const title = this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`; Sfx.play('slam'); setTimeout(() => { if (this.mode === 'tower' && ge.state !== 'dying') this.W.bossT.intro(ge, title); }, 700); }
   testSpawn(id: string, ox = 0) { const d = this.edef(id); if (!d) return; Assets.sheetsFor([d.sheet]).then(() => { const R = this.W.room; const e = new Enemy(this.W, d, Math.max(R.x0 + 1, Math.min(R.x1 - 1, ox)), R.z0 + 5); const bid = this.biomeOf(this.run?.floor || 1).id; if (d.boss && (bid === 'water' || bid === 'magma')) e.gim = new Gimmick(e, bid); this.W.enemies.push(e); }); }
   petLv = 0; petBranch = -1;
   // 試練の部屋: 真ん中の装置を起動すると戦闘。条件を満たせば報酬、失敗なら無し。無視して先へ進んでもよい。
@@ -231,7 +231,7 @@ export class Game {
     if (this.mode !== 'tower') return; if (e.parentSummon) return; this.waveLeft--;
     if (e.boss && this.isGuardRoom()) { this.W.enemies.forEach(x => { if (x !== e && x.state !== 'dying') x.die(); }); this.ui.setBoss(null); const roof = this.run.kind === 'tower' && this.run.floor > 100; e.quiet = roof; e.fallDir = e.x > this.W.hero.x ? -1 : 1; this.R.focus = { x: e.x, z: e.z, zoom: (this.R.fixed?.zoom || 1) * (roof ? .7 : .62), k: 0, tk: 1 }; if (!roof) { this.slowmo = 1.1; this.fx.flash(.8); } this.W.hero.inv = 99; setTimeout(() => this.guardDown(e), roof ? 6200 : 3800); return; }
     const alive = this.W.enemies.filter(x => x.state !== 'dying' && x !== e && !x.parentSummon).length;
-    if (alive === 0 && this.waveLeft <= 0 && !this.cleared) { const plan = this.floorPlan(this.run.floor); const room = plan.rooms[this.run.room]; if (!this.trial && room && this.waveIdx < room.waves.length - 1) { this.waveIdx++; setTimeout(() => this.spawnWave(), 900); } else setTimeout(() => this.roomClear(), 600); }
+    if (alive === 0 && this.waveLeft <= 0 && !this.cleared) { const plan = this.floorPlan(this.run.floor); const room = plan.rooms[this.run.room]; if (!this.trial && room && this.waveIdx < room.waves.length - 1) { this.waveIdx++; setTimeout(() => this.spawnWave(), 420); } else { this.slowmo = Math.max(this.slowmo, .32); this.fx.hitstop = Math.max(this.fx.hitstop, .06); this.fx.flash(.18); this.R.shake = Math.max(this.R.shake, .25); this.fx.shock(e.x, e.z, 2.6, 0xffffff); Sfx.play('crit'); setTimeout(() => this.roomClear(), 220); } }
   }
   // 層の主を倒した: ごほうび(武器・鍵・回復)と次の層へ
   achT = 3; slowmo = 0; stairs: { x: number; z: number; ready: boolean } | null = null;
@@ -270,13 +270,13 @@ export class Game {
   async nextRoom(byStairs = false) {
     if (this.busy) return; this.busy = true; const H = this.W.hero; H.lock = true; H.state = 'free';
     const tx = 0, tz = byStairs ? this.W.room.z0 - 1 : this.W.room.z0 - 3; const x0 = H.x, z0 = H.z;
-    await new Promise<void>(res => { let t = 0; const T = byStairs ? 1.1 : .8; const f = (tt: number, dt: number) => { if (t >= 999) return; t += dt; const k = Math.min(1, t / T); H.x = x0 + (tx - x0) * k; H.z = z0 + (tz - z0) * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); H.a.place(H.x, byStairs ? k * 2.2 : 0, H.z, false); H.a.mat.uniforms.uOpacity.value = 1 - Math.max(0, k - .5) * 2; if (k >= 1 && t < 99) { t = 999; res(); } }; this.W.room.anim.push(f); });
+    await new Promise<void>(res => { let t = 0; const T = byStairs ? .7 : .32; const f = (tt: number, dt: number) => { if (t >= 999) return; t += dt; const k = Math.min(1, t / T); H.x = x0 + (tx - x0) * k; H.z = z0 + (tz - z0) * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); H.a.place(H.x, byStairs ? k * 2.2 : 0, H.z, false); H.a.mat.uniforms.uOpacity.value = 1 - Math.max(0, k - .5) * 2; if (k >= 1 && t < 99) { t = 999; res(); } }; this.W.room.anim.push(f); });
     this.run.room++; let newFloor = false;
     if (this.run.room >= this.run.rooms) { this.run.room = 0; this.run.floor++; newFloor = true; if (this.run.kind === 'tower') Save.d.bestFloor = Math.max(Save.d.bestFloor, Math.min(100, this.run.floor)); Save.write(); this.petGrow(); }
     const go = async () => { this.stairs = null; await this.buildTowerRoom(); H.a.mat.uniforms.uOpacity.value = 1; };
     if (newFloor) await this.ui.climb(this.floorLabel(this.run.floor - 1), this.floorLabel(this.run.floor), this.biomeOf(this.run.floor).name, go); else await this.ui.slide(go);
     // 手前から歩いて入る
-    const R = this.W.room; H.x = 0; H.z = R.z1 + 1.5; H.lock = true; await new Promise<void>(res => { let t = 0; const f = (tt: number, dt: number) => { if (t >= 999) return; /* 歩き終えたら二度と位置を動かさない */ t += dt; const k = Math.min(1, t / .6); H.z = R.z1 + 1.5 - 3 * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); if (k >= 1 && t < 99) { t = 999; res(); } }; R.anim.push(f); });
+    const R = this.W.room; H.x = 0; H.z = R.z1 + 1.5; H.lock = true; await new Promise<void>(res => { let t = 0; const f = (tt: number, dt: number) => { if (t >= 999) return; /* 歩き終えたら二度と位置を動かさない */ t += dt; const k = Math.min(1, t / .28); H.z = R.z1 + 1.5 - 3 * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); if (k >= 1 && t < 99) { t = 999; res(); } }; R.anim.push(f); });
     H.lock = false; if (newFloor) this.floorBanner(); this.busy = false;
   }
   floorLabelOf(r: any) { return r.kind === 'basement' ? `地下${r.floor}層` : r.kind === 'endless' ? `果てなき${r.floor}層` : r.floor > 100 ? '頂' : `第${r.floor}層`; }
@@ -303,6 +303,7 @@ export class Game {
     if (!blocked && W.hero.state === 'free' && Input.attackHit()) { let best: Spot | null = null, bd = 1e9; for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < bd) { best = s; bd = dd; } }
       const foe = W.enemies.some(e => e.d.id !== 'dummy' && e.state !== 'dying' && Math.hypot(e.x - W.hero.x, e.z - W.hero.z) < 4.5); if (best && !foe) { Input.eatAttack(); Sfx.play('ui'); this.ui.prompt(null); best.act(); } }
     if (!blocked || this.mode === 'tower') W.update(blocked && this.mode !== 'tower' ? 0 : (blocked ? gdt * 0 : gdt));
+    if (!blocked) W.bossT.tick(gdt, this.mode === 'tower' && !this.busy);
     // 会話・演出中も部屋の動き(扉・炎・光)は止めない
     if (blocked) { W.time += dt; for (const f of W.room.anim) f(W.time, dt); }
     // 人形は倒れない

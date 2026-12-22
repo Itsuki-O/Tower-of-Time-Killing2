@@ -155,6 +155,11 @@ def build(wid):
 
 ALL = ['sword', 'dagger', 'spear', 'bow', 'gadget', 'hammer', 'staff', 'brush', 'axe', 'scythe', 'whip', 'fist', 'tome', 'fan', 'gunlance', 'kusari', 'shield', 'umbrella', 'harp', 'boomerang', 'hero']
 OUT = {w: build(w) for w in ALL}
+# 旧作にならい、最初から使える技を4つ(各枝の最初の技)
+for _w, _t in OUT.items():
+    for _b in range(4):
+        _f = next((n for n in _t['nodes'] if n.get('b') == _b and n['k'] == 'skill'), None)
+        if _f: _f['free'] = 1; _f['cost'] = 0
 json.dump(OUT, open(H + '/../public/data/wtree.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 from collections import Counter
 c = Counter(); ms = Counter()

@@ -10,7 +10,7 @@ const hex2 = (c: string, a: number) => { const n = parseInt(c.slice(1), 16); ret
 
 export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   const T = WT.tree(w); if (!T) { host.innerHTML = '<p class="dim">この武器の技の書はまだ読めない。</p>'; return () => { }; }
-  host.innerHTML = `<div class="wbook"><canvas></canvas><div class="wbtop"><span class="pts"><b></b><small>熟練</small></span><span class="hintb">${Platform.mobile ? 'ドラッグで移動・2本指で拡大' : 'ドラッグで移動・ホイールで拡大'}</span></div><div class="wbside"></div></div>`;
+  host.innerHTML = `<div class="wbook"><canvas></canvas><div class="wbtop"><span class="pts"><b></b><small>武器ポイント</small></span><span class="hintb">${Platform.mobile ? 'ドラッグで移動・2本指で拡大' : 'ドラッグで移動・ホイールで拡大'}</span></div><div class="wbside"></div></div>`;
   const root = host.querySelector('.wbook') as HTMLElement, cv = root.querySelector('canvas') as HTMLCanvasElement, g = cv.getContext('2d')!, side = root.querySelector('.wbside') as HTMLElement, pts = root.querySelector('.pts b') as HTMLElement;
   let W = 0, H = 0; const dpr = Math.min(2, devicePixelRatio); const rs = () => { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; }; const ro = new ResizeObserver(rs); ro.observe(cv); rs();
   let zoom = .5, ox = 0, oy = 0, sel: WNode | null = null, hov: WNode | null = null, t = 0, alive = true; const fit = () => { zoom = Math.max(.34, Math.min(.8, Math.min(W, H) / 1250)); }; fit();
@@ -25,7 +25,7 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   function hex(x: number, y: number, r: number) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); }
   function star(x: number, y: number, r: number, k = 4, rot = 0) { g.beginPath(); for (let i = 0; i < k * 2; i++) { const a = rot + i * Math.PI / k - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
   function info(n: WNode | null) {
-    if (!n) { side.innerHTML = `<h4 style="color:${T.col}">技の書</h4><p>5つの道それぞれに、技・受け身・能力があり、最後に<b>奥義</b>が眠っている。</p><p class="dim">技は4つまで、奥義は1つ装備できる。熟練はこの武器で敵を倒すとたまる。</p>`; return; }
+    if (!n) { side.innerHTML = `<h4 style="color:${T.col}">技の書</h4><p>5つの道それぞれに、技・受け身・能力があり、最後に<b>奥義</b>が眠っている。</p><p class="dim">技は4つまで、奥義は1つ装備できる。武器ポイントはこの武器で敵を倒すとたまる。はじめから4つの技を覚えている。</p>`; return; }
     const c = colOf(n), sk = n.k === 'skill' ? WT.skill(w, n.id) : null; const o = owned(n), a = av(n); const L = WT.load_(w);
     let body = `<span class="kind" style="--c:${c}">${KN[n.k]}${n.b >= 0 ? ' ・ ' + T.br[n.b].n + 'の道' : n.b === -2 ? ' ・ 操作の輪' : ''}</span><h4 style="color:${c}">${n.n}</h4><p>${n.d}</p>`;
     if (sk) body += `<div class="meta"><span>型 <b>${MN[sk.t.m] || '—'}</b></span><span>待ち時間 <b>${sk.cd}秒</b></span>${sk.t.elem ? `<span>属性 <b>${({ burn: '炎', poison: '毒', shock: '雷', ice: '氷', bleed: '出血', curse: '呪い', slow: '鈍足', root: '拘束' } as any)[sk.t.elem] || sk.t.elem}</b></span>` : ''}</div><canvas class="demo" width="240" height="120"></canvas>`;
@@ -33,8 +33,8 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
     if (n.k === 'key') body += `<p class="dim">要の力は3つのうち1つだけ選べる。</p>`;
     if (n.k === 'up' && n.tgt) body += `<p class="dim">対象: ${WT.node(w, n.tgt)?.n}</p>`;
     if (n.k === 'ougi') body += `<canvas class="demo" width="240" height="120"></canvas>`;
-    body += `<div class="cost">${o ? '<span class="got">習得済み</span>' : `<span>必要な熟練 <b>${n.cost}</b></span>`}</div>`;
-    if (!o && a) body += `<button class="btn gold" data-a="learn" ${WT.pts(w) < n.cost ? 'disabled' : ''}>${WT.pts(w) < n.cost ? '熟練が足りない' : '習得する'}</button>`;
+    body += `<div class="cost">${o ? '<span class="got">習得済み</span>' : `<span>必要な武器ポイント <b>${n.cost}</b></span>`}</div>`;
+    if (!o && a) body += `<button class="btn gold" data-a="learn" ${WT.pts(w) < n.cost ? 'disabled' : ''}>${WT.pts(w) < n.cost ? '武器ポイントが足りない' : '習得する'}</button>`;
     else if (!o) body += `<p class="dim">${(n.ex || []).some(e => WT.has(w, e)) ? 'ほかの要の力を選んだため、選べない。' : '手前の項目を先に習得しよう。'}</p>`;
     if (o && n.k === 'skill') body += `<div class="eq">${[0, 1, 2, 3].map(i => `<button class="btn ${L.sk[i] === n.id ? 'on' : ''}" data-s="${i}">技${i + 1}</button>`).join('')}</div>`;
     if (o && n.k === 'ougi') body += `<button class="btn ${L.ou === n.id ? 'on' : ''}" data-a="ou">${L.ou === n.id ? '装備中' : 'この奥義を装備'}</button>`;

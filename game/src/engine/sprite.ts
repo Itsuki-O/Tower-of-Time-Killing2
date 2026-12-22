@@ -18,6 +18,7 @@ export class Actor {
   mesh: THREE.Mesh; mat: THREE.ShaderMaterial; shadow: THREE.Mesh; sheet: Sheet; anims: Record<string, [number, number][]>;
   cur = ''; fi = 0; t = 0; loop = true; done = false; speed = 1; scale: number;
   constructor(sheet: Sheet, scene: THREE.Object3D, scale = 1, anims?: Record<string, [number, number][]>) {
+    scale *= 1.06; // キャラクターをフィールドに対してほんの少し大きく
     this.sheet = sheet; this.scale = scale; this.anims = anims || (sheet.anims as any) || {};
     const w = sheet.cw * PX * scale, h = sheet.ch * PX * scale;
     const g = sheet.rects ? new THREE.PlaneGeometry(1, 1) : new THREE.PlaneGeometry(w, h); if (!sheet.rects) g.translate(0, h / 2 - (sheet.ch - sheet.ground) * PX * scale, 0);

@@ -7,9 +7,9 @@ export const WT = {
   async load(base: string) { try { this.data = await (await fetch(base + 'data/wtree.json')).json(); } catch { this.data = {}; } },
   tree(w: string) { return this.data[w]; },
   node(w: string, id: string) { return this.data[w]?.nodes.find(n => n.id === id); },
-  owned(w: string): string[] { const o = (Save.d.wn ||= {}); if (!o[w]) { o[w] = ['root']; const t = this.data[w]; if (t) for (const n of t.nodes) if (n.free) o[w].push(n.id); } return o[w]; },
+  owned(w: string): string[] { const o = (Save.d.wn ||= {}); if (!o[w]) o[w] = ['root']; const t = this.data[w]; if (t) for (const n of t.nodes) if (n.free && !o[w].includes(n.id)) o[w].push(n.id); return o[w]; },
   has(w: string, id: string) { return this.owned(w).includes(id); },
-  pts(w: string) { const m = (Save.d.wm ||= {}); if (m[w] === undefined) m[w] = 4; return m[w]; },
+  pts(w: string) { const m = (Save.d.wm ||= {}); if (m[w] === undefined) m[w] = 3; return m[w]; },
   addPts(w: string, n: number) { this.pts(w); Save.d.wm[w] += n; },
   avail(w: string, n: WNode) { const o = this.owned(w); return !o.includes(n.id) && n.req.every(r => o.includes(r)) && !(n.ex || []).some(e => o.includes(e)); },
   unlock(w: string, id: string) { const n = this.node(w, id); if (!n || !this.avail(w, n) || this.pts(w) < n.cost) return false; Save.d.wm[w] -= n.cost; this.owned(w).push(id); const L = this.load_(w);

@@ -388,3 +388,4 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .setx .panel,.sheetv .panel,.wardrobe .panel,.dd .panel{overflow-x:hidden!important;box-sizing:border-box}
 .setx .panel *{max-width:100%;box-sizing:border-box}.setx input[type=range]{min-width:0}
 .intro .ifade{position:absolute;inset:0;background:#000;opacity:0;z-index:1;pointer-events:none}
+.hud .sp .wsp{margin-left:12px;padding-left:12px;border-left:1px solid rgba(255,255,255,.15)}.hud .sp .wsp b{color:#9ae8ff}

@@ -1,5 +1,5 @@
 import { Gimmick } from './gimmick';
-import { WT } from './wtree';
+import { Build } from './build';
 import { Ach } from './ach';
 import { playIntro } from '../ui/intro';
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { Sfx, Bgm } from '../engine/audio';
 import { Actor } from '../engine/sprite';
 import { dummySheet } from '../engine/paint';
 import { UI } from '../ui/ui';
-import { openTree } from '../ui/tree';
+import { openPerks } from '../ui/buildui';
 import { World, Hero, Enemy } from './world';
 import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
 import { decorate } from './decor';
@@ -27,7 +27,7 @@ export class Game {
   async boot() {
     Input.init(); Save.load(); Object.assign(Input.K, Save.d.settings.keys || {}); applySettings();
     const load = document.createElement('div'); load.className = 'title'; load.innerHTML = `<div class="press" style="animation:none">読み込み中… <span id="ldp">0</span>%</div>`; document.body.appendChild(load);
-    await WT.load(import.meta.env.BASE_URL);
+    await Build.load(import.meta.env.BASE_URL); Build.migrate();
     await Assets.init(p => { (document.getElementById('ldp') as HTMLElement).textContent = String(Math.round(p * 100)); }); load.remove();
     this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); this.W = new World(this.R, this.fx, this.ui);
     const vg = document.createElement('div'); vg.className = 'vignette'; document.body.appendChild(vg);
@@ -37,6 +37,8 @@ export class Game {
     this.mode = 'title'; this.ui.title(async () => { if (!Save.d.seenIntro) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); });
     let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; this.frame(sm); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
+  // 経験: 共通(キャラ)と武器。レベルが上がるとSPの上限が増える
+  gainXp(c: number, w: number) { const id = this.W.hero.w.id; const cl = Build.clv(), wl = Build.wlv(id); Build.addCxp(c); Build.addWxp(id, w); if (Build.clv() > cl) { this.ui.toast(`キャラLv ${Build.clv()} ― 共通SPの上限 ${Build.ccap()}`); Sfx.play('unlock'); } if (Build.wlv(id) > wl) { this.ui.toast(`${this.W.hero.w.name} Lv ${Build.wlv(id)} ― この武器のSPの上限 ${Build.wcap(id)}`); Sfx.play('unlock'); } }
   // ---------- 拠点ロビー ----------
   lobbyDoor: TowerDoor | null = null; guideA: Actor | null = null;
   buildLobby() {
@@ -174,7 +176,7 @@ export class Game {
   openDoor(silent = false) { const D = this.W.room.door; if (!D || D.open) return; D.open = true; D.mat.uniforms.uOn.value = 1; if (!silent) { this.fx.pillar(D.x, D.z - .6, 0xa88bff); Sfx.play('door'); this.ui.toast('奥の門が開いた'); } }
   closeDoor() { const D = this.W.room.door; if (!D) return; D.open = false; D.mat.uniforms.uOn.value = 0; }
   onKill(e: Enemy) {
-    if (e.d.id === 'dummy') return; Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const base = e.boss ? (this.run?.floor > 100 ? 50 : 15) : (e.d.tier || 0) >= 2 ? 3 : 1; const gain = Math.max(1, Math.round(base * (1 + .03 * (this.run?.floor || 0)) * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); Save.d.sp += gain; WT.addPts(this.W.hero.w.id, e.boss ? 6 : (e.d.tier || 0) >= 2 ? 2 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (e.boss) this.W.stat('boss', 1); Save.write();
+    if (e.d.id === 'dummy') return; this.W.combat.kill(); Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const base = e.boss ? (this.run?.floor > 100 ? 50 : 15) : (e.d.tier || 0) >= 2 ? 3 : 1; const gain = Math.max(1, Math.round(base * (1 + .03 * (this.run?.floor || 0)) * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); this.gainXp(gain, e.boss ? 15 : (e.d.tier || 0) >= 2 ? 3 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (e.boss) this.W.stat('boss', 1); Save.write();
     if (this.mode !== 'tower') return; if (e.parentSummon) return; this.waveLeft--;
     if (e.boss && this.isGuardRoom()) { this.W.enemies.forEach(x => { if (x !== e && x.state !== 'dying') x.die(); }); this.ui.setBoss(null); const roof = this.run.kind === 'tower' && this.run.floor > 100; e.quiet = roof; e.fallDir = e.x > this.W.hero.x ? -1 : 1; this.R.focus = { x: e.x, z: e.z, zoom: (this.R.fixed?.zoom || 1) * (roof ? .7 : .62), k: 0, tk: 1 }; if (!roof) { this.slowmo = 1.1; this.fx.flash(.8); } this.W.hero.inv = 99; setTimeout(() => this.guardDown(e), roof ? 6200 : 3800); return; }
     const alive = this.W.enemies.filter(x => x.state !== 'dying' && x !== e && !x.parentSummon).length;
@@ -189,8 +191,8 @@ export class Game {
     else { this.ui.defeat(e.d.name, big); await new Promise(r => setTimeout(r, big ? 2200 : 1600)); }
     if (this.R.focus) this.R.focus.tk = 0; H.inv = 0;
     Bgm.play(roof ? 'rest' : this.biomeOf(fl).bgm || 'dungeon');
-    H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .35)); const bonus = Math.round(5 + fl * .5); Save.d.sp += bonus;
-    const lines = [roof ? `${e.d.name}は、静かに目を閉じた。` : `${e.d.name}を倒した！`, `共通ポイント +${bonus}・体力が回復した`];
+    H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .35)); const bonus = Math.round(5 + fl * .5); this.gainXp(bonus, 0);
+    const lines = [roof ? `${e.d.name}は、静かに目を閉じた。` : `${e.d.name}を倒した！`, `経験 +${bonus}・体力が回復した`];
     if (this.run.kind === 'tower') { const nw = NEW_WEAPONS.find(w => w.floor === fl && !Save.d.weapons.includes(w.id)); if (nw) { Save.d.weapons.push(nw.id); lines.push(`新しい武器「${nw.name}」を手に入れた！ 塔に入るときに選べる。`); }
       if (fl === 100 && !Save.d.hasKey) { Save.d.hasKey = true; lines.push('王の玉座の下から、古びた鍵が転がり出た。どこかの錠前に合いそうだ。', '玉座の奥に、屋上へ続く階段が現れた…'); }
       if (fl >= 100) Save.d.bestFloor = 100;
@@ -208,8 +210,8 @@ export class Game {
     let t = 0; R.anim.push((tt, dt) => { t += dt; steps.forEach((st, i) => { const k = Math.min(1, Math.max(0, (t - i * .12) / .5)); st.position.y = -1 - i * .3 + (st.userData.ty + 1 + i * .3) * (1 - Math.pow(1 - k, 3)); }); (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(.25, t * .2) * (.8 + .2 * Math.sin(tt * 3)); L.intensity = Math.min(14, t * 10); if (Math.random() < .4) this.fx.p.emit({ x: (Math.random() - .5) * 2.6, y: .2, z: z - Math.random() * 4, vy: 2, c: new THREE.Color(0xfff0c0), s: .15, life: 1 }); });
     R.cols.push({ x0: -1.4, x1: 1.4, z0: z - 4.8, z1: z - .6 }); this.stairs = { x, z: z + .4, ready: true }; this.ui.toast('上へ続く階段が現れた'); }
   roomClear() {
-    if (this.cleared) return; this.cleared = true; const H = this.W.hero; if (this.mode === 'tower') Save.d.sp += 3; if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
-    if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; Save.d.sp += bonus; H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `共通ポイント +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
+    if (this.cleared) return; this.cleared = true; const H = this.W.hero; if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
+    if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; this.gainXp(bonus, 0); H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `経験 +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
     if (this.pet?.id === 'kogane' && this.petBranch === 1) { H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .1)); this.fx.sparks(H.x, 1.2, H.z, 0x9aff9a, 12, 3); }
     this.openDoor();
   }
@@ -238,12 +240,12 @@ export class Game {
   frame(dt: number) {
     const W = this.W; if (!W) return; let gdt = dt;
     if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * .08; }
-    if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if ((W as any).test) gdt *= (W as any).test.slow;
+    if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if (this.mode === 'tower' && !this.paused) this.W.combat.tick(gdt); else if (this.mode === 'train' && this.dps?.on) this.W.combat.tick(gdt); if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy;
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     W.hero.lock = blocked; if (!blocked) {
       if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }
-      else if (Input.hit(Input.K.tree, 'treeBtn')) { this.treeOpen = true; openTree(() => this.W.hero.refresh(), () => { this.treeOpen = false; }); }
+      else if (Input.hit(Input.K.tree, 'treeBtn')) { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
     }
     // 攻撃ボタンでも調べられる(近くに敵がいないとき)
     if (!blocked && W.hero.state === 'free' && Input.attackHit()) { let best: Spot | null = null, bd = 1e9; for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < bd) { best = s; bd = dd; } }
@@ -268,7 +270,7 @@ export class Game {
     if (this.ui.hud) { this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
     this.R.follow(W.hero.x, W.hero.z, dt); this.fx.update(dt); this.R.render(); Input.endFrame();
   }
-  petCd = 0;
+  petCd = 0; dps: any = null;
   petAct(dt: number) { const W = this.W, p = this.pet!, b = this.petBranch, lv = 1 + this.petLv * .06; this.petCd -= dt; if (this.petCd > 0) return; const col = new THREE.Color(p.col).getHex(); const H = W.hero;
     const foes = W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.d.id !== 'dummy'); const tgt = foes.sort((a, c) => Math.hypot(a.x - this.petX, a.z - this.petZ) - Math.hypot(c.x - this.petX, c.z - this.petZ))[0];
     const base = 7 * H.st.pet * lv * (1 + this.run.floor * .05);

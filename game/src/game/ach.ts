@@ -1,6 +1,6 @@
 // 実績(やりこみ): 条件を満たすと、着せ替え・武器の彩り・称号・強化ポイントがもらえる
 import { Save } from './save';
-import { WT } from './wtree';
+import { Build } from './build';
 export interface Skin { id: string; name: string; desc: string; hue: [number, number, number, number]; }
 // hue: [色相, 彩度, 明るさ, 方式(3=ずらす/4=そろえる)] 肌と金の飾りは変えない
 export const SKINS: Skin[] = [
@@ -72,7 +72,7 @@ export const ACHS: Ach[] = [
 ];
 export const Ach = {
   pending: [] as Ach[],
-  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) Save.d.sp += a.rw.sp; onGet?.(a); } } Save.write(); },
+  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) Build.addCxp(a.rw.sp * 3); onGet?.(a); } } Save.write(); },
   has(id: string) { return !!Save.d.ach?.[id]; },
   skinOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.skin === id && this.has(a.id)); },
   outfitOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.outfit === id && this.has(a.id)); },
@@ -81,4 +81,4 @@ export const Ach = {
   skin() { return SKINS.find(s => s.id === Save.d.skin) || SKINS[0]; },
   wcol(w: string, base: number) { const id = Save.d.wskin?.[w]; const c = WCOLS.find(x => x.id === id); return c && c.col !== null ? c.col : base; },
 };
-void WT;
+void Build;

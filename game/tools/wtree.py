@@ -160,12 +160,12 @@ for _w, _t in OUT.items():
     for _b in range(4):
         _f = next((n for n in _t['nodes'] if n.get('b') == _b and n['k'] == 'skill'), None)
         if _f: _f['free'] = 1; _f['cost'] = 0
-json.dump(OUT, open(H + '/../public/data/wtree.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(OUT, open(H + '/../public/data/skilllib.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 from collections import Counter
 c = Counter(); ms = Counter()
 for w, d in OUT.items():
     for n in d['nodes']:
         c[n['k']] += 1
         if n.get('t'): ms[n['t']['m']] += 1
-print(c, ms, os.path.getsize(H + '/../public/data/wtree.json'))
+print(c, ms, os.path.getsize(H + '/../public/data/skilllib.json'))
 for w, d in OUT.items(): print(w, len(d['nodes']), sum(1 for n in d['nodes'] if n['k'] == 'skill'))

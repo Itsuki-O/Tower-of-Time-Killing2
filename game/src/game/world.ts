@@ -10,14 +10,14 @@ import { VS, TELE_FS } from '../engine/shaders';
 import { WEAPONS, Weapon, Step } from './data';
 import { Enemy, EDef, ST_NAME } from './enemy';
 export { Enemy };
-import { stats } from './stats';
 import { Save } from './save';
 import { Sfx } from '../engine/audio';
-import { WT } from './wtree';
+import { Build } from './build';
+import { Combat } from './combat';
 import { Skills } from './skills';
 import { Ach } from './ach';
 
-export function fullStats(w: string) { const s: any = stats(); const ws = WT.stats(w); s.atk *= ws.atk; s.aspd *= ws.aspd; s.crit += ws.crit; s.critd += ws.critd; s.hp += ws.hp; s.def = Math.min(.7, s.def + ws.def); s.spd *= ws.spd; s.dodge *= ws.dodge; s.cdr = ws.cdr; s.reach = ws.reach; s.ddist = ws.ddist; s.iframe *= ws.iframe; s.atkMove = ws.atkMove; if (ws.dodge2) s.dodge2 = 1; s.chgspd *= ws.chgspd; s.gauge = ws.gauge; return s as ReturnType<typeof stats> & { cdr: number; reach: number; ddist: number; atkMove: number; gauge: number }; }
+export function fullStats(w: string) { return Build.stats(w) as Record<string, number> & { atk: number; crit: number; critd: number; hp: number; def: number; spd: number; dodge: number; iframe: number; ddist: number; chg: number; chgspd: number; area: number; sp: number; norm: number; aspd: number; lunge: number; fin: number; regen: number; guts: number; after: number; dodge2: number; luck: number; dodgeLuck: number; pet: number; cdr: number; reach: number; atkMove: number; gauge: number }; }
 export type Stats = ReturnType<typeof fullStats>;
 const tmp = new THREE.Vector3();
 function heroAnims() { const L = Assets.sheets.hero.layout!; const A: Record<string, [number, number][]> = {}; const ms: Record<string, number> = { idle: 300, walk: 82 };
@@ -107,7 +107,7 @@ export class Hero {
     if (this.guardT > 0 && !dot) { this.W.fx.sparks(this.x, 1.2, this.z, 0xfff2a8, 14, 6); Sfx.play('crit'); return false; }
     dmg *= Math.max(.2, 1 - this.W.skills.buf('df')); if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
     if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) { this.state = 'dead'; this.W.onHeroDead(); } return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
-    const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = Save.d.settings.shake ? .3 : 0; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt'); if (Save.d.settings.vibrate && navigator.vibrate) try { navigator.vibrate(30); } catch { }
+    const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.combat.taken(d, 'hero'); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = Save.d.settings.shake ? .3 : 0; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt'); if (Save.d.settings.vibrate && navigator.vibrate) try { navigator.vibrate(30); } catch { }
     if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった'); }
     if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.a.play('hurt_' + this.dir); this.W.onHeroDead(); return true; }
     this.W.skills.trigger('hurt'); const a = Math.atan2(this.z - fromZ, this.x - fromX); this.vx = Math.cos(a) * 6; this.vz = Math.sin(a) * 6; this.state = 'hurt'; this.t = 0; this.inv = .7; this.a.play('hurt_' + this.dir); this.charging = false; return true; }
@@ -116,7 +116,7 @@ export class Hero {
 interface Proj { style?: string; m: THREE.Mesh; x: number; z: number; vx: number; vz: number; dmg: number; col: number; hero: boolean; t: number; pierce: boolean; size: number; hitSet: Set<Enemy>; st?: string; }
 interface Hazard { x: number; z: number; r: number; life: number; t: number; type: string; dmg: number; st?: string; m: THREE.Mesh; tick: number; }
 export class World {
-  R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
+  combat = new Combat(); R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
   onKillCb: (e: Enemy) => void = () => { }; onHeroDeadCb: () => void = () => { };
   constructor(R: Renderer, fx: FX, ui: any) { this.R = R; this.fx = fx; this.ui = ui; this.skills = new Skills(this); }
   stat(k: string, v: number) { const c = (Save.d.cnt ||= {}); c[k] = (c[k] || 0) + v; }
@@ -152,7 +152,8 @@ export class World {
   heroStrike(h: Hero, s: Step, charged: boolean) {
     const st = h.st; const a = Math.atan2(h.fz, h.fx); const col = h.col; let base = ((this as any).test?.atk || 1) * 12 * s.dmg * st.atk * (charged ? st.chg : st.norm) * (h.step === 2 ? st.fin : 1) * (h.dg.counter > 0 ? h.dgs.cmul : 1) * (h.buffT > 0 ? 1 + h.buffAtk : 1); if (h.dg.counter > 0) { h.dg.counter = 0; this.fx.dmgText(h.x, 2.4, h.z, '反撃'); }
     const sh = s.shape; const hits: Enemy[] = []; this.weaponFx(h, sh, charged);
-    const deal = (e: Enemy, mul = 1) => { const crit = Math.random() < st.crit; const d = Math.round(base * mul * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.stat('dmg', d); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 16 : 9, crit ? 8 : 6); this.fx.hitstop = Math.max(this.fx.hitstop, crit ? .07 : .035); Sfx.play(crit ? 'crit' : 'hit'); hits.push(e); if (h.enchant) this.skills.status(e, h.enchant.elem, 1); this.skills.trigger('hit', { e, x: e.x, z: e.z }); };
+    this.combat.attempt('hero'); const srcName = charged ? '溜め攻撃' : base > 0 && h.dg.counter < 0 && (h as any)._ctr ? '反撃' : '通常攻撃';
+    const deal = (e: Enemy, mul = 1) => { this.combat.setSrc(srcName); const crit = Math.random() < st.crit; const d = Math.round(base * mul * this.skills.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.stat('dmg', d); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 16 : 9, crit ? 8 : 6); this.fx.hitstop = Math.max(this.fx.hitstop, crit ? .07 : .035); Sfx.play(crit ? 'crit' : 'hit'); hits.push(e); if (h.enchant) this.skills.status(e, h.enchant.elem, 1); this.skills.trigger('hit', { e, x: e.x, z: e.z }); };
     const alive = this.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn');
     if (h.step === 2 || charged) setTimeout(() => this.skills.trigger('final'), 30);
     if (sh.kind === 'arc') { const r = sh.r * (charged ? st.area : 1) * st.reach; this.styledSlash(h, a, sh.a, r, col, charged); for (const e of alive) { const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz); if (d > r + e.d.r) continue; let da = Math.abs(Math.atan2(dz, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (da < sh.a / 2 + .25) deal(e); } }

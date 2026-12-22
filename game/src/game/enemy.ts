@@ -180,7 +180,7 @@ export class Enemy {
   land(m: Move) { const W = this.W; this.clearTeles(); W.fx.shock(this.x, this.z, m.rad || 3, m.col || this.col); W.fx.sparks(this.x, .3, this.z, m.col || this.col, 24, 8); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (this.inCircle(this.x, this.z, m.rad || 3)) this.hurtHero(m, this.x, this.z); }
   hit(dmg: number, crit: boolean, kx: number, kz: number) {
     if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
-    this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);
+    this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);
     this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : '');
     if (this.d.id === 'dummy') { this.hp = 99999; this.a.play('hit', false, true); this.a.mat.uniforms.uFlash.value = .7; return; }
     if (this.hp <= 0) { this.die(); return; }

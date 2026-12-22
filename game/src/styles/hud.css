@@ -411,3 +411,27 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .hud .dgb.ctr .dnm::after{content:' 反撃!';color:#fff;text-shadow:0 0 6px var(--dc)}
 body.mobile .hud .dgb .pips i{width:26px;height:8px}
 .wsel .stat .dgs{color:#9ad8ff}.wsel .stat .dgs small{margin-left:6px;color:var(--dim);font-size:11px}
+/* ビルド編成 */
+.build{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0}
+.bmeter{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 12px;background:rgba(10,10,30,.7);box-shadow:inset 0 0 0 1px rgba(242,198,106,.35)}
+.bmeter .bl{display:flex;flex-direction:column;line-height:1.2}.bmeter .bl b{color:#f2c66a;font-size:13px}.bmeter .bl span{font-size:12px;color:#fff}.bmeter .bl small{font-size:10px;color:var(--dim)}
+.bmeter .bbar{position:relative;height:14px;background:rgba(0,0,0,.5);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}.bmeter .bbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#f2c66a,#ffe9a8);box-shadow:0 0 10px #f2c66a;transition:width .25s}.bmeter .bbar em{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.35)}
+.bmeter .bn{font-size:12px;color:#ccd}.bmeter .bn b{font-size:20px;color:#fff}
+.bmeter.shake{animation:dgdeny .35s}.bmeter.shake .bbar{box-shadow:inset 0 0 0 1px #ff6a6a}
+.btabs{display:flex;gap:4px}.btabs button{flex:1;padding:6px 0;background:rgba(255,255,255,.05);color:#aab;border:none;font:inherit;font-size:13px;cursor:pointer;box-shadow:inset 0 -2px 0 transparent}.btabs button.on{color:#fff;box-shadow:inset 0 -2px 0 #f2c66a;background:rgba(242,198,106,.1)}
+.bbody{overflow:auto;min-height:0;flex:1;padding-right:4px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}.bgrid.sm{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.bc{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:left;padding:7px 9px;background:rgba(14,14,34,.85);border:none;color:#dde;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);position:relative}
+.bc .gl svg{width:28px;height:28px}.bc .bt{display:flex;flex-direction:column;min-width:0}.bc .bt b{font-size:13px;color:#fff}.bc .bt small{font-size:10.5px;color:#99a;line-height:1.35}.bc .bt .sub{color:var(--c)}
+.bc .cost{font-size:16px;color:#f2c66a;text-align:right;line-height:1}.bc .cost small{display:block;font-size:9px;color:#998}
+.bc.on{box-shadow:inset 0 0 0 2px var(--c),0 0 12px color-mix(in srgb,var(--c) 40%,transparent);background:color-mix(in srgb,var(--c) 12%,rgba(14,14,34,.9))}.bc.on::after{content:'装備中';position:absolute;right:6px;top:-7px;font-size:9px;background:var(--c);color:#000;padding:1px 5px}
+.bc.ng{opacity:.45}.bc:hover{filter:brightness(1.15)}
+.bslots{display:flex;gap:6px;margin-bottom:4px}.bslot{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;background:rgba(14,14,34,.85);border:none;color:#dde;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);position:relative}
+.bslot.on{box-shadow:inset 0 0 0 2px #f2c66a}.bslot b{font-size:11px;color:#f2c66a}.bslot small{font-size:11px}.bslot .gl svg{width:30px;height:30px}.bslot i{position:absolute;right:3px;top:3px;font-style:normal;font-size:9px;background:rgba(255,80,80,.25);padding:1px 4px;color:#fbb}
+.bmodrow{margin-bottom:8px}.bmh{display:flex;align-items:center;gap:6px;margin-bottom:4px;color:var(--c)}.bmh .gl svg{width:22px;height:22px}
+.bdg{padding:8px 10px;margin-bottom:8px;background:rgba(10,10,30,.7);box-shadow:inset 0 0 0 1px var(--c);display:flex;flex-direction:column;gap:2px}.bdg b{color:var(--c)}.bdg span{font-size:12px}.bdg small{font-size:11px;color:var(--dim)}
+.perks{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(4,4,14,.7);backdrop-filter:blur(4px)}
+.perks .panel{width:min(980px,95vw);max-height:90vh;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.perks .phead{display:flex;justify-content:space-between;align-items:center}.perks h3{margin:0;color:var(--gold);font-size:20px;letter-spacing:.2em}.perks h3 small{font-size:11px;color:var(--dim);letter-spacing:0;margin-left:10px}
+.perks .x{background:none;border:none;color:#fff;font-size:20px;cursor:pointer}
+.wsel .wtab[data-p=bd]{height:100%;min-height:0}

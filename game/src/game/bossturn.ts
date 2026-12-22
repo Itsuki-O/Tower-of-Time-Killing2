@@ -6,15 +6,16 @@ import type { World, Enemy } from './world';
 import { Sfx } from '../engine/audio';
 import { ground, lightFlash, famOf } from './battlefx';
 import { Build } from './build';
+import { FieldUlt, ultFor, ULT_NAME } from './fieldult';
 
 type Pat = 'meteor' | 'rings' | 'cross' | 'lanes' | 'checker' | 'safe' | 'spiral' | 'ringshot' | 'laser' | 'wave' | 'chain' | 'half';
 const ALL: Pat[] = ['meteor', 'rings', 'cross', 'lanes', 'checker', 'safe', 'spiral', 'ringshot', 'laser', 'wave', 'chain', 'half'];
-const DUR = 9, SEG = 3;
+const DUR = 9;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 interface Haz { t: number; warn: number; life: number; m: THREE.Object3D; fill: THREE.Mesh; test: (x: number, z: number) => boolean; done: boolean; fx: () => void }
 
 export class BossTurn {
-  on = false; e: Enemy | null = null; t = 0; hits = 0; seq: Pat[] = []; seg = -1; emit = 0; ang = 0; haz: Haz[] = []; lasers: { m: THREE.Mesh; a: number; w: number }[] = [];
+  ult: FieldUlt | null = null; on = false; e: Enemy | null = null; t = 0; hits = 0; seq: Pat[] = []; seg = -1; emit = 0; ang = 0; haz: Haz[] = []; lasers: { m: THREE.Mesh; a: number; w: number }[] = [];
   ban: HTMLElement | null = null; banT = 0; auraT = 0; ring: THREE.Mesh | null = null;
   constructor(public W: World) { }
   get col() { return this.e ? (this.e.d.col || 0xff4a5a) : 0xff4a5a; }
@@ -47,19 +48,21 @@ export class BossTurn {
     this.t += dt; e.state = 'rest'; (e as any).seatH = 0; e.vx = e.vz = 0; e.a.mat.uniforms.uFlash.value = .15 + .15 * Math.sin(W.time * 10); (e.a.mat.uniforms.uFlashCol.value as THREE.Color).set(this.col);
     const bar = this.ban?.querySelector('.bar i') as HTMLElement | null; if (bar) bar.style.width = Math.max(0, 100 * (1 - this.t / DUR)) + '%';
     if (this.t >= DUR) { this.end(false); return; }
-    const sg = Math.min(2, Math.floor(this.t / SEG)), h = this.t - sg * SEG; if (sg !== this.seg) { this.seg = sg; this.emit = 0; this.clearLasers(); const H = W.hero; this.ang = Math.atan2(H.z - e.z, H.x - e.x); W.fx.shock(e.x, e.z, 2.4, this.col); Sfx.play('skill'); this.pattern(this.seq[sg], true); }
-    if (h > .45) this.pattern(this.seq[sg], false, dt, h);
-    this.updHaz(dt); this.updLasers(dt, h); }
+    // フィールド全体の必殺(主ごとに固有)。最後の3秒だけ、主の型をひとつ重ねる
+    this.ult?.update(dt); const h = this.t - 6; if (h >= 0) { if (this.seg !== 2) { this.seg = 2; this.emit = 0; const H = W.hero; this.ang = Math.atan2(H.z - e.z, H.x - e.x); this.pattern(this.seq[0], true); } if (h > .45) this.pattern(this.seq[0], false, dt, h); }
+    this.updHaz(dt); this.updLasers(dt, Math.max(0, h)); }
   start(e: Enemy) { const W = this.W; this.on = true; this.e = e; this.t = 0; this.hits = 0; this.seg = -1; (e as any).dtN = ((e as any).dtN || 0) + 1; (e as any).dturn = true; e.clearTeles(); W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     const k = hash(e.d.id + 'sig'); const pool = ALL.slice(); this.seq = []; let h = k; for (let i = 0; i < 3; i++) { this.seq.push(pool.splice(h % pool.length, 1)[0]); h = Math.floor(h / 7) + 13 * i; }
     if ((e as any).dtN > 1) this.seq.reverse();
+    const RS = (window as any).GAME?.RS?.enemies || {}; const ids = Object.keys(RS).filter(k => RS[k].boss).sort(); const U = ultFor(ids, e.d.id, (e as any).dtN); const fk = (window as any).__forceUlt; if (fk) U.kind = fk; this.ult = new FieldUlt(this, e, U.kind, U.v, (e as any).dtN > 1); this.ult.start();
+    const SEQ_ = ['laser', 'spiral', 'ringshot', 'meteor', 'chain', 'rings'] as Pat[]; if (['sweep', 'dark', 'tiles', 'walls'].includes(U.kind)) this.seq[0] = SEQ_[hash(e.d.id) % 3 + 1];
     W.R.shake = .6; W.fx.flash(.35); lightFlash(W, e.x, 1.4, e.z, this.col, 3, .6); Sfx.play('bossdown');
-    this.banner('避けろ!', `【${e.d.sig || e.d.name + 'の猛攻'}】 ${e.d.name}の必殺 ― 約${DUR}秒しのげば隙ができる(無傷なら大きな隙)`, this.col, true, 99); }
-  end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.clearLasers(); for (const z of this.haz) z.m.parent?.remove(z.m); this.haz = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
+    const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${ULT_NAME[U.kind]} ― 約${DUR}秒しのげば隙ができる(無傷なら大きな隙)`, this.col, true, 99); }
+  end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; this.clearLasers(); for (const z of this.haz) z.m.parent?.remove(z.m); this.haz = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }
     const perfect = this.hits === 0; e.state = 'stun'; (e as any).breakT = perfect ? 4 : 2; if ((e as any).dtN >= 2) { (e as any).rage = true; (e as any).atkMul = ((e as any).atkMul || 1) * 1.12; }
     W.R.shake = .4; W.fx.shock(e.x, e.z, 3, 0xffffff); for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28; W.fx.p.emit({ x: e.x, y: 1.2, z: e.z, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6, vy: 3, c: new THREE.Color(0xfff0a0), s: .25, life: .7, g: 6 }); }
-    let bonus = ''; if (perfect) { const G = (window as any).GAME; const fl = G?.run?.floor || 1; const n = 3 + Math.round(fl * .08); Build.addC(n); Build.addW(W.hero.w.id, n); G?.ui?.spGain?.(n, n); bonus = `・SP +${n}`; Sfx.play('unlock'); }
+    let bonus = ''; if (perfect) { const G = (window as any).GAME; const fl = G?.run?.floor || 1; const n = (3 + Math.round(fl * .08)) * (Build.hasTag(W.hero.w.id, 'perfectSp') ? 2 : 1); Build.addC(n); Build.addW(W.hero.w.id, n); G?.ui?.spGain?.(n, n); bonus = `・SP +${n}`; Sfx.play('unlock'); }
     this.banner(perfect ? '完璧!' : 'しのいだ!', perfect ? `無傷 ― 大きな隙(4秒間 与ダメージ×1.5)${bonus}` : `被弾 ${this.hits}回 ― 隙(2秒間 与ダメージ×1.5)`, perfect ? 0xffe27a : 0x9fe8ff, false, 2.4); }
   onHeroHurt() { if (this.on) this.hits++; }
   // ---- 予告つきの床の危険 ----

@@ -543,3 +543,4 @@ body.mobile .dtban{top:21%}body.mobile .dtban .b{font-size:34px}body.mobile .dtb
 .bossintro .ti b{font:900 44px var(--f-title,serif);letter-spacing:.12em;color:#fff;text-shadow:0 0 16px var(--c),0 3px 0 #000}
 .bossintro .ti em{font-style:normal;font-size:15px;color:#ffe6a0;letter-spacing:.15em;text-shadow:0 1px 4px #000}
 body.mobile .bossintro .ti{top:auto;bottom:14vh;left:5%}body.mobile .bossintro .ti b{font-size:28px}
+.wbtop .pts{display:none}

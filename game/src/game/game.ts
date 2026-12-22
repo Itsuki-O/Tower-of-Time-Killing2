@@ -148,7 +148,7 @@ export class Game {
   floorBanner() { const B = this.biomeOf(this.run.floor); const k = this.run.kind; const t = k === 'basement' ? `地下${this.run.floor}層` : k === 'endless' ? `果てなき${this.run.floor}層` : this.run.floor > 100 ? '屋上' : `第${this.run.floor}層`; this.ui.banner(t, B.name); }
   setPet(p: PetDef | null) { this.pet = p; if (this.petA) { this.petA.dispose(); this.petA = null; } }
   isGuardRoom() { return this.run.room === this.run.rooms - 1; }
-  async buildTowerRoom() {
+  async buildTowerRoom() { setTimeout(() => { const H = this.W.hero; if (Build.hasTag(H.w.id, 'roomShield')) (H as any).petShield = Math.max((H as any).petShield || 0, Math.round(H.maxHp * .15)); }, 50);
     const fl = this.run.floor, B = this.biomeOf(fl), plan = this.floorPlan(fl); const guardId = this.isGuardRoom() ? plan.guard : null; const roof = fl > 100 && this.run.kind === 'tower';
     if (!plan.rooms.length) this.run.room = this.run.rooms - 1;
     // その層で使う絵を先に読み込む
@@ -262,6 +262,7 @@ export class Game {
     R.cols.push({ x0: -1.4, x1: 1.4, z0: z - 4.8, z1: z - .6 }); this.stairs = { x, z: z + .4, ready: true }; this.ui.toast('上へ続く階段が現れた'); }
   roomClear() {
     if (this.cleared) return; this.cleared = true; this.party.roomClear(); const H = this.W.hero; if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
+    if (this.mode === 'tower' && Build.hasTag(H.w.id, 'roomSp') && Math.random() < .2) { Build.addC(1); this.ui.spGain(1, 0); }
     if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; this.gainXp(bonus, 0); H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `経験 +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
     if (this.pet?.id === 'kogane' && this.petBranch === 1) { H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .1)); this.fx.sparks(H.x, 1.2, H.z, 0x9aff9a, 12, 3); }
     this.openDoor();

@@ -30,23 +30,31 @@ export class Skills {
   // ---- 入力 ----
   tryCast(i: number) { const H = this.H; const L = this.load(); const id = L.sk[i]; if (!id || this.cds[i] > 0 || H.state === 'dead' || H.sts.silence || this.ougiT > 0) return false; const S = Build.skill(this.wid(), id); if (!S) return false; (window as any).TUT?.ev('skill'); this.W.combat?.skillUse(S.n.n);
     const cd = S.cd * H.st.cdr; this.cds[i] = this.cdMax[i] = cd; H.skillPose(S.t.m, S.t.m === 'spin' ? Math.min(1.2, S.t.life || .6) : .42); if (S.t.elem && ['burn', 'ice', 'shock', 'poison', 'curse', 'bleed'].includes(S.t.elem)) H.enchant = { elem: S.t.elem, t: 6, col: ELC[S.t.elem] }; Sfx.play('skill'); this.W.ui.skillName?.(S.n.n, this.col());
-    this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill' }); if (S.t.echo) this.objs.push({ t: 0, life: S.t.echo, up: (ob) => { if (ob.t >= ob.life) { this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', mul: .5 }); return false; } } }); if (S.t.vamp) this.heal(S.t.vamp); this.postCast(i, (S as any).post || {}); this.trigger('skill'); this.W.stat('skill', 1); this.gauge = Math.min(100, this.gauge + 4); return true; }
+    this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill' }); if (S.t.echo) this.objs.push({ t: 0, life: S.t.echo, up: (ob) => { if (ob.t >= ob.life) { this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', mul: .5 }); return false; } } }); if (S.t.vamp) this.heal(S.t.vamp); this.postCast(i, (S as any).post || {}); if (Build.hasTag(this.wid(), 'skillEcho') && Math.random() < .15) this.objs.push({ t: 0, life: .35, up: (ob) => { if (ob.t >= ob.life) { this.run(S.t, { src: 'skill', mul: .8 }); return false; } } }); this.trigger('skill'); this.W.stat('skill', 1); this.gauge = Math.min(100, this.gauge + 4); return true; }
   canOugi() { return this.gauge >= 100 && !!Build.ougi(this.wid()) && this.ougiT <= 0; }
   tick(dt: number) { this.dodgeCastT -= dt; }
   // 共通の星図による倍率(先手・背水・連携の印)と、吸血
-  perkMul(e: Enemy) { const w = this.wid(); let m = 1; if (Build.hasTag(w, 'first') && e.hp >= e.max) m *= 1.5; if (Build.hasTag(w, 'back') && this.H.hp < this.H.maxHp * .3) m *= 1.35; if (Build.hasTag(w, 'petMark') && (e as any).markT > 0) m *= 1.2; if ((this.H as any).petSynT > 0) m *= 1.1; return m; }
+  perkMul(e: Enemy) { const w = this.wid(); let m = 1; const me = e as any; if (Build.hasTag(w, 'bossDmg') && e.boss) m *= 1.15; if (Build.hasTag(w, 'eliteDmg') && !e.boss && ((e.d.tier || 0) >= 2 || (e.d.scale || 1) > 1.2)) m *= 1.2; if (Build.hasTag(w, 'speedAtk') && Math.hypot(this.H.vx, this.H.vz) > 1) m *= 1.1; if (Build.hasTag(w, 'petMark2') && me.markT > 0) m *= 1.25; if (Build.hasTag(w, 'breakDmg') && me.breakT > 0) m *= 1.333; if (Build.hasTag(w, 'petNear') && (this.W as any).party?.list?.some((c: any) => c.alive && Math.hypot(c.x - e.x, c.z - e.z) < 3)) m *= 1.15; if (Build.hasTag(w, 'first') && e.hp >= e.max) m *= 1.5; if (Build.hasTag(w, 'back') && this.H.hp < this.H.maxHp * .3) m *= 1.35; if (Build.hasTag(w, 'petMark') && (e as any).markT > 0) m *= 1.2; if ((this.H as any).petSynT > 0) m *= 1.1; return m; }
   vampAcc = 0; onDealt(_e: Enemy, d: number) { if (this.W.combat.cur.who !== 'hero') return; if (!Build.hasTag(this.wid(), 'vamp')) return; this.vampAcc += d * .01; if (this.vampAcc >= 1) { const v = Math.floor(this.vampAcc); this.vampAcc -= v; this.H.hp = Math.min(this.H.maxHp, this.H.hp + v); } }
   // ---- きっかけ(受け身・要の力) ----
   // 道の極意(武器ツリー): 技を使った直後の効果
   postCast(i: number, p: Record<string, number>) { if (p.chain) for (let j = 0; j < 4; j++) if (j !== i) this.cds[j] = Math.max(0, this.cds[j] - p.chain); if (p.buff) this.buffs.push({ k: 'atk', v: 1 + .2 * p.buff, t: 3 }); if (p.heal) this.heal(.02 * p.heal); if (p.gauge) this.gauge = Math.min(100, this.gauge + 6 * p.gauge); if (p.crit) this.buffs.push({ k: 'crit', v: .15 * p.crit, t: 4 }); }
   // 星脈の回路の特別な力: 会心が出たとき
-  critT = 0; onCrit() { if (this.critT > 0 || !Build.hasTag(this.wid(), 'critBuff')) return; this.critT = 2; this.buffs.push({ k: 'atk', v: 1.15, t: 2 }); }
+  regT = 0; critT = 0; onCrit() { if (Build.hasTag(this.wid(), 'critHeal')) this.heal(.005); if (this.critT > 0 || !Build.hasTag(this.wid(), 'critBuff')) return; this.critT = 2; this.buffs.push({ k: 'atk', v: 1.15, t: 2 }); }
   trigger(on: string, ctx: { x?: number; z?: number; e?: Enemy } = {}) { const w = this.wid();
     // 星脈の回路の特別な力
     if (on === 'kill') { if (Build.hasTag(w, 'killHeal')) this.heal(.015); if (Build.hasTag(w, 'killCdr')) for (let j = 0; j < 4; j++) this.cds[j] = Math.max(0, this.cds[j] - .6); }
     if (on === 'dodge' && Build.hasTag(w, 'dodgeCdr')) for (let j = 0; j < 4; j++) this.cds[j] = Math.max(0, this.cds[j] - .4);
     if (on === 'hurt' && Build.hasTag(w, 'hurtGauge')) this.gauge = Math.min(100, this.gauge + 6);
-    if (on === 'skill') { if (Build.hasTag(w, 'skillNext')) this.buffs.push({ k: 'atk', v: 1.2, t: 3 }); if (Build.hasTag(w, 'skillHeal')) this.heal(.01); }
+    const small = (t: any) => this.run(t, { src: 'pass', small: true, x: this.H.x, z: this.H.z });
+    if (on === 'kill' && Build.hasTag(w, 'killGauge')) this.gauge = Math.min(100, this.gauge + 5);
+    if (on === 'hurt') { if (Build.hasTag(w, 'hurtAtk')) this.buffs.push({ k: 'atk', v: 1.2, t: 2 }); if (Build.hasTag(w, 'hurtNova')) small({ m: 'nova', r: 2.4, dmg: .9, kb: 8 }); }
+    if (on === 'just') { const H = this.H; if (Build.hasTag(w, 'justHeal')) this.heal(.02); if (Build.hasTag(w, 'justAtk')) this.buffs.push({ k: 'atk', v: 1.25, t: 3 }); if (Build.hasTag(w, 'justCdr')) for (let j = 0; j < 4; j++) this.cds[j] = Math.max(0, this.cds[j] - 1); if (Build.hasTag(w, 'justShield')) (H as any).petShield = Math.max((H as any).petShield || 0, H.maxHp * .05); }
+    if (on === 'dodge' && Build.hasTag(w, 'dodgeShock')) small({ m: 'nova', r: 2, dmg: .7 });
+    if (on === 'final') { if (Build.hasTag(w, 'comboFin')) for (let j = 0; j < 4; j++) this.cds[j] = Math.max(0, this.cds[j] - .5); if (Build.hasTag(w, 'finWave')) small({ m: 'line', n: 6, step: 1, r: 1, dmg: .7 }); }
+    if (on === 'charge' && Build.hasTag(w, 'chgWave')) small({ m: 'line', n: 5, step: 1.1, r: 1.1, dmg: .9 });
+    if (on === 'hit2' && Build.hasTag(w, 'hitCdr')) for (let j = 0; j < 4; j++) this.cds[j] = Math.max(0, this.cds[j] - .1);
+    if (on === 'skill') { if (Build.hasTag(w, 'skillNova')) small({ m: 'nova', r: 2, dmg: .6 }); if (Build.hasTag(w, 'skillNext')) this.buffs.push({ k: 'atk', v: 1.2, t: 3 }); if (Build.hasTag(w, 'skillHeal')) this.heal(.01); }
     if (on === 'hit') { this.hits6++; if (this.hits6 >= 6) { this.hits6 = 0; this.trigger('hit6'); } }
     if (on === 'dodge' && this.dodgeCastT <= 0) { const L = this.load(); for (const id of L.sk) { if (!id) continue; const S = Build.skill(w, id); if (S?.t.onDodge) { this.dodgeCastT = 4; this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', mul: .6 }); break; } } }
     for (const n of Build.passives(w)) { if (n.on !== on) continue; if (n.p !== undefined && n.p < 1 && Math.random() > n.p) continue;
@@ -166,7 +174,7 @@ export class Skills {
     else if (style === 'multi' || style === 'dash' || style === 'blinkStab' || style === 'leap') await this.ougiFlash(col, D, elem);
     else if (style === 'proj' || style === 'summon') await this.ougiHalo(col, D, elem);
     else await this.ougiSigil(col, D, elem, cx, cz);
-    W.fx.flash(.5); W.R.shake = .8; W.fx.hitstop = .15; W.freezeT = 0; H.lock = false; { let k = 1; this.objs.push({ t: 0, life: .8, up: (o) => { k = 1 - o.t / o.life; dim(Math.max(0, k)); if (o.t >= o.life) { dim(0); return false; } } }); } if (W.R.focus) W.R.focus.tk = 0; void al; }
+    W.fx.flash(.5); W.R.shake = .8; W.fx.hitstop = .15; W.freezeT = 0; H.lock = false; { const HT = (t: string) => Build.hasTag(w, t); if (HT('ougiCdr') || HT('ougiRush')) this.cds = [0, 0, 0, 0]; if (HT('ougiRush')) this.buffs.push({ k: 'atk', v: 1.25, t: 5 }); if (HT('ougiHeal')) this.heal(.2); if (HT('ougiPet')) for (const c of ((W as any).party?.list || [])) c.sk = 0; } { let k = 1; this.objs.push({ t: 0, life: .8, up: (o) => { k = 1 - o.t / o.life; dim(Math.max(0, k)); if (o.t >= o.life) { dim(0); return false; } } }); } if (W.R.focus) W.R.focus.tk = 0; void al; }
   // 刃の雨: 空に並んだ光の刃が、一本ずつ敵へ落ちる
   async ougiBlades(col: number, D: number, elem?: string) { const W = this.W, H = this.H; const es = this.alive(); const N = Math.max(12, es.length * 3); const blades: THREE.Mesh[] = []; const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.8), transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false });
     for (let i = 0; i < N; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat); b.scale.set(.18, 1.6, .18); const a = i / N * 6.28; b.position.set(H.x + Math.cos(a) * 3, 8 + Math.sin(i) * .5, H.z + Math.sin(a) * 2); b.rotation.z = Math.PI; W.R.scene.add(b); blades.push(b); }
@@ -225,7 +233,7 @@ export class Skills {
     for (const e of this.alive()) this.deal(e, D * .6, { ougi: true, elem, stun: 1 });
     this.objs.push({ t: 0, life: .8, kill: () => { this.rm(tube); this.rm(floor); }, up: (o) => { tubeM.uniforms.uA.value = 1 - o.t / o.life; floorM.uniforms.uA.value = .5 * (1 - o.t / o.life); if (o.t >= o.life) { this.rm(tube); this.rm(floor); return false; } } }); }
   // ---- 毎フレーム ----
-  update(dt: number) { const W = this.W, H = this.H; this.dodgeCastT -= dt; for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt); this.ougiT -= dt; this.critT -= dt; this.allyT -= dt; if (this.allyT <= 0) this.allyMul = 1;
+  update(dt: number) { const W = this.W, H = this.H; this.dodgeCastT -= dt; for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt); this.ougiT -= dt; this.critT -= dt; if (Build.hasTag(this.wid(), 'regenTick') && this.W.enemies.some(e => e.state !== 'dying' && e.d.id !== 'dummy')) { this.regT = (this.regT || 0) + dt; if (this.regT >= 4) { this.regT = 0; this.heal(.01); } } this.allyT -= dt; if (this.allyT <= 0) this.allyMul = 1;
     for (let i = this.buffs.length - 1; i >= 0; i--) { this.buffs[i].t -= dt; if (this.buffs[i].t <= 0) this.buffs.splice(i, 1); }
     for (let i = this.objs.length - 1; i >= 0; i--) { const o = this.objs[i]; o.t += dt; if (o.up(o, dt) === false) this.objs.splice(i, 1); }
     // 敵の状態異常(燃える・毒・出血・感電)

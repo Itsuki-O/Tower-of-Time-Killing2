@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 npx tsc --noEmit
 npx vite build
-npx vite build --mode test --base ../ --outDir dist-test --emptyOutDir
+npx vite build --mode test --base /Tower-of-Time-Killing2/ --outDir dist-test --emptyOutDir
 cd ..
 rm -rf assets sprites field data pets ui index.html version.json test
 cp -r game/dist/* .

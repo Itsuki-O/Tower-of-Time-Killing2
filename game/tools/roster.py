@@ -156,6 +156,37 @@ E['roof'] = dict(id='roof', base='roof', name='元英雄 アステル', sheet='@
          dict(id='heroBlink', kind='blink', shape='circle', at='target', rad=1.8, wind=.4, range=20, cd=4, dmg=32, behind=1, rec=.6),
          dict(id='heroNova', kind='barrage', shape='ring', at='self', rad=2.4, wind=.9, range=30, cd=8, dmg=22, n=28, waves=3, pat='ring', col=0xfff6c0, rec=.5)],
   desc='かつて塔の頂に立った英雄。退屈に呑まれ、今は塔を守る側に立っている。', phases=3)
+# ---- 主ひとりひとりに固有技と飾りをつける / 見た目の重なりをなくす ----
+SIGT = [
+ ('流星', dict(kind='strikeRing', shape='circle', at='target', rad=1.5, wind=.9, range=30, n=8, ring=3.2, dmg=18, rec=.5)),
+ ('十字閃', dict(kind='cross', shape='rect', len=16, wid=1.5, wind=1.0, range=30, dmg=20, rec=.6)),
+ ('螺旋弾', dict(kind='barrage', shape='ring', at='self', rad=2.2, wind=.8, range=30, dmg=9, n=10, waves=6, pat='spiral', rec=.5)),
+ ('大落下', dict(kind='aoe', shape='circle', at='target', rad=1.8, wind=1.0, range=30, multi=7, dmg=17, rec=.6)),
+ ('追い牙', dict(kind='spikeLine', shape='circle', at='target', rad=1, wind=.8, range=16, n=10, step=1.3, gap=.05, fan=3, fanA=.5, dmg=15, rec=.6)),
+ ('地鳴り', dict(kind='waves', shape='ring', at='self', rad=8, wind=.9, range=12, n=4, dmg=16, rec=.7)),
+ ('檻', dict(kind='strikeRing', shape='circle', at='target', rad=1.1, wind=1.1, range=30, n=12, ring=2.4, dmg=15, rec=.6)),
+ ('呪いの雨', dict(kind='place', shape='circle', at='target', rad=1.3, wind=.9, range=30, multi=6, dmg=8, rec=.5, hz=dict(type='curse', r=1.2, life=5, dmg=3, st='curse'))),
+ ('双撃', dict(shape='rect', len=8, wid=1.8, wind=.7, dash=.5, dspd=20, dmg=20, kb=9, rec=.5, range=10)),
+ ('引き寄せ', dict(kind='pull', shape='cone', arc=2.4, len=12, range=12, wind=.8, dmg=8, push=-10, rec=.4)),
+ ('薙ぎ払い', dict(kind='sweepWall', shape='circle', at='target', rad=1, wind=1.0, range=20, cols=7, rows=6, gap=.18, dmg=15, rec=.7)),
+ ('光輪', dict(kind='barrage', shape='ring', at='self', rad=2.6, wind=.9, range=30, dmg=11, n=22, waves=4, pat='ring', rec=.5)),
+]
+ELW = {'none': ['古き', '大いなる'], 'water': ['水禍の', '渦潮の'], 'earth': ['砂塵の', '岩砕きの'], 'dark': ['闇夜の', '黒き'], 'ice': ['氷晶の', '凍てつく'], 'thunder': ['雷霆の', '轟く'], 'fire': ['灼熱の', '業火の'], 'light': ['星明かりの', '白き'], 'metal': ['鋼の', '刻みの']}
+ORN = ['halo', 'motes', 'crown', 'wings', 'runes', 'flames', 'shards', 'rings']
+signames = set()
+for i, e in enumerate(sorted([e for e in E.values() if e['boss']], key=lambda x: (x.get('basement', False), x['floor'], x['id']))):
+  tn, tm = SIGT[(i * 7 + len(e['name'])) % len(SIGT)]; m = dict(tm); m['id'] = 'sig_' + e['id']; m['cd'] = 6 + (i % 4); m['col'] = e['col']; m['tcol'] = e['col']
+  for k in ('n', 'ring', 'multi', 'waves', 'rad', 'len'):
+    if k in m: m[k] = round(m[k] * (0.85 + ((i * 37) % 30) / 100), 2) if isinstance(m[k], float) else max(2, int(m[k] + ((i * 3) % 3) - 1))
+  w = ELW.get(e['elem'], ELW['none']); nm = w[i % 2] + tn
+  j = 0
+  while nm in signames: j += 1; nm = w[(i + j) % 2] + tn + '・' + '壱弐参肆伍陸漆捌玖拾'[min(j - 1, 9)]
+  signames.add(nm); m['sig'] = nm; e['sig'] = nm; e['moves'] = e['moves'] + [m]; e['orn'] = ORN[(i * 5 + e['floor']) % len(ORN)]
+seen = set()
+for e in E.values():
+  key = (e['sheet'], e['hue'] % 360, round(e['sat'], 2), round(e['bri'], 2), e['scale'])
+  while key in seen: e['hue'] = (e['hue'] + 23) % 360; e['hueMode'] = 'abs'; key = (e['sheet'], e['hue'] % 360, round(e['sat'], 2), round(e['bri'], 2), e['scale'])
+  seen.add(key)
 # ---- 層ごとの構成 ----
 FORM = ['line', 'circle', 'pincer', 'wedge', 'scatter', 'guard']
 def wave_for(lst, fl, n, rng):

@@ -11,6 +11,7 @@ const quick=process.argv[2]==='quick';
 const BASEW=!process.env.WEAPONS;const W=quick?(process.env.QW||'sword').split(','):(process.env.WEAPONS||'sword,dagger,spear,bow,gadget,hammer,staff,brush').split(',');
 const DIRS=quick?['f','s']:['f','b','s'];
 if(!process.env.NOBASE)for(const d of DIRS){for(let f=0;f<4;f++)add('dodge_'+d,R(DIR[d],'dodge|sword',f/4));add('hurt_'+d,R(DIR[d],'hurt|sword',0));}
+if(process.env.EX)for(const d of DIRS){for(let f=0;f<4;f++)add('sit_'+d,R(DIR[d],'sit|hero',f/4));}
 for(const w of W)for(const d of DIRS){
   for(let f=0;f<4;f++)add(w+'|idle_'+d,R(DIR[d],'idle|'+w,f/4));
   for(let f=0;f<8;f++)add(w+'|walk_'+d,R(DIR[d],'walk|'+w,f/8));

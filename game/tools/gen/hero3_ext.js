@@ -111,12 +111,13 @@ function hero3Model(P){const B=builder();const {e,seg}=B;const w=P.w||'sword';
  if(P.t==='walk'){walk=true;ph=P.f/8*Math.PI*2;bob=Math.abs(Math.cos(ph))*1.4-0.7;cape=P.f/8;ln=1.5;}
  if(P.t==='dodge'){ln=[5,10,10,3][P.f];cr=[3,6,6,2][P.f];st=[3,7,7,3][P.f];cape=0.5;}
  if(P.t==='hurt'){ln=-5;head=-0.25;cr=1;}
+ if(P.t==='sit'){cr=14.5+[0,0.2,0.4,0.2][P.f];ln=1.5;blink=true;head=0.15;cape=P.f/4;}
  if(P.t==='atk'){const k=MOT[w][P.s][P.f];K0=k;R=k.R;d=k.d?nz(k.d):null;L=k.L||null;dL=k.dL?nz(k.dL):null;ln=k.ln||0;tw=k.tw||0;cr=k.cr||0;st=k.st||0;lift=k.lift||0;cape=P.f/4;}
  const Y=bob-cr+lift;
  // 脚
  const hip=[0,22+Y,ln*0.15];
  for(const s of [-1,1]){let fz,fy=lift,fx=s*3.4;
-  if(walk){fz=s*5.2*Math.sin(ph);fy=Math.max(0,s*Math.cos(ph))*3.2;}else{fz=(s<0?st:-st*0.45);if(P.t==='atk'&&Math.abs(tw)>0.3)fz+=s*tw*1.5;}
+  if(P.t==='sit'){fz=9.5;fy=0;fx=s*4.6;}else if(walk){fz=s*5.2*Math.sin(ph);fy=Math.max(0,s*Math.cos(ph))*3.2;}else{fz=(s<0?st:-st*0.45);if(P.t==='atk'&&Math.abs(tw)>0.3)fz+=s*tw*1.5;}
   if(lift){fy=lift*0.7;fz=s*1.5;}
   const H=[s*3.2,hip[1],hip[2]],ank=[fx*1.05,3.4+fy,fz];const kn=ik(H,ank,10.2,9.6,[0,0.2,1]);
   seg(H,kn,3.2,2.7,'h3pants','leg',0,fold(5,0.08));seg(kn,ank,2.7,2.2,'h3pants','leg');
@@ -137,7 +138,7 @@ function hero3Model(P){const B=builder();const {e,seg}=B;const w=P.w||'sword';
  if(!R){ // 待機・歩き: 武器を構えたまま
   const sw=walk?Math.sin(ph):0;R=hold.R?[hold.R[0],hold.R[1]+Y,hold.R[2]+(w==='bow'?-sw*3.5:-sw*1.2)]:[8.5,21+Y,-sw*4];
   d=hold.d?nz(hold.d):null;L=hold.L?[hold.L[0],hold.L[1]+Y,hold.L[2]+sw*1.2]:[-8.5,21+Y,sw*4.2];dL=hold.dL?nz(hold.dL):null;
-  if(P.t==='dodge'){R=[8,24+Y,-4];L=[-8,24+Y,-4];}if(P.t==='hurt'){R=[11,30+Y,-3];L=[-11,31+Y,-3];}}
+  if(P.t==='dodge'){R=[8,24+Y,-4];L=[-8,24+Y,-4];}if(P.t==='sit'){R=[5.5,12+Y+14,10];L=[-5.5,12+Y+14,10];}if(P.t==='hurt'){R=[11,30+Y,-3];L=[-11,31+Y,-3];}}
  else{R=[R[0],R[1]+lift-0,R[2]];}
  if(!L){if(K0.two&&d)L=ad(R,d,K0.two);else{const sw=P.t==='atk'?-tw:0;L=[-8+sw*2,25+Y,4-sw*3];}}
  if(K0.two&&d&&!K0.L)L=ad(R,d,K0.two);
@@ -161,7 +162,8 @@ function hero3Model(P){const B=builder();const {e,seg}=B;const w=P.w||'sword';
  const tb=H([0,2,-9]);e(tb,[1.8,1.8,1.6],'h3cape','ribbon');for(const s of [-1,1])e(ad(tb,[s*2,0.3,-0.4]),[1.6,1.1,0.8],'h3cape','ribbon');
  const tf=fl*1.2+(walk?2:0)+(P.t==='atk'?-tw*3:0);seg(tb,[tb[0]-tf*0.4,tb[1]-6,tb[2]-3-back*0.4],2.2,1.6,'h3hair','tail',0,strand);seg([tb[0]-tf*0.4,tb[1]-6,tb[2]-3-back*0.4],[tb[0]-tf,tb[1]-12,tb[2]-4.5-back*0.6],1.6,0.4,'h3hair','tail',0,strand);
  // 武器
- if(P.t!=='dodge'&&P.t!=='hurt'){const k=Object.assign({},K0);if(w==='bow'){k.aim=K0.up?[0,K0.up,1]:[0,0,1];if(P.t!=='atk'){const g=L;const top=ad(g,[0,15,0]),bot=ad(g,[0,-14,0]);seg(g,ad(g,[0,8,1.5]),1.4,1.1,'h3wood','wpn');seg(ad(g,[0,8,1.5]),top,1.1,0.6,'h3wood','wpn');seg(g,ad(g,[0,-7.5,1.5]),1.4,1.1,'h3wood','wpn');seg(ad(g,[0,-7.5,1.5]),bot,1.1,0.6,'h3wood','wpn');seg(top,bot,0.25,0.25,'h3tunic','wpn');e(g,[1.7,2.4,1.7],'gold','wpn');}else h3weapon(B,w,R,d,L,dL,k);}
+ if(P.t==='sit'){h3weapon(B,'hero',[11,1.2,-2],[0.1,0.05,1],null,null,{});}
+ else if(P.t!=='dodge'&&P.t!=='hurt'){const k=Object.assign({},K0);if(w==='bow'){k.aim=K0.up?[0,K0.up,1]:[0,0,1];if(P.t!=='atk'){const g=L;const top=ad(g,[0,15,0]),bot=ad(g,[0,-14,0]);seg(g,ad(g,[0,8,1.5]),1.4,1.1,'h3wood','wpn');seg(ad(g,[0,8,1.5]),top,1.1,0.6,'h3wood','wpn');seg(g,ad(g,[0,-7.5,1.5]),1.4,1.1,'h3wood','wpn');seg(ad(g,[0,-7.5,1.5]),bot,1.1,0.6,'h3wood','wpn');seg(top,bot,0.25,0.25,'h3tunic','wpn');e(g,[1.7,2.4,1.7],'gold','wpn');}else h3weapon(B,w,R,d,L,dL,k);}
   else h3weapon(B,w,R,d||[0,0,1],L,dL,k);}
  // 矢筒(弓のとき)
  if(w==='bow'){seg(T([-3,40,-5.5]),T([4,24,-6]),2.2,2.0,'h3belt','quiver');for(let i=0;i<3;i++)seg(T([-3+i*1.2,40,-5.5]),T([-4+i*1.4,45,-6]),0.4,0.4,'h3tunic','arrow');}

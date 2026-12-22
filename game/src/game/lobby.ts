@@ -200,6 +200,11 @@ export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boole
   endlessGate(R, fx, 10.6, -5.2, st.firstClear);
   trophyCase(R, 15.2, 2.4, st.trophies);
   const guide = guideActor(R, -4.4, -1.2);
+  // 左の壁: 色あせた肖像画(頂の英雄)
+  { const tx = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'ui/portrait_exhero.png'); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; const fr = new THREE.Group(); const gm = goldMat(0x2a1800);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshStandardMaterial({ map: tx, roughness: .9 })); fr.add(pic); for (const [w, hh, x, y] of [[1.8, .16, 0, 1.03], [1.8, .16, 0, -1.03], [.16, 2.2, .9, 0], [.16, 2.2, -.9, 0]] as const) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, .12), gm); b.position.set(x, y, .04); fr.add(b); }
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .26), new THREE.MeshBasicMaterial({ map: textTex('頂に立った者', 256, 48, '#f6e2a8', 'rgba(40,24,12,.9)'), transparent: true })); pl.position.set(0, -1.3, .02); fr.add(pl);
+    fr.rotation.y = Math.PI / 2; fr.position.set(-15.95, 1.95, 2.4); R.group.add(fr); const L = new THREE.PointLight(0xffd8a0, 3, 4, 1.6); L.position.set(-14.8, 2.6, 2.4); R.group.add(L); }
   // 樽と木箱(生活感)
   const wm = woodMat(0x9a6a40); for (const [x, z, s] of [[-14.8, 6.4, .9], [-13.7, 6.9, .7], [14.6, 6.6, .8]] as const) sbox(s, s, s, wm, x, s / 2, z, R.group, 1.2);
   for (const [x, z] of [[-14.9, 4.9], [13.6, 7.2]] as const) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .38, 1.0, 14), wm); b.position.set(x, .5, z); R.group.add(b); for (const y of [.22, .78]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.42, .03, 4, 16), ironMat()); h.rotation.x = Math.PI / 2; h.position.set(x, y, z); R.group.add(h); } R.cols.push({ x0: x - .45, x1: x + .45, z0: z - .45, z1: z + .45 }); }

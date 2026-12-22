@@ -21,7 +21,7 @@ export function flameSprite(parent: THREE.Object3D, x: number, y: number, z: num
   const ph = Math.random() * 4; anim?.push((tt) => { t.offset.x = (Math.floor(tt * 10 + ph) % 4) * .25; m.rotation.x = -.3; });
   return m;
 }
-export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; wallH?: number; sideH?: number; shadow?: boolean; nscale?: number; noWalls?: boolean; gap?: { x0: number; x1: number; y1: number }; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
+export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; wallH?: number; sideH?: number; shadow?: boolean; nscale?: number; noWalls?: boolean; gap?: { x0: number; x1: number; y1: number }; corridor?: string; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
   const g = new THREE.Group(); const x0 = -w / 2, x1 = w / 2, z0 = -d / 2 - 2, z1 = d / 2 - 2; const set = opt.set || 'b_dungeon';
   let fl: THREE.BufferGeometry;
   if (opt.holes && opt.holes.length) { const sh = new THREE.Shape(); const fx0 = x0 - 1, fx1 = x1 + 1, fz0 = z0 - 1, fz1 = z1 + 3; sh.moveTo(fx0, -fz0); sh.lineTo(fx1, -fz0); sh.lineTo(fx1, -fz1); sh.lineTo(fx0, -fz1); sh.closePath(); for (const h of opt.holes) { const p = new THREE.Path(); p.moveTo(h.x - h.w / 2, -(h.z - h.d / 2)); p.lineTo(h.x - h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z - h.d / 2)); p.closePath(); sh.holes.push(p); } fl = new THREE.ShapeGeometry(sh); fl.rotateX(-Math.PI / 2); }
@@ -81,3 +81,12 @@ export function portal(room: Room, x: number, z: number, w: number, h: number, a
   room.cols.push({ x0: x - w / 2 - .8, x1: x - w / 2, z0: z - .5, z1: z + .5 }, { x0: x + w / 2, x1: x + w / 2 + .8, z0: z - .5, z1: z + .5 });
   return { group: arch, mat };
 }
+
+// 扉の奥へ続く通路(壁に穴をあけ、その先に床・壁・奥の明かりをつくる)
+export function corridor(R: Room, set: string, w = 3.4, h = 4.4, len = 7, col = 0xa88bff) { const g = R.group, z0 = R.z0; const fm = floorMat(0xbfb8d8, set), wm = wallMat(0x9a94b8, set);
+  const fg = new THREE.PlaneGeometry(w + .4, len); fg.rotateX(-Math.PI / 2); fg.translate(0, .01, z0 - .6 - len / 2); worldUV(fg); const fl = new THREE.Mesh(fg, fm); g.add(fl);
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.6, h + .6, len), wm); m.position.set(s * (w / 2 + .3), (h + .6) / 2, z0 - .6 - len / 2); g.add(m); }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, .4, len), wm); top.position.set(0, h + .4, z0 - .6 - len / 2); g.add(top);
+  const end = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(.6) })); end.position.set(0, h / 2, z0 - .6 - len + .02); g.add(end);
+  const L = new THREE.PointLight(col, 6, 8, 1.6); L.position.set(0, h * .6, z0 - 2.5); g.add(L); flameSprite(g, -w / 2 + .1, 2.6, z0 - 2.2, .4, R.anim); flameSprite(g, w / 2 - .1, 2.6, z0 - 2.2, .4, R.anim);
+  return { end, L }; }

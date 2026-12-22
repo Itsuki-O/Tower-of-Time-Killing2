@@ -36,17 +36,17 @@ export class Hero {
     if (this.state === 'free') {
       const sp = 6.6 * this.st.spd * (this.sts.haste ? 1.22 : 1); this.vx = mv.x * sp; this.vz = mv.y * sp;
       if (moving) { this.fx = mv.x; this.fz = mv.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; }
-      if (!this.lock && Input.hit('Space', 'dodge') && (this.dodgeCd <= 0 || (this.st.dodge2 && this.dodgeN < 2))) this.startDodge(mv);
+      if (!this.lock && Input.hit(Input.K.dodge, 'dodge') && (this.dodgeCd <= 0 || (this.st.dodge2 && this.dodgeN < 2))) this.startDodge(mv);
       else if (!this.lock && Input.attackHit()) { this.charging = true; this.chargeT = 0; this.startStep(0); }
     } else if (this.state === 'atk') {
       const cur = this.cur!; const spd = this.w.spd * this.st.aspd * 1.18; const T = cur.dur / spd;
       if (Input.attackHit()) this.queued = true;
-      if (this.charging && !this.sts.silence && (Input.down('KeyJ', 'attack') || Input.mouseDown)) { this.chargeT += dt * this.st.chgspd; if (this.chargeT > .2 && Math.random() < .6) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.2, y: .2 + Math.random() * 1.4, z: this.z + (Math.random() - .5) * .8, vy: 1.4, c: new THREE.Color(this.w.col), s: .25, life: .5 }); }
+      if (this.charging && !this.sts.silence && (Input.down(Input.K.attack, 'attack') || Input.mouseDown)) { this.chargeT += dt * this.st.chgspd; if (this.chargeT > .2 && Math.random() < .6) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.2, y: .2 + Math.random() * 1.4, z: this.z + (Math.random() - .5) * .8, vy: 1.4, c: new THREE.Color(this.w.col), s: .25, life: .5 }); }
       else if (this.charging) { this.charging = false; if (this.chargeT > .38 && this.step === 0) { this.startStep(-1); return; } }
       const lg = (cur.lunge || 0) * this.st.lunge; const p = this.t / T;
       if (p < .5) { this.vx = this.fx * lg * 3.2 / T; this.vz = this.fz * lg * 3.2 / T; } else { this.vx *= .8; this.vz *= .8; }
       if (!this.hitDone && this.t >= cur.hit / spd) { this.hitDone = true; W.heroStrike(this, cur, this.step < 0); }
-      if (this.t >= T) { if (this.queued && this.step >= 0 && this.step < 2) { const m2 = Input.move(); if (Math.hypot(m2.x, m2.y) > .2) { this.fx = m2.x; this.fz = m2.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } this.startStep(this.step + 1); } else if (this.charging && this.step >= 0 && this.chargeT < .38 && (Input.down('KeyJ', 'attack') || Input.mouseDown)) { this.t = T; } else { this.state = 'free'; this.charging = false; } }
+      if (this.t >= T) { if (this.queued && this.step >= 0 && this.step < 2) { const m2 = Input.move(); if (Math.hypot(m2.x, m2.y) > .2) { this.fx = m2.x; this.fz = m2.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } this.startStep(this.step + 1); } else if (this.charging && this.step >= 0 && this.chargeT < .38 && (Input.down(Input.K.attack, 'attack') || Input.mouseDown)) { this.t = T; } else { this.state = 'free'; this.charging = false; } }
     } else if (this.state === 'dodge') {
       const T = .26; const k = 1 - this.t / T; this.vx = this.fx * 17 * k + this.fx * 2.5; this.vz = this.fz * 17 * k + this.fz * 2.5;
       if (Math.random() < .9) W.ghost(this.a, 0x8ad8ff);
@@ -72,7 +72,7 @@ export class Hero {
     if (st && ST_NAME[st]) { const T: Record<string, number> = { burn: 3, poison: 4, bleed: 3, slow: 2.5, root: .8, shock: .6, curse: 5, silence: 4, freeze: .9 }; if (!this.sts[st]) this.W.fx.dmgText(this.x, 2.6, this.z, ST_NAME[st]); this.sts[st] = Math.max(this.sts[st] || 0, T[st] || 2); }
     if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
     if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) { this.state = 'dead'; this.W.onHeroDead(); } return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
-    const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = .3; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt');
+    const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = Save.d.settings.shake ? .3 : 0; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt'); if (Save.d.settings.vibrate && navigator.vibrate) try { navigator.vibrate(30); } catch { }
     if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった'); }
     if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.a.play('hurt_' + this.dir); this.W.onHeroDead(); return true; }
     const a = Math.atan2(this.z - fromZ, this.x - fromX); this.vx = Math.cos(a) * 6; this.vz = Math.sin(a) * 6; this.state = 'hurt'; this.t = 0; this.inv = .7; this.a.play('hurt_' + this.dir); this.charging = false; return true; }

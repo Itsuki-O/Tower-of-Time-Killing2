@@ -166,31 +166,19 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
     for (let i = 0; i < 34; i++) { const s2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, opacity: rnd(.35, .7), fog: false })); const a = rnd(0, 6.28), r = rnd(24, 80); s2.scale.set(rnd(50, 110), rnd(16, 30), 1); s2.position.set(TX + Math.cos(a) * r, i < 6 ? rnd(95, 120) : rnd(160, 240), TZ + Math.sin(a) * r * .5 + 10); scene.add(s2); tClouds.push(s2); } }
   tower.visible = false; tClouds.forEach(c => c.visible = false);
 
-  const lines: [number, number, string][] = [[2, 6.4, '深い森。どこから来たのかも、もう思い出せない。'], [7.8, 10.4, '……ここは、どこだろう。'], [14.2, 16, '霧が、少しずつ濃くなっていく。'], [17.4, 20.6, '森が、行く手をはばんでいるようだった。'], [24.6, 27.4, '——足もとが、崩れた。'], [31.8, 35.6, '……痛っ。どれくらい、気を失っていたんだろう。'], [38, 41.6, '木々の向こうに、何かが見える。'], [43, 47.8, '雲を突き抜けて、どこまでも続く塔。'], [50, 54.8, '扉が、ひとりでに開く。まるで、待っていたかのように。']];
+  let lines: [number, number, string][] = [];
   let t0 = performance.now(), done = false, lastLine = -1, raf = 0; const fired = new Set<string>(); const once = (k: string) => fired.has(k) ? false : (fired.add(k), true); Bgm.stop();
   const end = () => { if (done) return; done = true; wrap.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); R.dispose(); wrap.remove(); removeEventListener('resize', fit); res(); }, 800); };
   let frozen: number | null = null; (window as any).__introSeek = (sec: number) => { t0 = performance.now() - sec * 1000; }; (window as any).__introAt = (sec: number | null) => { frozen = sec; };
   (wrap.querySelector('.iskip') as HTMLElement).onclick = (e) => { e.stopPropagation(); Sfx.play('ui'); end(); };
   let last = 0, stepT = 0; const camF = new THREE.Vector3(), camR = new THREE.Vector3();
   // 場面の位置: 枝に引っかかる所・崖の縁・斜面の下
-  const SNZ = 101.2, SNL = clipLen0('snag'), FLL = clipLen0('fall'), FZ0 = 60 + 23 * U, WZ = 31; let shake = 0, crumbleOn = false; const camLag = new THREE.Vector3();
+  const FLL = clipLen0('fall'), FZ0 = 60 + 23 * U, WZ = 31; let crumbleOn = false, titleEl: HTMLElement | null = null;
+  const F0 = 17.2, W0 = F0 + FLL + .9, A0 = W0 + 8, A1 = A0 + 2.2, R0 = A1 + 2.2, TTL = R0 + 7;
+  lines = [[2, 6.4, '深い森。どこから来たのかも、もう思い出せない。'], [7.8, 10.4, '……ここは、どこだろう。'], [14.2, 16.6, '霧が、少しずつ濃くなっていく。'], [18.6, 21.4, '——足もとが、崩れた。'], [W0 + 2.4, W0 + 6.2, '……痛っ。どれくらい、気を失っていたんだろう。'], [A0 + .4, R0, '木々の向こうに、何かが見える。'], [R0 + 1, TTL - .4, '雲を突き抜けて、どこまでも続く塔。']]; const camLag = new THREE.Vector3();
   const pdir = (z: number) => { const tx = (pathX(z - .5) - pathX(z + .5)), tz = -1; const l = Math.hypot(tx, tz); return [tx / l, tz / l]; };
-  // 低い枝のある若木(道の奥側)。枝の先は、マントが引っかかった点に合わせてしなる
-  const branch = (() => { const [dx, dz] = pdir(SNZ); const px = -dz, pz = dx; const f0 = MT.M.snag.find((f: any) => f.pz != null) || { pz: 0, pyy: 13.5 };
-    const rx = pathX(SNZ) + dx * f0.pz * U, rz2 = SNZ + dz * f0.pz * U; const rest = new THREE.Vector3(rx, H(rx, rz2) + f0.pyy * CE * U, rz2);
-    const bx = rx - px * .9 - dx * 2.4, bz = rz2 - pz * .9 - dz * 2.4, by = H(bx, bz); const bark = new THREE.MeshStandardMaterial({ map: barkTex(1), color: 0xc8b8a0, roughness: 1 });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.13, .22, 3.6, 10), bark); trunk.position.set(bx, by + 1.8, bz); scene.add(trunk);
-    for (let k = 0; k < 4; k++) { const b = bb(bushTex(k), 2.6, 2); b.position.set(bx + rnd(-.6, .6), by + 2.6 + k * .4, bz + rnd(-.6, .6)); scene.add(b); }
-    const base = new THREE.Vector3(bx, by + 1.05, bz); const N = 7; const segs: THREE.Mesh[] = []; for (let i = 0; i < N; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6), bark); scene.add(m); segs.push(m); }
-    const LT = [bushTex(1), bushTex(2)]; const leaves: THREE.Sprite[] = []; for (let i = 0; i < 6; i++) { const b = bb(LT[i % 2], .8, .6); scene.add(b); leaves.push(b); }
-    const tip = rest.clone(), vel = new THREE.Vector3(), target = rest.clone(); const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), q = new THREE.Quaternion(); let tt = 0;
-    const pt = (u: number, out: THREE.Vector3) => { const c2 = base.clone().lerp(tip, .5); c2.y += .25 + base.distanceTo(tip) * .08; const a = 1 - u; return out.set(a * a * base.x + 2 * a * u * c2.x + u * u * tip.x, a * a * base.y + 2 * a * u * c2.y + u * u * tip.y, a * a * base.z + 2 * a * u * c2.z + u * u * tip.z); };
-    const o = { rest, target, pinned: false, fly: 0, update(dt: number, sh: number) { tt += dt; if (o.pinned) { tip.copy(target); vel.set(0, 0, 0); } else { tmp.copy(target).sub(tip); vel.addScaledVector(tmp, 60 * dt); vel.multiplyScalar(Math.max(0, 1 - 4 * dt)); tip.addScaledVector(vel, dt); }
-      const a = new THREE.Vector3(), b = new THREE.Vector3(); for (let i = 0; i < N; i++) { pt(i / N, a); pt((i + 1) / N, b); const m = segs[i]; const L = a.distanceTo(b); const r = lerp(.11, .035, i / N); m.position.copy(a).add(b).multiplyScalar(.5); m.scale.set(r, L, r); q.setFromUnitVectors(up, tmp.copy(b).sub(a).normalize()); m.quaternion.copy(q); }
-      leaves.forEach((l, i) => { pt(.55 + i * .08, a); const j = sh * .06; l.position.set(a.x + Math.sin(tt * 31 + i) * j, a.y - .05 + Math.cos(tt * 27 + i * 2) * j, a.z + Math.sin(tt * 23 + i * 3) * j); }); } };
-    return o; })();
   // 手前の下草(横からの場面で、主人公の手前に重なる)
-  for (const [zc, d] of [[SNZ, 6.4], [FZ0, 6.2], [WZ, 5]] as [number, number][]) { const [dx, dz] = pdir(zc); const px = -dz, pz = dx; for (let i = 0; i < 6; i++) { const along = (i % 2 ? 1 : -1) * rnd(1.8, 4.5), lat = rnd(2.6, 3.6) * (d > 0 ? 1 : -1); const x = pathX(zc) + px * lat + dx * along, z = zc + pz * lat + dz * along; const b = bb(i % 2 ? GT[i % 3] : BT[i % 4], rnd(.9, 1.5), rnd(.6, 1)); b.material.color.setHex(0x5a6a4a); b.position.set(x, H(x, z) - .05, z); scene.add(b); } }
+  for (const [zc, d] of [[FZ0, 6.2], [WZ, 5]] as [number, number][]) { const [dx, dz] = pdir(zc); const px = -dz, pz = dx; for (let i = 0; i < 6; i++) { const along = (i % 2 ? 1 : -1) * rnd(1.8, 4.5), lat = rnd(2.6, 3.6) * (d > 0 ? 1 : -1); const x = pathX(zc) + px * lat + dx * along, z = zc + pz * lat + dz * along; const b = bb(i % 2 ? GT[i % 3] : BT[i % 4], rnd(.9, 1.5), rnd(.6, 1)); b.material.color.setHex(0x5a6a4a); b.position.set(x, H(x, z) - .05, z); scene.add(b); } }
   // 主人公を置く(歩き・立ち・走り): カメラと進む向きから、正面/斜め前/横/斜め後ろ/後ろの絵と左右反転を選ぶ
   const VA: [string, number][] = [['f', 0], ['fq', .7], ['s', Math.PI / 2], ['bq', 2.3], ['b', Math.PI]];
   const viewOf = (fx: number, fz: number, avail?: string[]) => { cam.getWorldDirection(camF); camF.y = 0; camF.normalize(); camR.set(-camF.z, 0, camF.x); const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; const a = Math.acos(Math.max(-1, Math.min(1, -(fx * camF.x + fz * camF.z)))); const side = fx * camR.x + fz * camR.z;
@@ -212,20 +200,20 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
     const key = n + '@' + (evSeen[n + '#run'] ?? 0); if (evSeen[key] !== fi) { const prev = evSeen[key] ?? -1; evSeen[key] = fi; if (onEv) for (let i = prev + 1; i <= fi; i++) { const e = MT.M[n][i]?.ev; if (e) onEv(e, hx, hipY, hz); } }
     return { x: hx, y: hipY, z: hz, g, m, pin: m.pz != null ? new THREE.Vector3(ox + dx * m.pz * U, H(ox + dx * m.pz * U, oz + dz * m.pz * U) + m.pyy * CE * U, oz + dz * m.pz * U) : null }; };
   const DZ = TZ + 21.5; // 扉の前
-  const frame = (now: number) => { if (done) return; const T = frozen ?? Math.max(0, (now - t0) / 1000); const dt = Math.min(.05, T - last); last = T; skyU.uT.value = T; tm.uniforms.uT.value = T; mistM.uniforms.uT.value = T; wfM.uniforms.uT.value = T;
-    const deep = T < 37.4; const nk = ease((T - 46) / 9) * .6; skyU.uM.value = nk;
-    const misty = deep ? .25 + ease((T - 14) / 4) * .55 * (T > 29 ? .6 : 1) : 0; mistM.uniforms.uA.value = misty;
-    for (const r of rays) ((r.material as THREE.MeshBasicMaterial).opacity = (deep ? .34 : .2) * (.6 + .4 * Math.sin(T * .7 + r.position.z)) * cl((r.position.distanceTo(cam.position) - 8) / 10) * (1 - ease((T - 14) / 4) * .5 + ease((T - 36) / 2) * .5));
-    fog.color.setHex(deep ? 0x4a6a62 : 0x8ab4c8); fog.color.lerp(new THREE.Color(0x5a4a7a), nk); fog.density = T < 36 ? .02 + misty * .01 : T < 41.6 ? lerp(.02, .0045, ease((T - 36.4) / 3)) : lerp(.0045, .0018, ease((T - 41.8) / 3));
+  const frame = (now: number) => { if (done) return; const T0r = frozen ?? Math.max(0, (now - t0) / 1000); const T = T0r; const dt = Math.min(.05, T - last); last = T; skyU.uT.value = T; tm.uniforms.uT.value = T; mistM.uniforms.uT.value = T; wfM.uniforms.uT.value = T;
+    const deep = T < A0; const nk = ease((T - (R0 + 3)) / 9) * .6; skyU.uM.value = nk;
+    const misty = deep ? .25 + ease((T - 14) / 4) * .55 * (T > W0 ? .6 : 1) : 0; mistM.uniforms.uA.value = misty;
+    for (const r of rays) ((r.material as THREE.MeshBasicMaterial).opacity = (deep ? .34 : .2) * (.6 + .4 * Math.sin(T * .7 + r.position.z)) * cl((r.position.distanceTo(cam.position) - 8) / 10) * (1 - ease((T - 14) / 4) * .5 + ease((T - (A0 - 1.4)) / 2) * .5));
+    fog.color.setHex(deep ? 0x4a6a62 : 0x8ab4c8); fog.color.lerp(new THREE.Color(0x5a4a7a), nk); fog.density = T < A0 - 1.4 ? .02 + misty * .01 : T < R0 ? lerp(.02, .0045, ease((T - (A0 - 1)) / 3)) : lerp(.0045, .0018, ease((T - R0) / 3));
     sun.intensity = deep ? 1.4 : lerp(2.4, 1.1, nk); hemi.intensity = deep ? .45 : .9; hemi.color.setHex(deep ? 0x9ab8a0 : 0xcfe4ff); for (const l of lanterns) l.intensity = nk * 40; winMats[0].emissiveIntensity = .35 + nk * 1.6;
-    if (T < 41.8 || T >= 48.8) { if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); } }
-    if (!vegW.length) { scene.updateMatrixWorld(true); for (const v of veg) vegW.push(v.getWorldPosition(new THREE.Vector3())); } let fade = 0, walking = false; if (close) close.mesh.visible = close.shadow.visible = false; hero.mesh.visible = true; tilt.uniforms.uF.value = .5; hero.shadow.rotation.z = 0;
-    tower.visible = T >= 37.4; tClouds.forEach(c => { c.visible = T >= 41.8; c.position.x += dt * 1.5; });
+    if (T < R0 || T >= TTL) { if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); } }
+    let fade = 0, walking = false; if (close) close.mesh.visible = close.shadow.visible = false; hero.mesh.visible = true; tilt.uniforms.uF.value = .5; hero.shadow.rotation.z = 0;
+    tower.visible = T >= A0; tClouds.forEach(c => { c.visible = T >= R0; c.position.x += dt * 1.5; });
     if (T > 1 && once('g1')) Sfx.play('gust'); if (T > 3.5 && once('b1')) Sfx.play('bird'); if (T > 10.6 && once('b2')) Sfx.play('bird'); if (T > 14 && once('g2')) Sfx.play('gust');
-    const PX2 = (z: number) => pathX(z); const dirAt = (z: number) => { const tx = (pathX(z - .5) - pathX(z + .5)), tz = -1; const l = Math.hypot(tx, tz); return [tx / l, tz / l]; };
+    const PX2 = (z: number) => pathX(z); const dirAt = (z: number) => pdir(z);
     const sideCam = (x: number, y: number, z: number, d: number, h: number, look = 0) => { const [dx, dz] = dirAt(z); const px = -dz, pz = dx; cam.position.set(x + px * d + dx * look, y + h, z + pz * d + dz * look); cam.lookAt(x + dx * look * .3, y + 1.05, z + dz * look * .3); };
-    const evFx = (e: string, x: number, y: number, z: number) => { if (e === 'catch') { Sfx.play('rustle'); shake = 1; } if (e === 'tug') { Sfx.play('leaf'); Sfx.play('rustle'); shake = 1.3; } if (e === 'free') { Sfx.play('gust'); Sfx.play('leaf'); shake = 2; branch.fly = 1; } if (e === 'crumble') { Sfx.play('slip'); dust(x, H(x, z), z, 30, 2.5); crumbleOn = true; } if (e === 'hit' || e === 'thud') { Sfx.play('thud'); dust(x, H(x, z), z, 26, 2.2); } if (e === 'roll') { Sfx.play('tumble'); dust(x, H(x, z), z, 10, 1.5); } if (e === 'groan') Sfx.play('rustle'); if (e === 'sit' || e === 'up') Sfx.play('step'); };
-    const HZ0 = 112, HZ1 = 104; let dl = deep ? .55 : 0;
+    const evFx = (e: string, x: number, y: number, z: number) => { void y; if (e === 'crumble') { Sfx.play('slip'); dust(x, H(x, z), z, 30, 2.5); crumbleOn = true; } if (e === 'hit' || e === 'thud') { Sfx.play('thud'); dust(x, H(x, z), z, 26, 2.2); } if (e === 'roll') { Sfx.play('tumble'); dust(x, H(x, z), z, 10, 1.5); } if (e === 'groan') Sfx.play('rustle'); if (e === 'sit' || e === 'up') Sfx.play('step'); };
+    const HZ0 = 112, HZ1 = 104; const dl = deep ? .55 : 0;
     if (T < 7) {
       // 一: 深い森。巨大な幹を上から下へなめ、その根元を一人で歩く小さな主人公
       fade = 1 - ease(T / 2); const k = ease(T / 7); const hz = lerp(HZ0, HZ1, T / 7); const hx = PX2(hz); walking = true;
@@ -240,59 +228,42 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
       const hz = HZ1 - .4, hx = PX2(hz), hy = H(hx, hz); if (close) { hero.mesh.visible = false; hero.shadow.visible = false; close.mesh.visible = true; cam.position.set(hx + 1.2, hy + 1.6, hz - .6); cam.lookAt(hx - .2, hy + 1.52, hz + .5); close.play(T > 13.1 && T < 13.3 ? 'blink' : 'close'); close.update(dt); close.place(hx, hy, hz, false); close.mesh.quaternion.copy(cam.quaternion); tilt.uniforms.uF.value = .55; }
     } else if (T < 16) {
       // 三: 霧の濃くなる森を進む(引きの画)
-      const w = (T - 14) / 2; const hz = lerp(HZ1 - .4, SNZ, w); const hx = PX2(hz); walking = true; if (T > 15 && once('drone')) Sfx.play('drone');
+      const w = (T - 14) / 2; const hz = lerp(HZ1 - .4, HZ1 - 3, w); const hx = PX2(hz); walking = true; if (T > 15 && once('drone')) Sfx.play('drone');
       cam.position.set(hx + 12, H(hx, hz) + 4.5, hz + 5); cam.lookAt(hx, H(hx, hz) + 2.4, hz - 2); putLoop(hx, hz, ...dirAt(hz) as [number, number], 'walk'); dapple(hx, hz, T, dl);
-    } else if (T < 16 + SNL) {
-      // 四: マントが低い枝に引っかかる。振り返り、両手でつかんで引く。枝がしなって外れ、前へつんのめる(真横から)
-      const t = T - 16; const [dx, dz] = dirAt(SNZ); const r = putClip('snag', t, PX2(SNZ), SNZ, dx, dz, evFx); sideCam(r.x, r.g, r.z, 7.6, 1.5, 1.4); dapple(r.x, r.z, T, dl); branch.pinned = !!r.pin; if (r.pin) branch.target.copy(r.pin); else branch.target.copy(branch.rest);
-      if (t < .62 || (t > 3.4 && t < 4.1)) { stepT += dt; if (stepT > .42) { stepT = 0; Sfx.play('step'); } }
-    } else if (T < 22.7) {
-      // 五: 霧の中を、崖のほうへ
-      const w = (T - 16 - SNL) / (22.7 - 16 - SNL); const hz = lerp(FZ0 + 2.7, FZ0, w); const hx = PX2(hz); walking = true;
+    } else if (T < F0) {
+      // 四: 霧の中を、崖のほうへ
+      const w = (T - 16) / (F0 - 16); const hz = lerp(FZ0 + 1.5, FZ0, w); const hx = PX2(hz); walking = true;
       cam.position.set(hx - 10, H(hx, hz) + 3.2, hz + 6); cam.lookAt(hx, H(hx, hz) + 1.6, hz - 3); putLoop(hx, hz, ...dirAt(hz) as [number, number], 'walk'); dapple(hx, hz, T, dl); if (once('rs')) Sfx.play('rustle');
-    } else if (T < 22.7 + FLL + .9) {
-      // 六: 崖の縁で足もとが崩れ、腕を回して踏みとどまろうとするが、前へ倒れて斜面を転げ落ちる(真横から)
-      const tr = T - 22.7; const t = tr < 2.8 ? tr : tr < 5.2 ? 2.8 + (tr - 2.8) / 1.6 : tr - .9; const [dx, dz] = dirAt(FZ0); const K = ((FZ0 - 31) / U - 38) / (94 - 38); const r = putClip('fall', t, PX2(FZ0), FZ0, dx, dz, evFx, v => v < 38 ? v : 38 + (v - 38) * K);
+    } else if (T < W0) {
+      // 五: 崖の縁で足もとが崩れ、腕を回して踏みとどまろうとするが、前へ倒れて斜面を転げ落ちる(真横から)
+      const tr = T - F0; const t = tr < 2.8 ? tr : tr < 5.2 ? 2.8 + (tr - 2.8) / 1.6 : tr - .9; const [dx, dz] = dirAt(FZ0); const K = ((FZ0 - 31) / U - 38) / (94 - 38); const r = putClip('fall', t, PX2(FZ0), FZ0, dx, dz, evFx, v => v < 38 ? v : 38 + (v - 38) * K);
       if (t < 1.1) { stepT += dt; if (stepT > .42) { stepT = 0; Sfx.play('step'); } }
       camLag.lerp(new THREE.Vector3(r.x, r.g, r.z), Math.min(1, dt * 9)); if (t < .1 || dt === 0 || camLag.distanceTo(tmpV.set(r.x, r.g, r.z)) > 12) camLag.set(r.x, r.g, r.z); const far = ease((t - 2.2) / .6); sideCam(camLag.x, camLag.y, camLag.z, lerp(6.4, 10.5, far), lerp(1.4, 3.2, far), 0);
       if (crumbleOn) crumble.forEach((m, i) => { m.position.y -= dt * (3 + i); m.rotation.x += dt * 3; }); if (t > FLL - .7) fade = ease((t - (FLL - .7)) / .6); dapple(r.x, r.z, T, dl);
-    } else if (T < 37.4) {
-      // 七: 斜面の下。目を覚まし、額に手をやり、手をついて上体を起こし、片膝から立ち上がる(低い真横から)
-      const t = T - 22.7 - FLL - .9; fade = 1 - ease(t / 1.2); const [dx, dz] = dirAt(WZ); const r = putClip('wake', Math.max(0, t - .3), PX2(WZ), WZ, dx, dz, evFx); const zoom = ease((t - 4) / 4);
+    } else if (T < A0) {
+      // 六: 斜面の下。目を覚まし、額に手をやり、手をついて上体を起こし、片膝から立ち上がる(低い真横から)
+      const t = T - W0; fade = 1 - ease(t / 1.2); const [dx, dz] = dirAt(WZ); const r = putClip('wake', Math.max(0, t - .3), PX2(WZ), WZ, dx, dz, evFx); const zoom = ease((t - 4) / 4);
       sideCam(r.x, r.g, r.z, lerp(4.6, 6.2, zoom), lerp(.9, 1.5, zoom), -.4); dapple(r.x, r.z, T, dl * .8);
-    } else if (T < 39.6) {
-      // 八: 木々の向こうに光。振り向くと、何かが見える(斜め前から、驚き)
-      const t = T - 37.4; const hz = WZ - 1.2, hx = PX2(hz), hy = H(hx, hz); const [dx, dz] = dirAt(hz); if (once('swell0')) Sfx.play('swell');
+    } else if (T < A1) {
+      // 七: 木々の向こうに光。振り向くと、何かが見える(斜め前から、驚き)
+      const t = T - A0; const hz = WZ - 1.2, hx = PX2(hz), hy = H(hx, hz); const [dx, dz] = dirAt(hz); if (once('swell0')) Sfx.play('swell');
       cam.position.set(hx + dx * 3.6 + 1.4, hy + 1.2, hz + dz * 3.6); cam.lookAt(hx, hy + 1.6, hz); putClip('awe_fq', t, hx, hz, dx, dz); dapple(hx, hz, T, .3);
-    } else if (T < 41.8) {
-      // 九: 肩越しに。木々の隙間の奥に、雲を突き抜ける塔
-      const t = T - 39.6; const hz = WZ - 1.2, hx = PX2(hz), hy = H(hx, hz); const [dx, dz] = dirAt(hz); const k = ease(t / 2.2);
+    } else if (T < R0) {
+      // 八: 肩越しに。木々の隙間の奥に、雲を突き抜ける塔
+      const t = T - A1; const hz = WZ - 1.2, hx = PX2(hz), hy = H(hx, hz); const [dx, dz] = dirAt(hz); const k = ease(t / 2.2);
       cam.position.set(hx - dx * 3.2 - 1.2, hy + 1.6, hz - dz * 3.2); cam.lookAt(TX, hy + lerp(4, 12, k), TZ); putClip('awe_bq', t, hx, hz, dx, dz); dapple(hx, hz, T, .25);
-    } else if (T < 48.8) {
-      // 十: 森を抜け、塔へ駆けだす → 歩みをゆるめて見上げる。カメラは背中から上昇
-      if (once('swell')) Sfx.play('swell'); if (T > 43 && once('drone2')) Sfx.play('drone');
-      const k = cl((T - 41.8) / 7); const run = k < .38; const hz = TZ + 86 - (run ? k / .38 * 7 : 7 + (k - .38) / .62 * 4); const hx = PX2(hz); const hy = H(hx, hz); walking = k < .8; putLoop(hx, hz, 0, -1, run ? 'run' : walking ? 'walk' : 'idle');
+    } else if (T < TTL) {
+      // 九: 森を抜け、塔へ駆けだす → 歩みをゆるめて見上げる。カメラは背中から上昇
+      if (once('swell')) Sfx.play('swell'); if (T > R0 + 1.2 && once('drone2')) Sfx.play('drone');
+      const k = cl((T - R0) / (TTL - R0)); const run = k < .38; const hz = TZ + 86 - (run ? k / .38 * 7 : 7 + (k - .38) / .62 * 4); const hx = PX2(hz); const hy = H(hx, hz); walking = k < .8; putLoop(hx, hz, 0, -1, run ? 'run' : walking ? 'walk' : 'idle');
       const up = ease((k - .15) / .85); cam.position.set(hx - 1.2 - up * 1.5, hy + lerp(1.1, 2.6, up), hz + lerp(4, 13, up)); cam.lookAt(TX, lerp(hy + 9, 40, ease(k * 1.1)), TZ); cam.fov = lerp(40, 60, up); cam.updateProjectionMatrix(); tilt.uniforms.uF.value = lerp(.5, .6, up);
-      (hero.mat.uniforms.uTint.value as THREE.Color).setRGB(1, 1, 1);
-    } else if (T < 55.8) {
-      cam.fov = 40; cam.updateProjectionMatrix();
-      // 十一: 扉の前へ。重い扉が開き、奥の広間へ続く階段を上って中へ
-      const w1 = cl((T - 48.8) / 2.2), w2 = cl((T - 52.8) / 2.6); let hz = lerp(DZ + 12, DZ + 3.2, ease(w1)); if (T > 52.8) hz = lerp(DZ + 3.2, DZ - 5.4, w2); const hx = TX; let hy = H(hx, hz); if (hz < DZ - .5) hy = tower.position.y + Math.min(HF, Math.max(0, (DZ - 1.2 - hz) / .6) * .32);
-      walking = (w1 > 0 && w1 < 1) || (T > 52.8 && w2 < 1); const k = ease((T - 48.8) / 7); cam.position.set(TX + lerp(-3.4, -.6, k), tower.position.y + lerp(2.4, 3.4, k), DZ + lerp(19, 11.5, k)); cam.lookAt(TX, tower.position.y + lerp(5, 4.2, k), DZ - 4);
-      putLoop(hx, hz, 0, -1, walking ? 'walk' : 'idle', hy); hero.mat.uniforms.uOpacity.value = 1 - ease((T - 54.6) / 1); (hero.mat.uniforms.uTint.value as THREE.Color).setRGB(1, 1, 1).lerp(new THREE.Color(1, .85, .65), ease((DZ - hz) / 4));
-      const op = ease((T - 51) / 2.4); doorL.rotation.y = -op * 1.5; doorR.rotation.y = op * 1.5; (inGlow.material as THREE.ShaderMaterial).uniforms.uA.value = op * 1.4; inLamp.intensity = op * 90; for (const l of hallLights) l.intensity = op * 30; if (T > 50.8 && once('door')) { Sfx.play('creak'); Sfx.play('bigdoor'); }
-      if (T > 55) fade = -ease((T - 55) / .8);
+      (hero.mat.uniforms.uTint.value as THREE.Color).setRGB(1, 1, 1); if (T > TTL - .6) fade = -ease((T - (TTL - .6)) / .6);
     } else {
-      // 十二: 夕暮れの塔を背に、タイトル
-      hero.mesh.visible = hero.shadow.visible = false; const k = cl((T - 55.8) / 5); cam.position.set(TX - 30 + k * 6, 8 + k * 4, TZ + 120 - k * 8); cam.lookAt(TX, lerp(80, 120, k), TZ); tilt.uniforms.uF.value = .7; fade = 0;
-      if (once('title')) { const tt = document.createElement('div'); tt.className = 'ititle sky'; tt.innerHTML = `<span class="jp">ひまつぶしの塔<em>2</em></span>`; wrap.appendChild(tt); Sfx.play('unlock'); Bgm.play('title'); }
+      // 十: 夕暮れの塔を背に、タイトル。「ひまつぶしの塔」が浮かび、少し遅れて「2」が落ちてきて響く
+      hero.mesh.visible = hero.shadow.visible = false; const k = cl((T - TTL) / 5.6); cam.position.set(TX - 30 + k * 6, 8 + k * 4, TZ + 120 - k * 8); cam.lookAt(TX, lerp(80, 120, k), TZ); tilt.uniforms.uF.value = .7; fade = -(1 - ease((T - TTL) / .7));
+      if (once('title')) { const tt = document.createElement('div'); tt.className = 'ititle sky'; tt.innerHTML = `<span class="jp">ひまつぶしの塔<em>2</em></span>`; wrap.appendChild(tt); Sfx.play('unlock'); Bgm.play('title'); titleEl = tt; }
+      if (T > TTL + 1.6 && once('two') && titleEl) { const em = titleEl.querySelector('em') as HTMLElement; em.classList.add('slam'); setTimeout(() => { Sfx.play('thud'); Sfx.play('bossdown'); const bu = document.createElement('div'); bu.className = 'burst'; em.appendChild(bu); wrap.classList.add('quake'); setTimeout(() => wrap.classList.remove('quake'), 460); }, 300); }
     }
-    // 枝: マントの先に合わせてしなり、外れるとはね返って揺れる
-    for (let i = 0; i < veg.length; i++) { const w = vegW[i]; const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z); veg[i].visible = d > 2.4 + (veg[i] as THREE.Sprite).scale.x * .45 || w.y > cam.position.y + 6; }
-    // 見通し: カメラと主人公のあいだに入る巨木の幹は隠す(カメラが幹の中に入らない)
-    { const hx = hero.mesh.position.x, hz = hero.mesh.position.z; const ax = cam.position.x, az = cam.position.z; const vx = hx - ax, vz = hz - az, vl = vx * vx + vz * vz || 1;
-      for (const g of giants) { const u = Math.max(0, Math.min(1, ((g.position.x - ax) * vx + (g.position.z - az) * vz) / vl)); const d = Math.hypot(ax + vx * u - g.position.x, az + vz * u - g.position.z); g.visible = !(hero.mesh.visible && d < g.userData.r + 1.2 && u < .97); } }
-    branch.update(dt, shake); shake = Math.max(0, shake - dt * 1.6);
     if (walking) { hero.update(dt); stepT += dt; if (stepT > .42 && T < 37) { stepT = 0; Sfx.play('step'); } } else if (hero.cur) hero.update(dt * .6);
     // 粒・ほこり・落ち葉
     for (let i = 0; i < NP; i++) { pp[i * 3] += .01 + Math.sin(T + i) * .008; pp[i * 3 + 1] += Math.sin(T * .7 + i) * .004; if (pp[i * 3] > 30) pp[i * 3] = -30; } pg.attributes.position.needsUpdate = true;
@@ -301,5 +272,5 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
     fadeEl.style.background = fade < 0 ? '#fff' : '#000'; fadeEl.style.opacity = String(Math.abs(fade));
     comp.render();
     const li = lines.findIndex(([a, b]) => T >= a && T < b); if (li !== lastLine) { lastLine = li; tx.classList.remove('on'); if (li >= 0) setTimeout(() => { tx.textContent = lines[li][2]; tx.classList.add('on'); }, 120); }
-    if (T > 61) { end(); return; } raf = requestAnimationFrame(frame); };
+    if (T > TTL + 5.8) { end(); return; } raf = requestAnimationFrame(frame); };
   raf = requestAnimationFrame(frame); }); }

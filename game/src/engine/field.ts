@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Assets } from './assets';
 import { VS, PORTAL_FS } from './shaders';
 import { Sfx } from './audio';
+import { rayTex } from './paintkit';
 export interface AABB { x0: number; x1: number; z0: number; z1: number; }
 export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; door?: { x: number; z: number; open: boolean; heavy?: HeavyDoor; mesh?: THREE.Object3D; mat?: THREE.ShaderMaterial }; }
 export type FieldSet = string;
@@ -57,6 +58,15 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
     flameSprite(g, tx, ty, tz + .38, .62, anim);
     const s = Math.random() * 9; anim.push((t) => { const f = .85 + .15 * Math.sin(t * 9 + s) * Math.sin(t * 13.7 + s * 2); L.intensity = 16 * f; });
   }
+  // HD-2D風の空気感: 高い窓から差しこむ光の筋・光の中を漂うほこり・燭台の下の床の照り返し
+  if (!opt.noWalls) { const tc = new THREE.Color(opt.tint ?? 0xffffff); const warm = new THREE.Color(0xffe2b0).lerp(tc, .25); const mob = /Android|iPhone|iPad/.test(navigator.userAgent);
+    const rt = rayTex(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4 + i * .6, H * 3.2), new THREE.MeshBasicMaterial({ map: rt, color: warm, transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const x = x0 + w * (.2 + i * .3) + (Math.random() - .5) * 2; const T0 = new THREE.Vector3(x, H + .6, z0 + .3), B0 = new THREE.Vector3(x + 2.2, 0, z0 + d * (.5 + Math.random() * .15)); const dir = T0.clone().sub(B0); const len = dir.length(); dir.normalize(); const zA = new THREE.Vector3(0, .35, 1); zA.addScaledVector(dir, -zA.dot(dir)).normalize(); const xA = new THREE.Vector3().crossVectors(dir, zA); m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(2.6 + i * .7, len); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, dir, zA)); m.position.copy(T0).add(B0).multiplyScalar(.5); m.renderOrder = 5; g.add(m); const ph = Math.random() * 6; anim.push(t => { (m.material as THREE.MeshBasicMaterial).opacity = .09 + .07 * (.5 + .5 * Math.sin(t * .35 + ph)); }); }
+    const N = mob ? 70 : 140; const pg = new THREE.BufferGeometry(); const pp = new Float32Array(N * 3), seed = new Float32Array(N); for (let i = 0; i < N; i++) { pp.set([x0 + Math.random() * w, .3 + Math.random() * H * .9, z0 + Math.random() * d], i * 3); seed[i] = Math.random() * 6.28; } pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    const pm = new THREE.PointsMaterial({ size: .07, color: warm, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }); const pts = new THREE.Points(pg, pm); pts.renderOrder = 6; g.add(pts);
+    anim.push((t, dt) => { for (let i = 0; i < N; i++) { const k = i * 3; pp[k] += Math.sin(t * .3 + seed[i]) * .12 * dt; pp[k + 1] += (.05 + Math.sin(t * .5 + seed[i] * 2) * .06) * dt; pp[k + 2] += Math.cos(t * .27 + seed[i]) * .1 * dt; if (pp[k + 1] > H) pp[k + 1] = .3; } pg.attributes.position.needsUpdate = true; pm.opacity = .4 + .15 * Math.sin(t * .8); });
+    const gc = document.createElement('canvas'); gc.width = gc.height = 64; const gx = gc.getContext('2d')!; const gg = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gg.addColorStop(0, 'rgba(255,190,120,.55)'); gg.addColorStop(1, 'rgba(255,160,80,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 64, 64); const gt = new THREE.CanvasTexture(gc);
+    for (const L of lights) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3), new THREE.MeshBasicMaterial({ map: gt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(L.position.x, .02, L.position.z + .9); m.renderOrder = 1; g.add(m); anim.push(() => { (m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, L.intensity / 16) * .9; }); } }
   return { group: g, w, d, x0, x1, z0, z1, cols: [], lights, anim };
 }
 // 柱(台座・柱身・柱頭)

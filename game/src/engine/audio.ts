@@ -11,6 +11,20 @@ function nz(dur: number, f: number, q: number, peak: number, type: BiquadFilterT
 function pad(type: OscillatorType, f: number, dur: number, peak: number, att: number, t = ctx!.currentTime, f1 = f) { const o = ctx!.createOscillator(), g = ctx!.createGain(), fl = ctx!.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.setValueAtTime(peak, t + Math.max(att, dur - 1.2)); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(fl); fl.connect(g); g.connect(seBus); g.connect(rev); o.start(t); o.stop(t + dur + .1); }
 function nzLong(dur: number, f: number, q: number, peak: number, att: number, type: BiquadFilterType = 'lowpass') { const t = ctx!.currentTime; const s = noise(dur + .1), fl = ctx!.createBiquadFilter(), g = ctx!.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(t); s.stop(t + dur + .1); return fl; }
 const SFX: Record<string, () => void> = {
+  // 武器の種類ごとの振り音
+  sw_blade: () => { const f = nz(.15, 2600, 1.6, .32); f.frequency.exponentialRampToValueAtTime(700, ctx!.currentTime + .14); nz(.05, 7000, 1, .05, 'highpass'); },
+  sw_heavy: () => { const f = nz(.32, 260, .9, .5, 'lowpass'); f.frequency.exponentialRampToValueAtTime(900, ctx!.currentTime + .2); tone('sine', 90, 50, .3, .12); },
+  sw_light: () => { const f = nz(.12, 3600, 1.2, .2); f.frequency.exponentialRampToValueAtTime(1400, ctx!.currentTime + .1); },
+  sw_bow: () => { tone('triangle', 196, 180, .18, .16); nz(.12, 3000, 2, .14); tone('sine', 1200, 600, .06, .05); },
+  sw_magic: () => { const t = ctx!.currentTime; [880, 1175, 1568].forEach((f, i) => tone('sine', f, f * 1.5, .22, .05, seBus, t + i * .03)); nz(.2, 5200, .8, .06, 'highpass'); },
+  sw_gadget: () => { tone('square', 1800, 900, .03, .08); nz(.06, 2400, 3, .18); tone('sine', 240, 120, .1, .1, seBus, ctx!.currentTime + .03); },
+  sw_fist: () => { nz(.07, 1100, .9, .3, 'lowpass'); },
+  sw_whip: () => { const t = ctx!.currentTime; const f = nz(.2, 800, 1, .15); f.frequency.exponentialRampToValueAtTime(4000, t + .17); nz(.03, 6000, .7, .35, 'highpass', t + .17); },
+  // 当たった音
+  hit_blade: () => { nz(.07, 3400, 1.1, .4); tone('triangle', 1500, 900, .08, .06); tone('square', 200, 90, .08, .1); },
+  hit_blunt: () => { nz(.12, 380, .8, .6, 'lowpass'); tone('sine', 110, 45, .16, .35); },
+  hit_magic: () => { nz(.1, 4200, .9, .25, 'highpass'); tone('sine', 1320, 1980, .12, .08); tone('sine', 220, 110, .1, .1); },
+
   dodgel: () => { const f = nz(.14, 1200, 1.5, .2); f.frequency.exponentialRampToValueAtTime(4200, ctx!.currentTime + .12); },
   dodgeh: () => { const f = nz(.3, 300, 1.2, .35, 'lowpass'); f.frequency.exponentialRampToValueAtTime(1200, ctx!.currentTime + .25); tone('sine', 120, 60, .25, .2); },
   blinkd: () => { tone('sine', 1600, 3200, .12, .1); nz(.1, 6000, 2, .12, 'highpass'); },
@@ -90,3 +104,26 @@ export const Bgm = {
     const d = s.drum[i]; if (d === 'k') { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); env(g, t, .002, .35, .14); o.connect(g); g.connect(bgmBus); o.start(t); o.stop(t + .2); }
     else if (d === 's' || d === 'h') { const s2 = noise(.2), f = c.createBiquadFilter(), g = c.createGain(); f.type = d === 's' ? 'bandpass' : 'highpass'; f.frequency.value = d === 's' ? 1800 : 7000; env(g, t, .002, d === 's' ? .16 : .05, d === 's' ? .12 : .04); s2.connect(f); f.connect(g); g.connect(bgmBus); s2.start(t); s2.stop(t + .2); } },
 };
+
+// 帯ごとの環境音(ずっと流れる風・水・火の音と、ときどきの水滴・火の粉・鳴き声)
+const AMB: Record<string, { f: number; q: number; g: number; type: BiquadFilterType; ev: () => void; every: [number, number] }> = {
+  dungeon: { f: 260, q: .5, g: .05, type: 'lowpass', every: [1.8, 4.5], ev: () => { const f = 900 + Math.random() * 1400; tone('sine', f, f * 1.9, .07, .04); tone('sine', f * .5, f * .45, .25, .015, rev, ctx!.currentTime + .02); } },
+  sand: { f: 700, q: .4, g: .06, type: 'bandpass', every: [3, 6], ev: () => { const fl = nzLong(2.4, 500, .5, .05, 1.1, 'bandpass'); fl.frequency.linearRampToValueAtTime(1400, ctx!.currentTime + 1.2); } },
+  ice: { f: 1600, q: .6, g: .035, type: 'bandpass', every: [2, 5], ev: () => { const t = ctx!.currentTime; for (let i = 0; i < 3; i++) tone('sine', 2400 + Math.random() * 1800, 3000, .12, .02, seBus, t + i * .08); } },
+  magma: { f: 140, q: .7, g: .09, type: 'lowpass', every: [.6, 1.8], ev: () => { nz(.03, 2500 + Math.random() * 2500, 1, .06, 'highpass'); if (Math.random() < .3) tone('sine', 60, 40, .6, .08); } },
+  water: { f: 900, q: .5, g: .05, type: 'bandpass', every: [1, 3], ev: () => { const f = 600 + Math.random() * 600; tone('sine', f, f * 2.2, .05, .04); } },
+  forest: { f: 1200, q: .5, g: .03, type: 'bandpass', every: [2.5, 6], ev: () => { const t = ctx!.currentTime; for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone('sine', 2600 + Math.random() * 700, 3300, .07, .02, seBus, t + i * .12); } },
+  void: { f: 180, q: 1.4, g: .05, type: 'bandpass', every: [3, 7], ev: () => { pad('sine', 110 + Math.random() * 60, 3, .03, 1.2, ctx!.currentTime, 90); } },
+  clock: { f: 300, q: .6, g: .025, type: 'lowpass', every: [.5, .5], ev: () => { tone('square', 2400, 2200, .015, .03); } },
+  hall: { f: 220, q: .5, g: .025, type: 'lowpass', every: [3, 7], ev: () => { nz(.04, 3000 + Math.random() * 2000, 1, .03, 'highpass'); } },
+};
+export const Amb = { cur: '', src: null as AudioBufferSourceNode | null, g: null as GainNode | null, timer: 0 as any,
+  play(kind: string) { if (!ctx || this.cur === kind) return; this.stop(); this.cur = kind; const A = AMB[kind]; if (!A) return; const c = ctx; const b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0); let br = 0; for (let i = 0; i < d.length; i++) { br = br * .97 + (Math.random() * 2 - 1) * .03; d[i] = br * 6 + (Math.random() * 2 - 1) * .3; }
+    const s = c.createBufferSource(); s.buffer = b; s.loop = true; const fl = c.createBiquadFilter(); fl.type = A.type; fl.frequency.value = A.f; fl.Q.value = A.q; const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(A.g, c.currentTime + 2); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(); this.src = s; this.g = g;
+    const tick = () => { if (this.cur !== kind) return; try { A.ev(); } catch { } this.timer = setTimeout(tick, (A.every[0] + Math.random() * (A.every[1] - A.every[0])) * 1000); }; this.timer = setTimeout(tick, 1200); },
+  stop() { clearTimeout(this.timer); if (this.g && ctx) { const g = this.g, s = this.src; g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.linearRampToValueAtTime(0, ctx.currentTime + .8); setTimeout(() => { try { s?.stop(); } catch { } }, 900); } this.src = null; this.g = null; this.cur = ''; } };
+
+// 武器 → 振り音・当たり音
+const WS: Record<string, [string, string]> = { sword: ['sw_blade', 'hit_blade'], dagger: ['sw_light', 'hit_blade'], hero: ['sw_blade', 'hit_blade'], katana: ['sw_blade', 'hit_blade'], spear: ['sw_blade', 'hit_blade'], scythe: ['sw_heavy', 'hit_blade'], axe: ['sw_heavy', 'hit_blunt'], hammer: ['sw_heavy', 'hit_blunt'], gunlance: ['sw_heavy', 'hit_blunt'], shield: ['sw_heavy', 'hit_blunt'], fist: ['sw_fist', 'hit_blunt'], bow: ['sw_bow', 'hit_blade'], boomerang: ['sw_light', 'hit_blunt'], fan: ['sw_light', 'hit_magic'], brush: ['sw_light', 'hit_magic'], whip: ['sw_whip', 'hit_blade'], kusari: ['sw_whip', 'hit_blunt'], staff: ['sw_magic', 'hit_magic'], tome: ['sw_magic', 'hit_magic'], harp: ['sw_magic', 'hit_magic'], umbrella: ['sw_light', 'hit_blunt'], gadget: ['sw_gadget', 'hit_blunt'] };
+export const wsnd = (w: string) => WS[w] || ['swing', 'hit'];
+export const ambOf = (biome: string) => (({ dungeon: 'dungeon', water: 'water', desert: 'sand', storm: 'sand', library: 'hall', toys: 'hall', ice: 'ice', magma: 'magma', crumble: 'dungeon', dream: 'void', space: 'void', throne: 'void', clock: 'clock' }) as Record<string, string>)[biome] || 'dungeon';

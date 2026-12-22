@@ -11,7 +11,7 @@ import { WEAPONS, Weapon, Step } from './data';
 import { Enemy, EDef, ST_NAME } from './enemy';
 export { Enemy };
 import { Save } from './save';
-import { Sfx } from '../engine/audio';
+import { Sfx , wsnd } from '../engine/audio';
 import { Build } from './build';
 import { Combat } from './combat';
 import { Skills } from './skills';
@@ -78,7 +78,7 @@ export class Hero {
     (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(this.charging ? this.w.col : 0xffffff);
     this.a.mat.uniforms.uOpacity.value = this.inv > 0 && this.state !== 'dodge' ? (Math.sin(this.t * 40) > 0 ? .55 : 1) : 1;
   }
-  startStep(i: number) { const s = i < 0 ? this.w.charge : this.w.steps[i]; this.cur = s; this.step = i; this.state = 'atk'; this.t = 0; this.hitDone = false; this.queued = false; this.dir = this.faceDir(); const key = this.w.id + '|' + s.anim + '_' + this.dir; this.a.play(key, false, true); const nF = (Assets.sheets.hero.layout![key] || [0, 0, 0, 0]).length; this.a.speed = nF * 90 / (s.dur * 1000 / (this.w.spd * this.st.aspd * 1.18)); Sfx.play(i < 0 ? 'charge' : 'swing'); (window as any).TUT?.ev(i < 0 ? 'charge' : 'atk'); }
+  startStep(i: number) { const s = i < 0 ? this.w.charge : this.w.steps[i]; this.cur = s; this.step = i; this.state = 'atk'; this.t = 0; this.hitDone = false; this.queued = false; this.dir = this.faceDir(); const key = this.w.id + '|' + s.anim + '_' + this.dir; this.a.play(key, false, true); const nF = (Assets.sheets.hero.layout![key] || [0, 0, 0, 0]).length; this.a.speed = nF * 90 / (s.dur * 1000 / (this.w.spd * this.st.aspd * 1.18)); Sfx.play(i < 0 ? 'charge' : wsnd(this.w.id)[0]); (window as any).TUT?.ev(i < 0 ? 'charge' : 'atk'); }
   // 技ごとの構え: 型に合わせて、斬る・回る・溜める・突き出す の動きを使い分ける
   skillPose(m = 'nova', dur = .45) { if (this.state !== 'free' && this.state !== 'atk') return; this.state = 'free'; this.dir = this.faceDir(); const st = m === 'spin' || m === 'orbit' || m === 'vortex' ? 2 : m === 'dash' || m === 'leap' || m === 'beam' || m === 'line' ? 3 : m === 'multi' || m === 'proj' || m === 'blinkStab' ? 0 : 3;
     this.playStep(st, dur); this.W.fx.p.emit({ x: this.x, y: 1.2, z: this.z, c: new THREE.Color(this.col), s: 1.4, life: .25 }); }
@@ -103,6 +103,7 @@ export class Hero {
   hurt(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) {
     if (this.inv > 0 && !dot && this.state === 'dodge') { this.justDodge(); return false; }
     if ((this.inv > 0 && !dot) || this.state === 'dead' || (this.W as any).test?.god) return false;
+    if (!dot) this.W.fx.hurtFlash(Math.min(1, dmg / Math.max(1, this.maxHp) * 4));
     if (st && ST_NAME[st]) { const T: Record<string, number> = { burn: 3, poison: 4, bleed: 3, slow: 2.5, root: .8, shock: .6, curse: 5, silence: 4, freeze: .9 }; if (!this.sts[st]) this.W.fx.dmgText(this.x, 2.6, this.z, ST_NAME[st]); this.sts[st] = Math.max(this.sts[st] || 0, T[st] || 2); }
     if (this.guardT > 0 && !dot) { this.W.fx.sparks(this.x, 1.2, this.z, 0xfff2a8, 14, 6); Sfx.play('crit'); return false; }
     dmg *= Math.max(.2, 1 - this.W.skills.buf('df')); if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
@@ -153,7 +154,7 @@ export class World {
     const st = h.st; const a = Math.atan2(h.fz, h.fx); const col = h.col; let base = ((this as any).test?.atk || 1) * 12 * s.dmg * st.atk * (charged ? st.chg : st.norm) * (h.step === 2 ? st.fin : 1) * (h.dg.counter > 0 ? h.dgs.cmul : 1) * (h.buffT > 0 ? 1 + h.buffAtk : 1); if (h.dg.counter > 0) { h.dg.counter = 0; this.fx.dmgText(h.x, 2.4, h.z, '反撃'); }
     const sh = s.shape; const hits: Enemy[] = []; this.weaponFx(h, sh, charged);
     this.combat.attempt('hero'); const srcName = charged ? '溜め攻撃' : base > 0 && h.dg.counter < 0 && (h as any)._ctr ? '反撃' : '通常攻撃'; this.combat.setSrc(srcName);
-    const deal = (e: Enemy, mul = 1) => { this.combat.setSrc(srcName); const crit = Math.random() < st.crit; const d = Math.round(base * mul * this.skills.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.stat('dmg', d); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 16 : 9, crit ? 8 : 6); this.fx.hitstop = Math.max(this.fx.hitstop, crit ? .07 : .035); Sfx.play(crit ? 'crit' : 'hit'); hits.push(e); if (h.enchant) this.skills.status(e, h.enchant.elem, 1); this.skills.trigger('hit', { e, x: e.x, z: e.z }); };
+    const deal = (e: Enemy, mul = 1) => { this.combat.setSrc(srcName); const crit = Math.random() < st.crit; const d = Math.round(base * mul * this.skills.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.stat('dmg', d); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 16 : 9, crit ? 8 : 6); this.fx.hitstop = Math.max(this.fx.hitstop, crit ? .07 : .035); Sfx.play(wsnd(h.w.id)[1]); if (crit) Sfx.play('crit'); hits.push(e); if (h.enchant) this.skills.status(e, h.enchant.elem, 1); this.skills.trigger('hit', { e, x: e.x, z: e.z }); };
     const alive = this.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn');
     if (h.step === 2 || charged) setTimeout(() => this.skills.trigger('final'), 30);
     if (sh.kind === 'arc') { const r = sh.r * (charged ? st.area : 1) * st.reach; this.styledSlash(h, a, sh.a, r, col, charged); for (const e of alive) { const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz); if (d > r + e.d.r) continue; let da = Math.abs(Math.atan2(dz, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (da < sh.a / 2 + .25) deal(e); } }

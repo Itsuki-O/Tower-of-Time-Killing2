@@ -491,3 +491,24 @@ body.mobile .summon .cards{grid-template-columns:repeat(5,110px)}body.mobile .su
 .tuthl{position:relative;animation:tuthl 1s infinite;border-radius:4px}@keyframes tuthl{0%,100%{box-shadow:0 0 0 2px rgba(255,230,160,.9),0 0 14px rgba(255,230,160,.6)}50%{box-shadow:0 0 0 4px rgba(255,230,160,.4),0 0 24px rgba(255,230,160,.9)}}
 body.mobile .tut{width:min(480px,56vw);font-size:12px;top:calc(var(--st,8px) + 56px)}body.mobile .tut h4{font-size:15px}
 .summon .card .bk{box-shadow:inset 0 0 0 2px var(--pc,#7ab8ff),0 0 26px var(--pc,#7ab8ff)!important}.summon .card .fr{box-shadow:inset 0 0 0 2px var(--pc,#7ab8ff),0 0 34px var(--pc,#7ab8ff)!important;background:linear-gradient(180deg,#1a1840,#0a0a20)!important}.summon .card i{color:#ffe6a0;font-size:13px}.summon .card small{text-align:center;padding:0 8px}
+/* ビルド画面: 本文だけをスクロール、上の目盛りは4列 */
+.bmeter{grid-template-columns:auto 1fr auto auto!important}
+.build .bbody{flex:1;min-height:0;overflow:auto;padding-right:4px}
+.perks .bhost{height:min(600px,calc(90vh - 70px));min-height:0}
+body.mobile .perks .panel{max-height:96vh;padding:10px 14px;gap:6px}body.mobile .perks .bhost{height:calc(96vh - 52px)}body.mobile .perks h3{font-size:16px}
+body.mobile .bmeter{padding:4px 8px;gap:8px}body.mobile .bmeter .bl small{display:none}body.mobile .bmeter .bn .fr b{font-size:17px}body.mobile .bmeter .bn small{font-size:9px}
+body.mobile .btabs button{padding:4px 6px;font-size:12px}body.mobile .bslot{padding:3px}body.mobile .bslot .gl{transform:scale(.8)}body.mobile .build{gap:5px}body.mobile .build .dim{font-size:11px;margin:2px 0}
+body.mobile .perks .bgrid{grid-template-columns:repeat(3,1fr)}body.mobile .bc{padding:4px 6px}body.mobile .bc small{font-size:10px}
+/* お供が選ばれる演出(スマホ) */
+body.mobile .summon .cards.one{grid-template-columns:150px}body.mobile .summon .cards.one .card{height:210px}body.mobile .summon .scap{font-size:15px;top:8%}
+/* チュートリアル(スマホ): 上のHUDと右の操作ボタンの間に小さく */
+body.mobile .tut{width:min(380px,45vw);left:50%;top:calc(var(--st,8px) + 6px);padding:7px 10px;font-size:11px;max-height:58vh;overflow:auto}body.mobile .tut h4{font-size:14px;margin:3px 0 2px}body.mobile .tut p{line-height:1.45}body.mobile .tut .tb .btn{font-size:10.5px;padding:4px 8px}body.mobile .tut .tp i{width:7px}
+body.mobile .tut{left:46%}
+/* タイトルの「2」: 文字が出そろってから、上から叩きつけるように現れる */
+.intro .ititle.sky .jp em{display:inline-block;opacity:0;transform:scale(4) translateY(-20%);filter:blur(6px)}
+.intro .ititle.sky .jp em.slam{animation:slam2 .55s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes slam2{0%{opacity:0;transform:scale(4) translateY(-20%);filter:blur(6px)}55%{opacity:1;transform:scale(.88) translateY(4%);filter:blur(0)}75%{transform:scale(1.08)}100%{opacity:1;transform:scale(1);filter:blur(0)}}
+.intro .ititle.sky .burst{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px rgba(255,220,140,.9),0 0 40px 10px rgba(255,170,60,.7);animation:burst2 .7s ease-out forwards}
+@keyframes burst2{0%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(40);opacity:0}}
+.intro.quake{animation:iquake .45s}@keyframes iquake{15%,55%{transform:translate(-7px,4px)}35%,75%{transform:translate(6px,-4px)}}
+.intro .ititle.sky .jp em{position:relative}

@@ -50,6 +50,17 @@ export class FX {
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .75, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
   shock(x: number, z: number, r: number, col: number) { const me = this.plane(SHOCK_FS, { uCol: { value: new THREE.Color(col) } }); me.rotation.x = -Math.PI / 2; me.position.set(x, .07, z); me.scale.setScalar(r * 2.4); this.add({ t: 0, T: .45, objs: [me], up: (f) => { const m = me.material as THREE.ShaderMaterial; m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
+  // 当たりの手応え: 打たれた方向へ飛ぶ光の筋・小さな衝撃の輪・会心は金の星形と大きな輪
+  private ringT: THREE.Texture | null = null; private starT: THREE.Texture | null = null;
+  private tex(kind: 'ring' | 'star') { if (kind === 'ring' && this.ringT) return this.ringT; if (kind === 'star' && this.starT) return this.starT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; g.translate(64, 64);
+    if (kind === 'ring') { const gr = g.createRadialGradient(0, 0, 30, 0, 0, 62); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.75, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 62, 0, 7); g.fill(); }
+    else { g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 10; for (let k = 0; k < 2; k++) { g.save(); g.rotate(k * Math.PI / 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? 7 : 58 - k * 18; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); g.restore(); } }
+    const t = new THREE.CanvasTexture(c); if (kind === 'ring') this.ringT = t; else this.starT = t; return t; }
+  impact(x: number, y: number, z: number, kx: number, kz: number, col: number, crit = false) { const c = new THREE.Color(col);
+    for (let i = 0; i < (crit ? 10 : 6); i++) { const sp = 7 + Math.random() * 7; const a = Math.atan2(kz, kx) + (Math.random() - .5) * .9; this.p.emit({ x, y, z, vx: Math.cos(a) * sp, vy: (Math.random() - .2) * 3, vz: Math.sin(a) * sp, c: c.clone().lerp(new THREE.Color(1, 1, 1), .5), s: .16, s1: .02, life: .16 + Math.random() * .1, drag: 6 }); }
+    const mk = (kind: 'ring' | 'star', size: number, T: number, colr: THREE.Color) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex(kind), color: colr, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })); sp.position.set(x, y, z); sp.renderOrder = 9; sp.material.rotation = Math.random() * 6; this.R.scene.add(sp);
+      this.add({ t: 0, T, objs: [sp], up: (f) => { const k = f.t / f.T; sp.scale.setScalar(size * (kind === 'ring' ? .3 + k * 1.1 : 1 - k * .5)); sp.material.opacity = (1 - k) * (kind === 'ring' ? .9 : 1); } }); };
+    mk('ring', crit ? 2.6 : 1.5, crit ? .28 : .18, c.clone().lerp(new THREE.Color(1, 1, 1), .4)); if (crit) { mk('star', 2.2, .22, new THREE.Color(0xffe08a)); this.R.shake = Math.max(this.R.shake, .16); } }
   sparks(x: number, y: number, z: number, col: number, n = 10, spd = 6) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2; this.p.emit({ x, y, z, vx: Math.cos(a) * spd * Math.random(), vy: Math.sin(e) * spd * .8, vz: Math.sin(a) * spd * Math.random(), c: c.clone().lerp(new THREE.Color(1, 1, 1), Math.random() * .6), s: .22 + Math.random() * .2, life: .25 + Math.random() * .3, g: 9, drag: 3 }); } }
   // 撃破: 白く光る→溶けて消える(縁が光る)→魂の光が昇る→欠片とコイン
   kill(x: number, y: number, z: number, col: number, big = false) {
@@ -61,6 +72,8 @@ export class FX {
   }
   // 強化・取得などの光の柱
   pillar(x: number, z: number, col: number) { const c = new THREE.Color(col); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = Math.random() * .7; this.p.emit({ x: x + Math.cos(a) * r, y: .1, z: z + Math.sin(a) * r, vy: 3 + Math.random() * 5, c, s: .35, s1: .05, life: 1.1, drag: .3 }); } this.shock(x, z, 2.2, col); }
+  private hurtEl: HTMLDivElement | null = null;
+  hurtFlash(k = .5) { if (!this.hurtEl) { const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(200,10,20,.85) 100%);opacity:0'; document.body.appendChild(e); this.hurtEl = e; } this.hurtEl.animate([{ opacity: .25 + k * .55 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); }
   flash(a = .6) { this.flashEl.animate([{ opacity: a }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }); }
   dmgText(x: number, y: number, z: number, t: string) { const s = this.R.toScreen(new THREE.Vector3(x, y, z)); if (!s.vis) return; const el = document.createElement('div'); el.className = 'dmg st'; el.textContent = t; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 900); }
   // 光線: 長い帯が一瞬太く光って消える

@@ -57,7 +57,7 @@ export class Enemy {
   seatH = 0; get h() { return this.state === 'rest' ? this.seatH : this.state === 'leap' ? Math.sin(Math.min(1, this.leapT) * Math.PI) * 3.2 : (this.d.fly ? .9 + Math.sin(this.W.time * 3 + this.x) * .15 : 0); }
   get col() { return this.d.col || 0xffa060; }
   // ---- 毎フレーム ----
-  update(dt: number) {
+  update(dt: number) { if (this.squash > 0) { this.squash = Math.max(0, this.squash - dt); const k = this.squash / .18; this.a.mesh.scale.set(1 + k * .14, 1 - k * .1, 1); } else if (this.a.mesh.scale.y !== 1 && this.state !== 'dying') this.a.mesh.scale.set(1, 1, 1);
     if (this.d.id === 'dummy') { if (isNaN(this.hx0)) { this.hx0 = this.x; this.hz0 = this.z; } this.x = this.hx0; this.z = this.hz0; this.vx = this.vz = 0; this.state = 'chase'; this.hp = 99999; this.a.update(dt); if (this.a.cur === 'hit' && this.a.done) this.a.play('idle'); this.a.place(this.x, 0, this.z, false); const u = this.a.mat.uniforms.uFlash; if (u.value > 0) u.value = Math.max(0, u.value - dt * 6); return; }
     if (this.gim && this.state !== 'dying') { const G = this.gim; G.cd -= dt; if (G.vulnT > 0) G.vulnT -= dt; if (G.active) { this.t += dt; G.update(dt); this.a.update(dt); return; } if (this.phase >= 1 && G.cd <= 0 && G.done < 1 + this.phase && this.state === 'chase') { G.start(); return; } }
     const W = this.W, H = W.hero; this.t += dt; this.gcd -= dt; this.slowT -= dt; this.rootT -= dt; for (const [k, v] of this.cds) this.cds.set(k, v - dt);
@@ -181,13 +181,14 @@ export class Enemy {
   hit(dmg: number, crit: boolean, kx: number, kz: number) {
     if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
     this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);
-    this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : '');
+    this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : ''); this.W.fx.impact(this.x - kx * .3, this.h * .5 + .7, this.z - kz * .3, kx, kz, crit ? 0xffd35a : this.col, crit); this.squash = .18;
     if (this.d.id === 'dummy') { this.hp = 99999; this.a.play('hit', false, true); this.a.mat.uniforms.uFlash.value = .7; return; }
     if (this.hp <= 0) { this.die(); return; }
     // ボスは体力に応じて形態が変わる
     if (this.boss) { const r = this.hp / this.max; const ph = r < .33 ? 2 : r < .66 ? 1 : 0; if (ph > this.phase) { this.phase = ph; this.spdMul = 1 + ph * .12; this.W.fx.flash(.5); this.W.fx.pillar(this.x, this.z, this.col); this.W.R.shake = .5; this.W.ui.toast(ph === 1 ? `${this.d.name}の動きが変わった！` : `${this.d.name}が本気になった！`); Sfx.play('bossdown'); } return; }
     if (this.state !== 'act' && this.state !== 'leap' && (this.d.kbRes || 0) < .9) { if (this.state === 'wind' && this.d.tier >= 2 && Math.random() < .6) return; this.clearTeles(); this.state = 'stun'; this.t = 0; this.a.play('stun', false, true); this.vx = 0; this.vz = 0; }
   }
+  squash = 0;
   die() { const W = this.W; if (this.state === 'dying') return; this.clearTeles(); this.state = 'dying'; this.t = 0; (this.a.mat.uniforms.uEdgeCol.value as THREE.Color).set(this.col); W.fx.kill(this.x, this.h, this.z, this.col, this.boss || this.d.tier >= 2); this.hbBg.visible = false; Sfx.play(this.boss ? 'bossdown' : 'kill'); if (this.parentSummon) this.parentSummon.summoned--; W.onKill(this); }
   // 主が倒れる: よろめく→傾いて倒れ伏す→地面に響く→しばらく伏したあと光の粒になって昇る
   fallDir = 1; quiet = false;

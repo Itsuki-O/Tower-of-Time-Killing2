@@ -9,7 +9,7 @@ import { Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { buildRoom, pillar, portal, Room, wallMat, corridor, sbox, stoneMat, heavyDoor } from '../engine/field';
 import { buildLobbyScene, buildTrainScene, TowerDoor, TrainParts } from './lobby';
-import { Sfx, Bgm } from '../engine/audio';
+import { Sfx, Bgm , Amb, ambOf } from '../engine/audio';
 import { Actor } from '../engine/sprite';
 import { dummySheet } from '../engine/paint';
 import { UI } from '../ui/ui';
@@ -106,7 +106,7 @@ export class Game {
   async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
   startTutorial(i: number) { Tutorial.cur?.end(false); const go = () => { new Tutorial(this, i); }; if (this.mode === 'train') go(); else { this.enterTraining(); setTimeout(go, 2800); } }
   async talkGuideTrain() { const c = await this.ui.dialog('案内人ミルラ', ['ここは訓練場。人形は何度でも起き上がるよ。', '奥の棚に近づけば、武器を持ち替えられる。溜め攻撃も試してみて。'], ['拠点に戻る', 'もう少し練習する']); if (c === 0) this.enterLobby(); }
-  enterTraining() { this.ui.wipe(() => { this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; this.party.spawn([]); H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
+  enterTraining() { this.ui.wipe(() => { Amb.play('hall'); this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; this.party.spawn([]); H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
   async talkGuide() {
     const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['訓練場へ連れて行って', '遊び方', '武器のこと', 'SPと成長', 'お供', 'チュートリアル', 'なんでもない']);
     if (c === 0) { await this.ui.dialog('案内人ミルラ', ['いいよ。ランタンについてきて。']); this.enterTraining(); return; }
@@ -119,7 +119,7 @@ export class Game {
   }
   async askEnter() { const c = await this.ui.dialog('塔の入口', ['重い扉の向こうに、果てしない階段が続いている。', '塔に挑む?'], ['挑む', 'まだ準備する']); if (c !== 0) return; if (!(await this.chooseWeapon())) return; this.busy = true; Sfx.play('door'); this.R.shake = .25; await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.enterTower(); }
   enterLobby(fromTitle = false) {
-    this.ui.wipe(() => { this.mode = 'lobby'; this.buildLobby(); const H = this.W.hero; H.x = 0; H.z = 4; H.state = 'free'; H.hp = H.maxHp; H.lock = false; H.refresh(); if (!this.ui.hud) this.ui.makeHud(); this.ui.hud.style.display = ''; this.ui.setFloor('拠点ロビー', Save.d.title ? '称号「' + Save.d.title + '」' : '塔の入口'); this.ui.setBoss(null); this.setPet(null); Party.run = []; this.party.spawn([]); this.R.follow(H.x, H.z, 1, true); Bgm.play('lobby'); }).then(() => { if (fromTitle) this.ui.banner('拠点ロビー', 'THE ENTRANCE HALL'); });
+    this.ui.wipe(() => { this.mode = 'lobby'; this.buildLobby(); const H = this.W.hero; H.x = 0; H.z = 4; H.state = 'free'; H.hp = H.maxHp; H.lock = false; H.refresh(); if (!this.ui.hud) this.ui.makeHud(); this.ui.hud.style.display = ''; this.ui.setFloor('拠点ロビー', Save.d.title ? '称号「' + Save.d.title + '」' : '塔の入口'); this.ui.setBoss(null); Amb.play('hall'); this.setPet(null); Party.run = []; this.party.spawn([]); this.R.follow(H.x, H.z, 1, true); Bgm.play('lobby'); }).then(() => { if (fromTitle) this.ui.banner('拠点ロビー', 'THE ENTRANCE HALL'); });
   }
   // ---------- 塔(通常・地下・エンドレス・屋上) ----------
   run = { kind: 'tower' as 'tower' | 'basement' | 'endless', floor: 1, room: 0, rooms: 3 };
@@ -132,7 +132,7 @@ export class Game {
     const rr = (n: number) => pool[(Math.random() * pool.length) | 0]?.id; const n = Math.min(10, 4 + Math.floor(fl / 6));
     return { rooms: [0, 1].map(() => ({ form: ['line', 'circle', 'pincer', 'wedge', 'scatter', 'guard'][(Math.random() * 6) | 0], waves: [Array.from({ length: n }, rr), Array.from({ length: Math.max(2, n - 2) }, rr)] })), guard: fl % 5 === 0 ? bosses[(Math.random() * bosses.length) | 0].id : null }; }
   edef(id: string) { return this.RS.enemies[id]; }
-  async playIntro() { this.paused = true; await playIntro(); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play(this.mode === 'lobby' ? 'lobby' : 'lobby'); }
+  async playIntro() { this.paused = true; const am = Amb.cur; Amb.stop(); await playIntro(); if (am) Amb.play(am); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play(this.mode === 'lobby' ? 'lobby' : 'lobby'); }
   async chooseWeapon() { const w = await this.ui.weaponSelect(ownedWeapons(Save.d.weapons).map(x => x.id), Save.d.weapon, id => this.W.hero.ensureWeapon(id)); if (!w) return false; await this.W.hero.setWeapon(w); return true; }
   async enterTower(kind: 'tower' | 'basement' | 'endless' = 'tower') {
     const pid = roll(); const p: PetDef | null = PETS.find(x => x.id === pid) || null; Party.run = p ? [p.id] : []; Save.d.runs++; Save.d.firstClear = true; Save.write();
@@ -170,6 +170,7 @@ export class Game {
     this.W.summonDef = (base: string) => this.summonDefOf(base);
     const tl = this.run.kind === 'basement' ? `地下${fl}層` : this.run.kind === 'endless' ? `果てなき${fl}層` : roof ? '屋上' : `第${fl}層`;
     this.ui.setFloor(tl, `${roof ? '天つ風の頂' : B.name}　・　${big ? '主の間' : `部屋 ${this.run.room + 1} / ${this.run.rooms - 1}`}`); this.ui.setBoss(null);
+    Amb.play(roof ? 'forest' : ambOf(B.id));
     Bgm.play(big ? (roof ? 'rest' : fl === 100 || (this.run.kind === 'basement' && fl === 100) ? 'final' : 'boss') : (B.bgm || 'dungeon'));
     if (this.resumeData) { const D = this.resumeData; this.resumeData = null; if (big && roof && D.enemies.some((e: any) => e.rest)) { this.restingHero(); const r = this.W.enemies[this.W.enemies.length - 1]; const s = D.enemies[0]; if (r && s) r.hp = s.hp; } else this.applyResume(D); return; }
     if (big && roof) { this.restingHero(); return; }

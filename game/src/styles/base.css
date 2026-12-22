@@ -25,3 +25,7 @@ body.mobile.portrait #rotate{display:flex}
 @keyframes toast{0%{opacity:0;letter-spacing:.6em}15%{opacity:1;letter-spacing:.2em}80%{opacity:1}100%{opacity:0}}
 .flash{position:fixed;inset:0;pointer-events:none;z-index:40;background:#fff;opacity:0}
 .vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 55%,rgba(5,3,15,.55) 100%)}
+/* 会心: 大きく弾けてから沈む・金の縁取り */
+.dmg.crit{font-size:30px;color:#fff3c0;text-shadow:0 0 0 #000,0 2px 0 #6a3a00,0 0 10px #ffb020,0 0 18px rgba(255,160,40,.7);animation:dmgcrit .9s cubic-bezier(.2,.8,.3,1) forwards}
+.dmg.crit::before{content:'会心';display:block;font-size:11px;letter-spacing:.3em;color:#ffd35a;text-align:center;margin-bottom:-4px}
+@keyframes dmgcrit{0%{transform:translate(-50%,0) scale(1.9);opacity:0}12%{transform:translate(-50%,-8px) scale(1.05);opacity:1}24%{transform:translate(-50%,-12px) scale(1.15)}100%{transform:translate(-50%,-46px) scale(1);opacity:0}}

@@ -12,7 +12,7 @@ export const whoName = (k: string) => k === 'hero' ? '主人公' : k.startsWith(
 export function showResults(S: Session, info: RunInfo): Promise<void> { return new Promise(res => {
   const el = document.createElement('div'); el.className = 'results'; document.getElementById('ui')!.appendChild(el);
   const T = Math.max(1, S.time); const avg = S.total / T; const srcs = Object.entries(S.src).filter(([, v]) => v.dmg > 0 || v.uses > 0).sort((a, b) => b[1].dmg - a[1].dmg);
-  const whos = Object.entries(S.who).sort((a, b) => b[1].dmg - a[1].dmg); const crit = S.hits ? S.crits / S.hits : 0; const acc = S.attacks ? Math.min(1, (S as any).strikeHits / Math.max(1, (S as any).strikes || S.attacks)) : 0;
+  const whos = Object.entries(S.who).sort((a, b) => b[1].dmg - a[1].dmg); const crit = S.hits ? S.crits / S.hits : 0; const st0 = (S as any).strikes || 0, sh0 = (S as any).strikeHits || 0; const acc = st0 ? Math.min(1, sh0 / st0) : S.attacks ? Math.min(1, S.hits / S.attacks) : 0;
   const reasonCol = info.reason === '敗北' ? '#ff7a8a' : info.reason === '放棄' ? '#c8c8d8' : info.reason === '踏破' || info.reason === 'クリア' ? '#f2c66a' : '#9ad8ff';
   const cmp = (v: number, p?: number) => p === undefined || !info.prev ? '' : `<em class="${v >= p ? 'up' : 'dn'}">${v >= p ? '▲' : '▼'}${fmt(Math.abs(v - p))}</em>`;
   el.innerHTML = `<div class="panel fade-in"><div class="rhead"><div><h3>${info.label || '挑戦の結果'}</h3><small>${new Date(S.date).toLocaleString('ja-JP')}</small></div><span class="reason" style="--c:${reasonCol}">${info.reason}</span></div>

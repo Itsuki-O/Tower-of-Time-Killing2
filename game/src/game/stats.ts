@@ -1,0 +1,4 @@
+import { TREE } from './data';
+import { Save } from './save';
+// 強化ツリーの効果を合計
+export function stats() { const s: Record<string, number> = {}; for (const id of Save.d.nodes) { const n = TREE.find(t => t.id === id); if (!n) continue; for (const k in n.eff) s[k] = (s[k] || 0) + n.eff[k]; } return { atk: 1 + (s.atk || 0), crit: .05 + (s.crit || 0), critd: 1.5 + (s.critd || 0), hp: 100 + (s.hp || 0), def: Math.min(.6, s.def || 0), spd: 1 + (s.spd || 0), dodge: 1 - (s.dodge || 0), iframe: 1 + (s.iframe || 0), chg: 1 + (s.chg || 0), chgspd: 1 + (s.chgspd || 0), area: 1 + (s.area || 0), sp: 1 + (s.sp || 0), norm: 1 + (s.norm || 0), aspd: 1 + (s.aspd || 0), lunge: 1 + (s.lunge || 0), fin: 1 + (s.fin || 0), regen: s.regen || 0, guts: s.guts || 0, after: s.after || 0, dodge2: s.dodge2 || 0, luck: s.luck || 0, dodgeLuck: s.dodgeLuck || 0, pet: 1 + (s.pet || 0) }; }

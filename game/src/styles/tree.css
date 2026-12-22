@@ -1,0 +1,19 @@
+/* ===== 強化ツリー: 星図のような回路 ===== */
+.tree{position:fixed;inset:0;z-index:48;background:#04030c;animation:treeIn .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes treeIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.tree canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.tree canvas:active{cursor:grabbing}
+.tree .top{position:absolute;display:flex;align-items:baseline;gap:18px}
+.tree .top b{font:700 26px var(--f-title);letter-spacing:.35em;color:#fff;text-shadow:0 0 18px rgba(120,160,255,.6)}
+.tree .top .spv{font:700 18px var(--f-title);color:var(--gold)}
+.tree .top .spv small{font:400 11px var(--f-ui);color:var(--dim);letter-spacing:.2em;margin-left:6px}
+.tree .side h3{margin:0;font:700 22px var(--f-title);letter-spacing:.15em}
+.tree .side .br{font-size:11px;letter-spacing:.35em;margin-top:4px}
+.tree .side .tier{display:inline-block;margin-top:10px;font-size:10px;letter-spacing:.2em;padding:2px 8px;border:1px solid currentColor}
+.tree .side p{color:#d0d4f0;font-size:14px;line-height:1.8;margin:12px 0}
+.tree .side .cost{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.tree .side .cost b{font:700 20px var(--f-title);color:var(--gold)}
+.tree .close{position:absolute;right:24px;top:20px}
+.tree .legend{position:absolute;left:32px;bottom:22px;display:flex;gap:16px;font-size:11px;color:var(--dim)}
+.tree .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;transform:rotate(45deg)}
+body.mobile .tree .legend{display:none}

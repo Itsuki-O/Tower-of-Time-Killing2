@@ -1,0 +1,49 @@
+import { Save } from '../game/save';
+// 効果音とBGMをその場で合成する(音声ファイル不要)
+let ctx: AudioContext | null = null, master: GainNode, seBus: GainNode, bgmBus: GainNode, rev: ConvolverNode;
+function init() { if (ctx) return ctx; ctx = new (window.AudioContext || (window as any).webkitAudioContext)(); master = ctx.createGain(); master.connect(ctx.destination); seBus = ctx.createGain(); bgmBus = ctx.createGain(); seBus.connect(master); bgmBus.connect(master);
+  rev = ctx.createConvolver(); const L = ctx.sampleRate * 2.2, b = ctx.createBuffer(2, L, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6); } rev.buffer = b; const rg = ctx.createGain(); rg.gain.value = .22; rev.connect(rg); rg.connect(master); vol(); return ctx; }
+function vol() { if (!ctx) return; seBus.gain.value = Save.d.settings.se; bgmBus.gain.value = Save.d.settings.bgm * .55; }
+function noise(dur: number) { const c = ctx!, b = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; }
+function env(g: GainNode, t: number, a: number, peak: number, dec: number) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dec); }
+function tone(type: OscillatorType, f0: number, f1: number, dur: number, peak: number, out: AudioNode = seBus, t = ctx!.currentTime) { const o = ctx!.createOscillator(), g = ctx!.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); env(g, t, .005, peak, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); return g; }
+function nz(dur: number, f: number, q: number, peak: number, type: BiquadFilterType = 'bandpass', t = ctx!.currentTime) { const s = noise(dur + .05), fl = ctx!.createBiquadFilter(), g = ctx!.createGain(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q; env(g, t, .004, peak, dur); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(t); s.stop(t + dur + .05); return fl; }
+const SFX: Record<string, () => void> = {
+  swing: () => { const f = nz(.16, 1800, 1.2, .35); f.frequency.exponentialRampToValueAtTime(500, ctx!.currentTime + .15); },
+  charge: () => { nz(.35, 900, 2, .4).frequency.exponentialRampToValueAtTime(3000, ctx!.currentTime + .3); tone('sawtooth', 120, 60, .3, .12); },
+  hit: () => { nz(.08, 2500, .8, .45); tone('square', 220, 90, .09, .12); },
+  crit: () => { nz(.12, 3200, .7, .5); tone('triangle', 880, 1320, .15, .2); tone('square', 180, 70, .14, .18); },
+  kill: () => { nz(.35, 1200, .6, .35, 'lowpass'); tone('sine', 660, 1320, .25, .15); tone('triangle', 990, 1980, .3, .08); },
+  bossdown: () => { nz(1.4, 400, .5, .7, 'lowpass'); tone('sawtooth', 110, 30, 1.3, .3); tone('sine', 523, 1046, 1, .2); },
+  spawn: () => { const f = nz(.9, 300, 3, .25); f.frequency.exponentialRampToValueAtTime(1400, ctx!.currentTime + .8); tone('sine', 140, 280, .8, .08); },
+  wind: () => tone('triangle', 400, 900, .25, .06),
+  slam: () => { nz(.5, 180, .7, .7, 'lowpass'); tone('sine', 90, 35, .45, .5); },
+  shot: () => { tone('square', 1200, 300, .12, .08); nz(.06, 3000, 1, .15); },
+  hurt: () => { tone('sawtooth', 300, 80, .2, .25); nz(.15, 800, 1, .3); },
+  dodge: () => { const f = nz(.2, 600, 1.5, .25); f.frequency.exponentialRampToValueAtTime(2600, ctx!.currentTime + .18); },
+  unlock: () => { const t = ctx!.currentTime; [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, .5, .14, seBus, t + i * .06)); nz(.6, 5000, .5, .12, 'highpass'); },
+  ui: () => tone('sine', 880, 1100, .06, .08), ok: () => { tone('triangle', 660, 660, .1, .1); tone('triangle', 990, 990, .14, .08, seBus, ctx!.currentTime + .07); },
+  door: () => { tone('sine', 220, 440, 1.2, .15); tone('sine', 330, 660, 1.2, .1); nz(1, 1500, .5, .1, 'highpass'); },
+};
+export const Sfx = { play(k: string) { if (!ctx) return; try { SFX[k]?.(); } catch { } }, unlock() { init(); ctx!.resume(); vol(); Bgm.resume(); }, vol };
+// ---- BGM: 場所ごとの曲を音符の並びから鳴らす ----
+type Song = { bpm: number; key: number; prog: number[][]; lead: string; bass: string; pad: OscillatorType; leadT: OscillatorType; drum: string; };
+const SONGS: Record<string, Song> = {
+  title: { bpm: 72, key: 57, prog: [[0, 3, 7, 10], [-4, 0, 3, 7], [-2, 2, 5, 9], [-5, -1, 2, 5]], lead: '7.5.3.2.0...3.5.7.10.7...', bass: '0...0...', pad: 'sine', leadT: 'triangle', drum: '' },
+  lobby: { bpm: 92, key: 60, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]], lead: '4.7.11.9.7...4.2.4.7.....', bass: '0.0.7.0.', pad: 'triangle', leadT: 'sine', drum: 'k...s...k.k.s...' },
+  dungeon: { bpm: 118, key: 50, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -1, 2]], lead: '12.10.7.10.12.15.14.12.10.7....', bass: '0.0.0.12.0.0.-2.10.', pad: 'sawtooth', leadT: 'square', drum: 'k.h.s.h.k.k.s.h.' },
+  boss: { bpm: 148, key: 52, prog: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-2, 1, 5]], lead: '12.12.15.12.18.17.15.13.12...', bass: '0.0.12.0.0.0.13.1.', pad: 'sawtooth', leadT: 'sawtooth', drum: 'k.hsk.hsk.hsk.ss' },
+};
+export const Bgm = {
+  cur: '', timer: 0 as any, step: 0, nodes: [] as AudioNode[],
+  play(name: string) { if (this.cur === name) return; this.cur = name; this.step = 0; clearInterval(this.timer); this.timer = 0; if (!ctx) return; this.start(); },
+  resume() { if (this.cur && ctx && !this.timer) this.start(); },
+  start() { const s = SONGS[this.cur]; if (!s || !ctx) return; const sp = 60 / s.bpm / 2; let next = ctx.currentTime + .1;
+    this.timer = setInterval(() => { if (!ctx) return; while (next < ctx.currentTime + .25) { this.tick(s, next, sp); next += sp; this.step++; } }, 60); },
+  tick(s: Song, t: number, sp: number) { const c = ctx!; const bar = Math.floor(this.step / 16) % s.prog.length, i = this.step % 16; const ch = s.prog[bar]; const hz = (n: number) => 440 * Math.pow(2, (s.key + n - 69) / 12);
+    if (i === 0) for (const n of ch) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = s.pad; o.frequency.value = hz(n); f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .4); g.gain.linearRampToValueAtTime(0, t + sp * 16); o.connect(f); f.connect(g); g.connect(bgmBus); g.connect(rev); o.start(t); o.stop(t + sp * 16 + .1); }
+    const L = s.lead.split('.'); const ln = L[(this.step) % L.length]; if (ln !== '' && ln !== undefined && (this.step >> 4) % 2 === 1) { const n = +ln; const o = c.createOscillator(), g = c.createGain(); o.type = s.leadT; o.frequency.value = hz(n + 12); env(g, t, .01, .05, sp * 1.8); o.connect(g); g.connect(bgmBus); g.connect(rev); o.start(t); o.stop(t + sp * 2); }
+    const B = s.bass.split('.'); const bn = B[i % B.length]; if (bn !== '' && bn !== undefined) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = hz(+bn + ch[0] - 24); env(g, t, .01, .12, sp * 1.6); o.connect(g); g.connect(bgmBus); o.start(t); o.stop(t + sp * 2); }
+    const d = s.drum[i]; if (d === 'k') { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); env(g, t, .002, .35, .14); o.connect(g); g.connect(bgmBus); o.start(t); o.stop(t + .2); }
+    else if (d === 's' || d === 'h') { const s2 = noise(.2), f = c.createBiquadFilter(), g = c.createGain(); f.type = d === 's' ? 'bandpass' : 'highpass'; f.frequency.value = d === 's' ? 1800 : 7000; env(g, t, .002, d === 's' ? .16 : .05, d === 's' ? .12 : .04); s2.connect(f); f.connect(g); g.connect(bgmBus); s2.start(t); s2.stop(t + .2); } },
+};

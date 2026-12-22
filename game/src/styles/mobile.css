@@ -1,0 +1,28 @@
+/* ===== スマホ版: 大きな指の操作、下からのシート ===== */
+body.mobile .title .logo{left:5vw;top:8vh}
+body.mobile .title .menu{left:auto;right:5vw;bottom:8vh;align-items:flex-end}
+body.mobile .title .menu .btn{min-width:220px;padding:13px 24px;font-size:16px;text-align:right}
+body.mobile .news{left:0;right:0;bottom:0;height:78vh;border-radius:0}
+body.mobile .hud .hp{left:max(16px,env(safe-area-inset-left));bottom:auto;top:62px;width:38vw}
+body.mobile .hud .wep{display:none}
+body.mobile .hud .hint{display:none}
+body.mobile .hud .floor{left:max(16px,env(safe-area-inset-left));top:10px}
+body.mobile .hud .floor .n{font-size:19px}
+body.mobile .hud .sp{right:max(72px,env(safe-area-inset-right))}
+body.mobile .hud .pet{top:64px;right:max(16px,env(safe-area-inset-right))}
+body.mobile .dialog{bottom:2vh;width:min(700px,74vw);left:44%}
+.touch{position:fixed;inset:0;z-index:12;pointer-events:none}
+.touch *{pointer-events:auto}
+.touch .stickZone{position:absolute;left:0;top:25%;bottom:0;width:45%}
+.touch .stick{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:radial-gradient(circle,rgba(110,130,255,.15),transparent 70%);display:none;pointer-events:none}
+.touch .stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#a8b4ff 60%,#5a62b8);box-shadow:0 0 16px rgba(140,160,255,.7)}
+.touch .btns{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:230px;height:200px}
+.touch .tb{position:absolute;border-radius:50%;display:grid;place-items:center;font:700 14px var(--f-ui);color:#fff;border:2px solid rgba(255,255,255,.3);background:radial-gradient(circle at 40% 30%,rgba(120,110,220,.55),rgba(20,18,50,.75));box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.touch .tb.on{filter:brightness(1.6);transform:scale(.94)}
+.touch .atk{right:0;bottom:0;width:96px;height:96px;font-size:16px;background:radial-gradient(circle at 40% 30%,rgba(255,200,120,.7),rgba(120,60,20,.8))}
+.touch .dodge{right:110px;bottom:4px;width:66px;height:66px}
+.touch .act{right:24px;bottom:112px;width:60px;height:60px}
+.touch .menu{position:fixed;right:max(14px,env(safe-area-inset-right));top:10px;width:46px;height:46px;border-radius:12px}
+.touch .treeB{position:fixed;right:max(68px,env(safe-area-inset-right));top:10px;width:46px;height:46px;border-radius:12px}
+body.mobile .tree .side{position:absolute;left:0;right:0;bottom:0;padding:16px 20px;max-height:42vh}
+body.mobile .tree .top{left:16px;top:10px}

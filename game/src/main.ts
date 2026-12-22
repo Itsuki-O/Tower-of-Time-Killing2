@@ -1,0 +1,11 @@
+import './styles/base.css';
+import './styles/ui.css';
+import './styles/tree.css';
+import './styles/pc.css';
+import './styles/mobile.css';
+import { Platform } from './platform';
+import { Game } from './game/game';
+Platform.init();
+const game = new Game();
+(window as any).GAME = game;
+game.boot();

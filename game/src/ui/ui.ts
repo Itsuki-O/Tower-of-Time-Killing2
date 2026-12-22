@@ -1,0 +1,80 @@
+import { Assets } from '../engine/assets';
+import { Input } from '../engine/input';
+import { Sfx, Bgm } from '../engine/audio';
+import { Platform } from '../platform';
+import { Save } from '../game/save';
+import { WEAPONS, PetDef } from '../game/data';
+
+const h = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
+export class UI {
+  root = document.getElementById('ui')!; hud!: HTMLElement; promptEl: HTMLElement | null = null; dlgOpen = false; modal = false;
+  add(el: HTMLElement) { this.root.appendChild(el); return el; }
+  toast(msg: string) { const el = h(`<div class="toast">${msg}</div>`); document.body.appendChild(el); setTimeout(() => el.remove(), 2500); }
+  banner(n: string, s: string) { const el = h(`<div class="banner"><div class="n">${n}</div><div class="s">${s}</div><div class="ln"></div></div>`); document.body.appendChild(el); el.animate([{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 2600, easing: 'ease-out' }).onfinish = () => el.remove(); }
+  // 円が閉じて開く画面遷移
+  wipe(mid: () => void | Promise<void>) { return new Promise<void>(res => { const el = h(`<div class="wipe"></div>`); document.body.appendChild(el); el.animate([{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }], { duration: 380, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' }).onfinish = async () => { await mid(); await new Promise(r => setTimeout(r, 120)); el.style.clipPath = ''; el.animate([{ clipPath: 'circle(75% at 50% 50%)', opacity: 1 }, { clipPath: 'circle(0% at 50% 50%)', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' }).onfinish = () => { el.remove(); res(); }; }; }); }
+  prompt(text: string | null, x = 0, y = 0) { if (!text) { this.promptEl?.remove(); this.promptEl = null; return; } if (!this.promptEl) { this.promptEl = h(`<div class="prompt"></div>`); document.body.appendChild(this.promptEl); } const k = Platform.mobile ? '' : '<span class="kbd">E</span> '; this.promptEl.innerHTML = k + text; this.promptEl.style.left = x + 'px'; this.promptEl.style.top = y + 'px'; }
+  dialog(who: string, lines: string[], choices?: string[]) {
+    return new Promise<number>(res => { this.dlgOpen = true; const el = h(`<div class="dialog panel fade-in"><div class="who">${who}</div><div class="txt"></div><div class="choices"></div><div class="nx">${Platform.mobile ? 'タップで進む' : 'E / クリックで進む'}</div></div>`); this.add(el);
+      const tx = el.querySelector('.txt') as HTMLElement, ch = el.querySelector('.choices') as HTMLElement; let i = 0, typing = 0 as any, full = '';
+      const show = () => { full = lines[i]; let k = 0; tx.textContent = ''; clearInterval(typing); typing = setInterval(() => { tx.textContent = full.slice(0, ++k); if (k % 2 === 0) Sfx.play('ui'); if (k >= full.length) { clearInterval(typing); typing = 0; if (i === lines.length - 1 && choices) showChoices(); } }, 28); };
+      const showChoices = () => { ch.innerHTML = ''; choices!.forEach((c, j) => { const b = h(`<button class="btn">${c}</button>`); b.onclick = (e) => { e.stopPropagation(); Sfx.play('ok'); close(j); }; ch.appendChild(b); }); };
+      const close = (r: number) => { el.remove(); removeEventListener('keydown', key); this.dlgOpen = false; setTimeout(() => res(r), 50); };
+      const next = () => { if (typing) { clearInterval(typing); typing = 0; tx.textContent = full; if (i === lines.length - 1 && choices) showChoices(); return; } if (i === lines.length - 1) { if (!choices) close(0); return; } i++; show(); };
+      const key = (e: KeyboardEvent) => { if (['KeyE', 'Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); next(); } };
+      el.onclick = next; setTimeout(() => addEventListener('keydown', key), 80); show(); });
+  }
+  // ---- タイトル ----
+  title(onStart: () => void) {
+    const unread = Assets.news.filter(n => !Save.d.seenNews.includes(n.id)).length;
+    const el = h(`<div class="title"><div class="logo fade-in"><div class="jp">ひまつぶしの塔<span class="two">2</span></div><span class="en">TOWER OF TIME-KILLING II</span><div class="line"></div></div>
+      <div class="menu"><button class="btn gold" data-a="start">塔へ入る<small>ENTER THE TOWER</small></button><button class="btn" data-a="news">お知らせ<small>NEWS</small></button><button class="btn" data-a="opt">設定<small>SETTINGS</small></button></div>
+      <button class="btn newsBtn" data-a="news" style="position:absolute">お知らせ ${unread ? `<span class="badge">${unread}</span>` : ''}</button>
+      <div class="ver">ver 0.1 ・ ${Platform.mobile ? 'スマホ版' : 'PC版'}</div></div>`);
+    if (Platform.mobile) el.querySelector('.newsBtn')!.remove(); this.add(el);
+    el.querySelectorAll('[data-a]').forEach(b => (b as HTMLElement).onclick = (e) => { e.stopPropagation(); Sfx.unlock(); Sfx.play('ok'); const a = (b as HTMLElement).dataset.a; if (a === 'start') { el.remove(); onStart(); } else if (a === 'news') this.news(() => { const bd = el.querySelector('.badge'); bd?.remove(); }); else if (a === 'opt') this.settings(); });
+    const first = () => { Sfx.unlock(); Bgm.play('title'); removeEventListener('pointerdown', first); removeEventListener('keydown', first); }; addEventListener('pointerdown', first); addEventListener('keydown', first);
+    return el;
+  }
+  news(onClose?: () => void) {
+    this.modal = true; const seen = new Set(Save.d.seenNews);
+    const el = h(`<div class="news panel fade-in"><header><b>お知らせ</b><button class="x">✕</button></header><div class="list">${Assets.news.map(n => `<article class="${seen.has(n.id) ? '' : 'new'}"><span class="tag">${n.tag}</span><time>${n.date}</time><h4>${n.title}</h4><p>${n.body}</p></article>`).join('') || '<p style="color:var(--dim)">お知らせはありません</p>'}</div></div>`);
+    this.add(el); for (const n of Assets.news) seen.add(n.id); Save.d.seenNews = [...seen]; Save.write();
+    (el.querySelector('.x') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); this.modal = false; onClose?.(); };
+  }
+  settings(extra?: { weapons?: boolean; onWeapon?: (id: string) => void; onTitle?: () => void }) {
+    this.modal = true; const s = Save.d.settings;
+    const el = h(`<div class="pause"><div class="panel fade-in"><h3>${extra ? '一時停止' : '設定'}</h3>
+      ${extra?.weapons ? `<div style="font-size:12px;color:var(--dim);letter-spacing:.2em">武器を選ぶ</div><div class="weplist">${WEAPONS.map(w => `<button data-w="${w.id}" class="${Save.d.weapon === w.id ? 'on' : ''}">${w.name}<small>${w.role}</small></button>`).join('')}</div>` : ''}
+      <div class="row">BGM <input type="range" min="0" max="1" step=".05" value="${s.bgm}" data-k="bgm"></div><div class="row">効果音 <input type="range" min="0" max="1" step=".05" value="${s.se}" data-k="se"></div>
+      <div class="row">画面の揺れ <input type="checkbox" ${s.shake ? 'checked' : ''} data-k="shake"></div>
+      <button class="btn gold" data-a="close">戻る</button>${extra?.onTitle ? '<button class="btn" data-a="title">タイトルへ</button>' : ''}</div></div>`);
+    this.add(el);
+    el.querySelectorAll('input').forEach(i => i.oninput = () => { const k = i.dataset.k as 'bgm' | 'se' | 'shake'; (s as any)[k] = i.type === 'checkbox' ? i.checked : +i.value; Save.write(); Sfx.vol(); });
+    el.querySelectorAll('[data-w]').forEach(b => (b as HTMLElement).onclick = () => { el.querySelectorAll('[data-w]').forEach(x => x.classList.remove('on')); b.classList.add('on'); Sfx.play('ok'); extra?.onWeapon?.((b as HTMLElement).dataset.w!); });
+    (el.querySelector('[data-a=close]') as HTMLElement).onclick = () => { Sfx.play('ui'); el.remove(); this.modal = false; };
+    const t = el.querySelector('[data-a=title]') as HTMLElement; if (t) t.onclick = () => { el.remove(); this.modal = false; extra!.onTitle!(); };
+  }
+  petCard(p: PetDef) { return new Promise<void>(res => { this.modal = true; const el = h(`<div class="petcard panel fade-in"><div style="font-size:11px;letter-spacing:.4em;color:var(--dim)">今回のお供</div><div class="face" style="color:${p.col}">${({ pyon: '🐰', hinoko: '🐲', kiraboshi: '⭐', mofu: '🐑', kame: '🐢', hotaru: '✨', kumo: '🕸', yuki: '❄', nemu: '🐱', gaogao: '🦁', piyo: '🐤', kogane: '🪲' } as any)[p.id] || '✦'}</div><h3>${p.name}</h3><div class="role">${p.role}</div><p>${p.desc}</p><div class="br">${p.branches.map(b => `<span>${b}</span>`).join('')}</div><button class="btn gold">いっしょに登る</button></div>`); this.add(el); (el.querySelector('button') as HTMLElement).onclick = () => { Sfx.play('ok'); el.remove(); this.modal = false; res(); }; }); }
+  // ---- HUD ----
+  makeHud() { this.hud = h(`<div class="hud"><div class="floor"><div class="n"></div><div class="s"></div></div><div class="sp"><b></b><small>強化ポイント</small></div><div class="pet"></div>
+    <div class="wep"><div class="ic"></div><div><div class="nm"></div><div class="rl"></div><div class="combo"><i></i><i></i><i></i></div></div></div>
+    <div class="hp"><div class="txt">HP <span></span></div><div class="bar"><div class="ghost"></div><div class="fill"></div></div></div>
+    <div class="boss"><div class="nm"></div><div class="bar"><div class="fill"></div></div></div>
+    <div class="hint"><span><span class="kbd">J</span> 攻撃(長押しで溜め)</span><span><span class="kbd">Space</span> 回避</span><span><span class="kbd">E</span> 調べる</span><span><span class="kbd">Tab</span> 強化</span><span><span class="kbd">Esc</span> メニュー</span></div></div>`); this.add(this.hud); if (Platform.mobile) this.touch(); return this.hud; }
+  setFloor(n: string, s: string) { (this.hud.querySelector('.floor .n') as HTMLElement).textContent = n; (this.hud.querySelector('.floor .s') as HTMLElement).textContent = s; }
+  setPet(p: PetDef | null) { const el = this.hud.querySelector('.pet') as HTMLElement; el.innerHTML = p ? `<i style="color:${p.col};background:${p.col}"></i><span>${p.name}<br><small style="color:var(--dim)">${p.role}</small></span>` : ''; }
+  setBoss(name: string | null, r = 1) { const b = this.hud.querySelector('.boss') as HTMLElement; b.classList.toggle('on', !!name); if (name) { (b.querySelector('.nm') as HTMLElement).textContent = name; (b.querySelector('.fill') as HTMLElement).style.transform = `scaleX(${Math.max(0, r)})`; } }
+  updHud(hero: any) { const H = this.hud; const r = hero.hp / hero.maxHp; (H.querySelector('.hp .fill') as HTMLElement).style.transform = `scaleX(${r})`; (H.querySelector('.hp .ghost') as HTMLElement).style.transform = `scaleX(${r})`; (H.querySelector('.hp .txt span') as HTMLElement).textContent = `${hero.hp} / ${hero.maxHp}`;
+    (H.querySelector('.sp b') as HTMLElement).textContent = String(Save.d.sp); (H.querySelector('.wep .ic') as HTMLElement).textContent = hero.w.name[0]; (H.querySelector('.wep .nm') as HTMLElement).textContent = hero.w.name; (H.querySelector('.wep .rl') as HTMLElement).textContent = hero.w.role;
+    H.querySelectorAll('.combo i').forEach((e, i) => e.classList.toggle('on', hero.state === 'atk' && hero.step >= i)); }
+  // ---- スマホの操作 ----
+  touch() { const el = h(`<div class="touch"><div class="stickZone"></div><div class="stick"><i></i></div><div class="btns"><div class="tb atk">攻撃</div><div class="tb dodge">回避</div><div class="tb act">調べる</div></div><div class="tb menu">≡</div><div class="tb treeB">✦</div></div>`); this.add(el);
+    const zone = el.querySelector('.stickZone') as HTMLElement, st = el.querySelector('.stick') as HTMLElement, knob = st.querySelector('i') as HTMLElement; let id = -1, cx = 0, cy = 0;
+    zone.addEventListener('pointerdown', e => { id = e.pointerId; cx = e.clientX; cy = e.clientY; st.style.display = 'block'; st.style.left = cx + 'px'; st.style.top = cy + 'px'; zone.setPointerCapture(id); });
+    zone.addEventListener('pointermove', e => { if (e.pointerId !== id) return; let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy), m = 52; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; Input.stick.x = dx / m; Input.stick.y = dy / m; });
+    const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; st.style.display = 'none'; knob.style.transform = ''; Input.stick.x = Input.stick.y = 0; }; zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+    const bind = (sel: string, name: string) => { const b = el.querySelector(sel) as HTMLElement; b.addEventListener('pointerdown', e => { e.preventDefault(); Sfx.unlock(); b.classList.add('on'); Input.press(name); }); const r = () => { b.classList.remove('on'); Input.release(name); }; b.addEventListener('pointerup', r); b.addEventListener('pointercancel', r); b.addEventListener('pointerleave', r); };
+    bind('.atk', 'attack'); bind('.dodge', 'dodge'); bind('.act', 'act'); bind('.menu', 'menu'); bind(".treeB", "treeBtn");
+  }
+}

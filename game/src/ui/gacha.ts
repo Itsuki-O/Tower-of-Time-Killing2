@@ -1,21 +1,20 @@
-// 挑戦ごとにランダムで決まるお供の「選ばれ方」の演出。レア度で光の色と演出が変わる。
+// 挑戦ごとにランダムで決まるお供の「選ばれ方」の演出。光の色はその子の色。
 import { PETS } from '../game/data';
-import { RARITY } from '../game/companion';
+import { aiOf } from '../game/companion';
 import { Save } from '../game/save';
 import { Sfx } from '../engine/audio';
 
-const RATE = [[5, .06], [4, .24], [3, .70]] as const;
 const BU = () => import.meta.env.BASE_URL;
-const stars = (n: number) => '★'.repeat(n);
-// 挑戦のはじめに、塔がお供を一匹選ぶ(珍しい子ほど出にくい)
-export function roll(): string { const r = Math.random(); let acc = 0; let star = 3; for (const [s, p] of RATE) { acc += p; if (r < acc) { star = s; break; } } const pool = PETS.filter(p => (RARITY[p.id] || 3) === star); return pool[(Math.random() * pool.length) | 0].id; }
+
+// 挑戦のはじめに、塔がお供を一匹選ぶ(どの子も同じ確率。格付けはしない)
+export function roll(): string { return PETS[(Math.random() * PETS.length) | 0].id; }
 // 選ばれたお供を見せる演出。初めて会った子には「はじめまして」を出す
 export function revealPet(id: string) { const isNew = !Save.d.petsMet.includes(id); if (isNew) { Save.d.petsMet.push(id); Save.write(); } return summonShow([id], [isNew]); }
 function circle(g: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, col: string, a: number) { g.save(); g.translate(x, y); g.scale(1, .32); g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = 2; for (const k of [1, .8, .55]) { g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.stroke(); } g.rotate(t * .6); for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(r * .55, 0); g.lineTo(r, 0); g.stroke(); g.fillStyle = col; g.fillRect(r * .85 - 3, -3, 6, 6); } g.rotate(-t * 1.4); g.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI * 2 * 2; g.lineTo(Math.cos(a) * r * .55, Math.sin(a) * r * .55); } g.stroke(); g.restore(); }
 
-// 召喚の演出: 魔法陣 → 光が集まる → レア度の色の光柱 → カードがめくれる(★5は虹と揺れ)。タップで早送り・スキップ
+// 選ばれる演出: 魔法陣 → 光が集まる → その子の色の光柱 → カードがめくれる。タップで早送り・スキップ
 function summonShow(ids: string[], news: boolean[]) { return new Promise<void>(res => {
-  const top = Math.max(...ids.map(id => RARITY[id] || 3)); const COL = top >= 5 ? '#ffd76a' : top >= 4 ? '#c08aff' : '#7ab8ff';
+  const top = 0; const COL = PETS.find(x => x.id === ids[0])?.col || '#7ab8ff'; // 光の色はその子の色
   const el = document.createElement('div'); el.className = 'summon'; el.innerHTML = `<canvas></canvas><div class="scap">塔が、この挑戦のお供を選んでいる……</div><div class="cards"></div><button class="skip">スキップ ▶▶</button>`; document.body.appendChild(el);
   const cv = el.querySelector('canvas') as HTMLCanvasElement; const g = cv.getContext('2d')!; const W = cv.width = innerWidth, H = cv.height = innerHeight; let t = 0, fast = 1, done = false, phase = 0; const parts: { x: number; y: number; vx: number; vy: number; l: number }[] = [];
   Sfx.play('charge'); setTimeout(() => Sfx.play('drone'), 200);
@@ -28,7 +27,7 @@ function summonShow(ids: string[], news: boolean[]) { return new Promise<void>(r
     if (t > 2.6 && phase === 1) { phase = 2; reveal(); }
     if (phase < 3) requestAnimationFrame(frame); };
   const reveal = () => { phase = 3; el.classList.add('show'); (el.querySelector('.scap') as HTMLElement).textContent = 'この挑戦のお供が決まった'; const box = el.querySelector('.cards') as HTMLElement; box.classList.toggle('one', ids.length === 1);
-    ids.forEach((id, i) => { const p = PETS.find(x => x.id === id)!; const st = RARITY[id] || 3; const c = document.createElement('div'); c.className = `card r${st}`; c.innerHTML = `<div class="in"><div class="bk"></div><div class="fr"><img src="${BU()}ui/face_pet_${id}.webp" alt=""><b>${p.name}</b><i>${stars(st)}</i><small>${p.role}</small>${news[i] ? '<em>はじめまして!</em>' : '<em class="up">また会えたね</em>'}</div></div>`; box.appendChild(c);
+    ids.forEach((id, i) => { const p = PETS.find(x => x.id === id)!; const st = 3; const c = document.createElement('div'); c.className = 'card'; c.style.setProperty('--pc', p.col); c.innerHTML = `<div class="in"><div class="bk"></div><div class="fr"><img src="${BU()}ui/face_pet_${id}.webp" alt=""><b>${p.name}</b><i>${p.role}</i><small>得意技「${aiOf(id).skill}」</small>${news[i] ? '<em>はじめまして!</em>' : '<em class="up">また会えたね</em>'}</div></div>`; box.appendChild(c);
       setTimeout(() => { c.classList.add('flip'); Sfx.play(st >= 5 ? 'unlock' : st >= 4 ? 'just' : 'ok'); }, (ids.length === 1 ? 300 : 200 + i * 170) / fast); });
     const ok = document.createElement('button'); ok.className = 'btn gold ok'; ok.textContent = 'OK'; ok.onclick = finish; setTimeout(() => el.appendChild(ok), (400 + ids.length * 170) / fast); };
   const finish = () => { done = true; el.remove(); res(); };

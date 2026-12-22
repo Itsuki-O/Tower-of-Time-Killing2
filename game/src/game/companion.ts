@@ -25,7 +25,7 @@ const AI: Record<string, { kind: string; range: number; cd: number; sk: number; 
   kogane: { kind: 'support', range: 2.5, cd: 1.6, sk: 10, hp: 1, desc: '回復の実を見つけてくる。経験も少し増える。', skill: '宝さがし' },
 };
 export const aiOf = (id: string) => AI[id] || AI.pyon;
-const starMul = (s: number) => s >= 5 ? 1.55 : s >= 4 ? 1.25 : 1;
+const starMul = (_s: number) => 1; // 格付けはしない(どの子も同じ立場。違いは役割と得意技)
 export function petInfo(id: string) { const G: any = (window as any).GAME; return { star: RARITY[id] || 3, lv: 1 + Math.min(9, G?.petLv || 0) }; }
 
 export class Comp {

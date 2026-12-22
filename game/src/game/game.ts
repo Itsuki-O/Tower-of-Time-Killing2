@@ -16,6 +16,8 @@ import { UI } from '../ui/ui';
 import { openPerks } from '../ui/buildui';
 import { Party } from './companion';
 import { roll, revealPet } from '../ui/gacha';
+import { Tutorial } from './tutorial';
+import { openBuild } from '../ui/buildui';
 import { showResults, showHistory, dpsOverlay, RunInfo } from '../ui/results';
 import { World, Hero, Enemy } from './world';
 import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
@@ -38,7 +40,7 @@ export class Game {
     this.party = new Party(this.W); (this.W as any).party = this.party;
     this.W.onKillCb = (e) => this.onKill(e); this.W.onHeroDeadCb = () => this.onDead();
     this.buildLobby(); this.W.hero = new Hero(this.W); this.W.hero.x = 0; this.W.hero.z = 4; this.W.hero.lock = true; this.W.hero.a.place(0, 0, 4, false);
-    this.mode = 'title'; this.ui.title(async () => { if (!Save.d.seenIntro) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); });
+    this.mode = 'title'; this.ui.title(async () => { const first = !Save.d.seenIntro; if (first) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); if (first || !Tutorial.sv().fin && !Tutorial.sv().done.length) setTimeout(() => this.offerTutorial(), 1600); });
     let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; this.frame(sm); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   // 経験: 共通(キャラ)と武器。レベルが上がるとSPの上限が増える
@@ -91,22 +93,29 @@ export class Game {
     const P = buildTrainScene(this.fx, names, ownedWeapons(Save.d.weapons).map(w => w.id)); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
     for (const [x, z] of [[-7.6, -1.8], [-4.4, -3.4], [-6.8, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練の的', sheet: 'dummy', hp: 99999, atk: 0, spd: 0, r: .55, scale: .82, ai: 'static', moves: [], col: 0xffe0a0, sp: 0 } as any, x, z); this.W.enemies.push(d); R.cols.push({ x0: x - .4, x1: x + .4, z0: z - .3, z1: z + .3 }); }
     for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
+    for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'のビルドを組む', when: () => this.W.hero.w.id === r.id, act: () => this.openBuildPanel(r.id) });
     this.spots.push({ x: -5.6, z: -.4, r: 1.6, label: '測定の台', when: () => !this.dps?.on, act: () => this.askDps() });
     this.spots.push({ x: -5.6, z: -.4, r: 1.6, label: '測定をやめる', when: () => !!this.dps?.on, act: () => this.stopDps() });
     { const st = new THREE.Group(); const b0 = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, .9, 8), new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: .8 })); b0.position.y = .45; st.add(b0); const cr = new THREE.Mesh(new THREE.OctahedronGeometry(.28), new THREE.MeshStandardMaterial({ color: 0x9ad8ff, emissive: 0x2a6a9a })); cr.position.y = 1.25; st.add(cr); st.position.set(-5.6, 0, -1.2); R.group.add(st); R.anim.push(t => { cr.rotation.y = t * 2; cr.position.y = 1.25 + Math.sin(t * 2) * .08; }); R.cols.push({ x0: -6, x1: -5.2, z0: -1.6, z1: -.8 }); }
     this.spots.push({ x: R.x0 + 2.6, z: -.7, r: 1.75, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
     this.spots.push({ x: R.x0 + .4, z: 1.5, r: 1.7, label: '拠点へ戻る', act: () => this.enterLobby() });
   }
+  openBuildPanel(w: string) { this.paused = true; const el = document.createElement('div'); el.className = 'perks'; el.innerHTML = `<div class="panel fade-in"><div class="phead"><h3>${WEAPONS.find(x => x.id === w)?.name || w}のビルド</h3><button class="x">✕</button></div><div class="bhost"></div></div>`; document.getElementById('ui')!.appendChild(el);
+    openBuild(el.querySelector('.bhost') as HTMLElement, w, () => this.W.hero.refresh()); const close = () => { removeEventListener('keydown', key, true); el.remove(); this.paused = false; this.W.hero.refresh(); }; const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }; addEventListener('keydown', key, true); (el.querySelector('.x') as HTMLElement).onclick = close; }
+  async offerTutorial() { if (this.mode !== 'lobby' || Tutorial.cur) return; const c = await this.ui.dialog('案内人ミルラ', ['ようこそ。この塔は初めて?', '訓練場で、戦い方をひととおり練習していかない?'], ['練習する', 'あとで(メニューからいつでもできる)']); if (c === 0) this.startTutorial(0); }
+  async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
+  startTutorial(i: number) { Tutorial.cur?.end(false); const go = () => { new Tutorial(this, i); }; if (this.mode === 'train') go(); else { this.enterTraining(); setTimeout(go, 2800); } }
   async talkGuideTrain() { const c = await this.ui.dialog('案内人ミルラ', ['ここは訓練場。人形は何度でも起き上がるよ。', '奥の棚に近づけば、武器を持ち替えられる。溜め攻撃も試してみて。'], ['拠点に戻る', 'もう少し練習する']); if (c === 0) this.enterLobby(); }
   enterTraining() { this.ui.wipe(() => { this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; this.party.spawn([]); H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
   async talkGuide() {
-    const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['訓練場へ連れて行って', '遊び方', '武器のこと', '強化ツリー', 'お供ペット', 'なんでもない']);
+    const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['訓練場へ連れて行って', '遊び方', '武器のこと', 'SPと成長', 'お供', 'チュートリアル', 'なんでもない']);
     if (c === 0) { await this.ui.dialog('案内人ミルラ', ['いいよ。ランタンについてきて。']); this.enterTraining(); return; }
     const T: string[][] = [[Platform.mobile ? '左側をなぞると歩ける。右下の大きなボタンで攻撃、長押しで溜め攻撃。' : 'WASDで歩いて、Jかクリックで攻撃。長押しすると溜め攻撃になる。', Platform.mobile ? '「回避」で素早く身をかわせる。かわしている間は攻撃が当たらない。' : 'Spaceで回避。かわしている間は攻撃が当たらない。', '部屋の敵を全部倒すと、奥の門が開く。'],
       ['最初から使える武器は、剣・双短剣・槍・弓・機巧・大鎚・杖・筆の8つ。', '塔を登るほど、新しい武器が見つかるはず。', '訓練場の棚で持ち替えて、人形で試してみて。わたしに声をかければ連れて行くよ。'],
-      ['敵を倒すと「共通ポイント」と、使っている武器の「武器ポイント」が貯まる。', Platform.mobile ? '右上の✦で強化ツリーを開いて、光る線をたどって力を広げよう。' : 'Tabで強化ツリーを開いて、光る線をたどって力を広げよう。'],
-      ['塔に入るとき、お供のペットが一匹ついてくる。', 'どの子が来るかは塔が決める。登るほど、その子は自分で強くなっていく。', 'ペットは全部で12匹。いつか全員に会えるといいね。']];
+      ['敵を倒すとキャラと武器に経験が入る。Lvが上がるたびにSPが手に入る。', '武器のSPは、その武器の技・特性・改造・回避の型・奥義を覚えるのに使う。奥の棚で「ビルド」を開こう。', Platform.mobile ? '共通のSPは、どの武器でも効く「心得」に使う。右上の✦で開ける。' : '共通のSPは、どの武器でも効く「心得」に使う。Tabで開ける。', '手に入るSPの総量には上限があるけど、上限まで貯めれば全部覚えられる。「覚え直す」でSPを戻すこともできる。'],
+      ['塔に挑むたびに、塔がお供を1匹選んでくれる。だれが来るかは、その時までわからない。', 'お供は自分で考えて戦う。体力があって、倒れても少しすると起き上がる。', '層を登るほど、その子は強くなっていく。全部で12匹。いつか全員に会えるといいね。']];
     if (c >= 1 && c < 5) await this.ui.dialog('案内人ミルラ', T[c - 1]);
+    if (c === 5) this.askTutorial();
   }
   async askEnter() { const c = await this.ui.dialog('塔の入口', ['重い扉の向こうに、果てしない階段が続いている。', '塔に挑む?'], ['挑む', 'まだ準備する']); if (c !== 0) return; if (!(await this.chooseWeapon())) return; this.busy = true; Sfx.play('door'); this.R.shake = .25; await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.enterTower(); }
   enterLobby(fromTitle = false) {
@@ -283,7 +292,7 @@ export class Game {
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy;
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     W.hero.lock = blocked; if (!blocked) {
-      if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ inRun: this.mode === 'tower' && !this.busy, onSuspend: () => this.suspendRun(), onAbandon: () => this.abandonRun(), onHistory: () => showHistory((Save.d as any).hist || []), weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }
+      if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ inRun: this.mode === 'tower' && !this.busy, onSuspend: () => this.suspendRun(), onAbandon: () => this.abandonRun(), onHistory: () => showHistory((Save.d as any).hist || []), onTut: this.mode === 'tower' ? undefined : () => this.askTutorial(), weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }
       else if (Input.hit(Input.K.tree, 'treeBtn')) { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
     }
     // 攻撃ボタンでも調べられる(近くに敵がいないとき)
@@ -307,7 +316,7 @@ export class Game {
     // ボスの体力
     const b = W.enemies.find(e => e.boss && e.state !== 'rest'); if (b) this.ui.setBoss(b.d.name, b.hp / b.max);
     this.achT -= dt; if (this.achT <= 0) { this.achT = 1.5; Ach.check(a => this.ui.achToast(a)); }
-    if (this.mode === 'train' && this.dps?.on) this.updDps(); if (this.ui.hud) { this.ui.updParty(this.party.list); this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
+    if (this.mode === 'train' && this.dps?.on) this.updDps(); if (Tutorial.cur && !this.paused && !this.ui.modal) Tutorial.cur.update(dt); if (this.ui.hud) { this.ui.updParty(this.party.list); this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
     this.R.follow(W.hero.x, W.hero.z, dt); this.fx.update(dt); this.R.render(); Input.endFrame();
   }
   petCd = 0; dps: any = null; party!: Party;

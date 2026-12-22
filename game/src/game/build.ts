@@ -102,12 +102,12 @@ export const Build = {
   resetPerks() { Save.d.perks = []; Save.write(); },
   togglePerk(id: string) { return this.learnPerk(id); },
   // ---- 戦闘へ渡す ----
-  load_(w: string) { const o = this.lo(w); return { sk: o.sk, ou: o.ou }; },
+  load_(w: string) { const o = this.lo(w); return { sk: o.sk, ou: this.ougi(w)?.id || null }; },
   skill(w: string, id: string) { const L = LIB[w]; const s = L?.skills.find(x => x.id === id); if (!s) return null; const t = JSON.parse(JSON.stringify(s.t)); const c = { cd: s.cd }; const o = this.lo(w); const m = MODS.find(x => x.id === o.mods[id]); if (m) m.apply(t, c);
     const sty = STYLES.find(x => x.id === o.style); if (sty?.stat.skill) t.dmg = (t.dmg ?? 1) * (1 + sty.stat.skill); return { n: { n: s.n, d: s.d }, t, cd: Math.round(c.cd * 10) / 10, mod: m?.n }; },
   passives(w: string) { const L = LIB[w], o = this.lo(w); if (!L) return []; return o.traits.map(id => L.traits.find(x => x.id === id)!).filter(t => t && t.on); },
   hasTag(w: string, tag: string) { const o = this.lo(w); return o.dodge.some(id => DCARDS.find(x => x.id === id)?.tag === tag) || (Save.d.perks || []).some(id => PERKS.find(p => p.id === id)?.tag === tag); },
-  ougi(w: string) { const L = LIB[w], o = this.lo(w); return o.ou ? L.ougi.find(x => x.id === o.ou) || null : null; },
+  ougi(w: string) { const L = LIB[w], o = this.lo(w); const u = o.ou ? L?.ougi.find(x => x.id === o.ou) || null : null; return u || ((window as any).TUT?.i === 9 && L?.ougi[0]) || null; }, // チュートリアルの奥義の項目では、まだ覚えていなくてもお試しで使える
   style(w: string) { return STYLES.find(s => s.id === this.lo(w).style) || STYLES[0]; },
   // 能力値: 共通の心得 + 武器の特性・回避の型・流派
   stats(w: string) { const r: any = { atk: 1, crit: .05, critd: 1.5, hp: 100, def: 0, spd: 1, dodge: 1, iframe: 1, ddist: 1, chg: 1, chgspd: 1, area: 1, sp: 1, norm: 1, aspd: 1, lunge: 1, fin: 1, regen: 0, guts: 0, after: 0, dodge2: 0, luck: 0, dodgeLuck: 0, pet: 1, cdr: 1, reach: 1, atkMove: 0, gauge: 1 };

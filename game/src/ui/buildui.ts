@@ -12,7 +12,7 @@ const meter = (free: number, used: number, earn: number, max: number, lv: number
 const card = (o: { id: string; n: string; d: string; cost: number; st: 'eq' | 'have' | 'can' | 'ng'; attr: string; glyph?: string; sub?: string; col?: string }) => `<button class="bc st-${o.st} ${o.st === 'eq' ? 'on' : ''} ${o.st === 'ng' ? 'ng' : ''}" ${o.attr}="${o.id}" style="--c:${o.col || '#9ad8ff'}">${o.glyph ? `<span class="gl">${o.glyph}</span>` : ''}<span class="bt"><b>${o.n}</b>${o.sub ? `<small class="sub">${o.sub}</small>` : ''}<small>${o.d}</small></span><span class="cost">${o.st === 'eq' ? '<em>使用中</em>' : o.st === 'have' ? '<em>習得済</em>' : `${o.cost}<small>SP</small>`}</span></button>`;
 
 export function openBuild(host: HTMLElement, w: string, onChange: () => void) {
-  let tab = 'sk', pick = 0; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
+  (window as any).TUT?.ev('build'); let tab = 'sk', pick = 0; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
   const draw = () => { const o: any = Build.lo(w); const free = Build.free(w); const D = dodgeOf(w);
     const stOf = (kind: string, id: string, eq: boolean) => eq ? 'eq' : Build.has(w, kind, id) ? 'have' : Build.costOf(w, kind, id) <= free ? 'can' : 'ng';
     const tabs = [['style', '流派'], ['sk', '技'], ['mod', '改造'], ['trait', '特性'], ['dodge', '回避'], ['ou', '奥義']];
@@ -41,13 +41,13 @@ export function openBuild(host: HTMLElement, w: string, onChange: () => void) {
 }
 
 export function openPerks(onClose: () => void) {
-  const el = document.createElement('div'); el.className = 'perks'; document.getElementById('ui')!.appendChild(el);
+  (window as any).TUT?.ev('perks'); const el = document.createElement('div'); el.className = 'perks'; document.getElementById('ui')!.appendChild(el);
   const draw = () => { const P = (Save.d.perks ||= []); const used = Build.cused(), earn = Build.cearn(), free = Math.max(0, earn - used);
     el.innerHTML = `<div class="panel fade-in"><div class="phead"><h3>心得 <small>どの武器でも効く共通の力。キャラLvで得た共通SPで覚える(覚えたらずっと効く)</small></h3><button class="x">✕</button></div>${meter(free, used, earn, Build.cmax(), Build.clv(), Build.nextC(), Build.cxp(), '共通のSP')}<div class="bgrid">${PERKS.map(p => card({ id: p.id, n: p.n, d: p.d, cost: p.cost, st: P.includes(p.id) ? 'eq' : p.cost <= free ? 'can' : 'ng', attr: 'data-pk', col: p.tag?.startsWith('pet') ? '#ffc86a' : '#9ad8ff' })).join('')}</div></div>`;
     el.querySelectorAll('[data-pk]').forEach(b => (b as HTMLElement).onclick = () => { const id = (b as HTMLElement).dataset.pk!; if (P.includes(id)) { Sfx.play('ui'); return; } if (Build.learnPerk(id)) { Sfx.play('unlock'); draw(); (window as any).GAME?.W?.hero?.refresh(); } else { Sfx.play('denied'); el.querySelector('.bmeter')?.classList.add('shake'); setTimeout(() => el.querySelector('.bmeter')?.classList.remove('shake'), 400); } });
     (el.querySelector('.brs') as HTMLElement).onclick = () => { if (!confirm('覚えた心得を全部忘れて、共通SPを戻す?')) return; Build.resetPerks(); Sfx.play('ok'); draw(); (window as any).GAME?.W?.hero?.refresh(); };
     (el.querySelector('.x') as HTMLElement).onclick = close; };
-  const key = (e: KeyboardEvent) => { if (e.code === 'Escape' || e.code === 'Tab') { e.preventDefault(); close(); } }; addEventListener('keydown', key);
-  const close = () => { removeEventListener('keydown', key); el.remove(); onClose(); };
+  const key = (e: KeyboardEvent) => { if (e.code === 'Escape' || e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }; addEventListener('keydown', key, true);
+  const close = () => { removeEventListener('keydown', key, true); el.remove(); onClose(); };
   draw(); return close;
 }

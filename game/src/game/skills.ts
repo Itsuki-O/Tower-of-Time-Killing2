@@ -26,10 +26,10 @@ export class Skills {
   base() { const h = this.H, st = h.st; return ((this.W as any).test?.atk || 1) * 12 * st.atk * this.buf('atk') * (h.buffT > 0 ? 1 + h.buffAtk : 1); }
   col() { return this.H.col; }
   // ---- 入力 ----
-  tryCast(i: number) { const H = this.H; const L = this.load(); const id = L.sk[i]; if (!id || this.cds[i] > 0 || H.state === 'dead' || H.sts.silence || this.ougiT > 0) return false; const S = Build.skill(this.wid(), id); if (!S) return false; this.W.combat?.skillUse(S.n.n);
+  tryCast(i: number) { const H = this.H; const L = this.load(); const id = L.sk[i]; if (!id || this.cds[i] > 0 || H.state === 'dead' || H.sts.silence || this.ougiT > 0) return false; const S = Build.skill(this.wid(), id); if (!S) return false; (window as any).TUT?.ev('skill'); this.W.combat?.skillUse(S.n.n);
     const cd = S.cd * H.st.cdr; this.cds[i] = this.cdMax[i] = cd; H.skillPose(S.t.m, S.t.m === 'spin' ? Math.min(1.2, S.t.life || .6) : .42); if (S.t.elem && ['burn', 'ice', 'shock', 'poison', 'curse', 'bleed'].includes(S.t.elem)) H.enchant = { elem: S.t.elem, t: 6, col: ELC[S.t.elem] }; Sfx.play('skill'); this.W.ui.skillName?.(S.n.n, this.col());
     this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill' }); if (S.t.echo) this.objs.push({ t: 0, life: S.t.echo, up: (ob) => { if (ob.t >= ob.life) { this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', mul: .5 }); return false; } } }); if (S.t.vamp) this.heal(S.t.vamp); this.trigger('skill'); this.W.stat('skill', 1); this.gauge = Math.min(100, this.gauge + 4); return true; }
-  canOugi() { return this.gauge >= 100 && !!this.load().ou && this.ougiT <= 0; }
+  canOugi() { return this.gauge >= 100 && !!Build.ougi(this.wid()) && this.ougiT <= 0; }
   tick(dt: number) { this.dodgeCastT -= dt; }
   // 心得による倍率(先手・背水・連携の印)と、吸血
   perkMul(e: Enemy) { const w = this.wid(); let m = 1; if (Build.hasTag(w, 'first') && e.hp >= e.max) m *= 1.5; if (Build.hasTag(w, 'back') && this.H.hp < this.H.maxHp * .3) m *= 1.35; if (Build.hasTag(w, 'petMark') && (e as any).markT > 0) m *= 1.2; if ((this.H as any).petSynT > 0) m *= 1.1; return m; }
@@ -133,7 +133,7 @@ export class Skills {
       if (ob.t >= ob.life) { this.rm(s); this.rm(core); W.fx.sparks(x, 1.4, z, col, 12, 4); return false; } } }); }
   // ---- 奥義 ----
   // ---- 奥義: 暗転→溜め→カットイン→型ごとの大技→一斉に炸裂 ----
-  async ougi() { if (!this.canOugi()) return; const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; this.ougiT = 6; H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
+  async ougi() { if (!this.canOugi()) return; const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; (window as any).TUT?.ev('ougi'); this.ougiT = 6; H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
     const lv = 1 + Math.min(.7, Build.wlv(w) * .035); const D = 4.2 * lv; const elem = n.elem || undefined; const style = n.style || 'nova';
     const wait = (s: number) => new Promise<void>(r => this.objs.push({ t: 0, life: s, up: (o) => { if (o.t >= o.life) { r(); return false; } } }));
     W.freezeT = 99; H.lock = true; const dark = document.createElement('div'); dark.className = 'ougidark'; document.body.appendChild(dark); W.R.focus = { x: H.x, z: H.z, zoom: (W.R.fixed?.zoom || 1) * .58, k: 0, tk: 1 };

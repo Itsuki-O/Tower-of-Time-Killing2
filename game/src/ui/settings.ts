@@ -9,7 +9,7 @@ export function applySettings() { const s = Save.d.settings; const G: any = (win
   document.documentElement.style.setProperty('--bs', String(s.btnScale)); document.documentElement.style.setProperty('--ba', String(s.btnAlpha));
   document.body.classList.toggle('lefthand', !!s.leftHand); document.body.classList.toggle('nodmg', !s.dmgNum);
   if (G?.R) { const R = G.R; R.auto = s.quality === 'auto'; R.r.toneMappingExposure = s.bright; if (R.hd) R.hd.uniforms.uBlur.value = s.blur ? (Platform.mobile ? 1.6 : 2.4) : 0; const pr = s.quality === 'low' ? .6 : s.quality === 'high' ? Math.min(2, devicePixelRatio) : Math.min(Platform.mobile ? 1.5 : 2, devicePixelRatio); if (!R.low) { R.r.setPixelRatio(pr); R.resize(); } } Sfx.vol(); }
-const KEYNAME: Record<string, string> = { up: '上へ移動', down: '下へ移動', left: '左へ移動', right: '右へ移動', attack: '攻撃(長押しで溜め)', dodge: '回避', act: '調べる', tree: '強化ツリー', menu: 'メニュー', sk1: '技1', sk2: '技2', sk3: '技3', sk4: '技4', ougi: '奥義' };
+const KEYNAME: Record<string, string> = { up: '上へ移動', down: '下へ移動', left: '左へ移動', right: '右へ移動', attack: '攻撃(長押しで溜め)', dodge: '回避', act: '調べる', tree: '心得(共通の力)', menu: 'メニュー', sk1: '技1', sk2: '技2', sk3: '技3', sk4: '技4', ougi: '奥義' };
 const keyLabel = (c: string) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('Space', 'スペース').replace('ShiftLeft', '左Shift').replace('ShiftRight', '右Shift').replace('ControlLeft', '左Ctrl').replace('Arrow', '矢印').replace('Enter', 'Enter');
 export function openSettings(root: HTMLElement, opts: { pausedTitle: boolean; extraTop?: string; onClose: () => void; bind?: (el: HTMLElement) => void }) {
   const s = Save.d.settings; let tab = 'sound';

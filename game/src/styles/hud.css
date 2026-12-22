@@ -1,0 +1,138 @@
+/* ===== 冒険中の表示 (HD-2D/JRPG調: 金の細線+紺の板+黒縁取りの文字) ===== */
+:root{--sl:max(16px,env(safe-area-inset-left));--sr:max(16px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom));
+  --ol:1px 0 0 #07050f,-1px 0 0 #07050f,0 1px 0 #07050f,0 -1px 0 #07050f,1px 1px 0 #07050f,-1px 1px 0 #07050f,1px -1px 0 #07050f,-1px -1px 0 #07050f,0 3px 0 rgba(0,0,0,.55)}
+.hud{position:fixed;inset:0;pointer-events:none;font-family:var(--f-ui)}
+.hud *{pointer-events:none}
+.hud b,.hud small,.hud span,.hud div{text-shadow:var(--ol)}
+
+/* 階層の札(左上) */
+.hud .floor{position:absolute;left:var(--sl);top:var(--st);display:flex;align-items:center;gap:12px;padding:8px 26px 9px 14px;
+  background:linear-gradient(90deg,rgba(10,8,30,.88) 0,rgba(10,8,30,.7) 70%,transparent);clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.hud .floor::before{content:'';position:absolute;left:0;right:18px;top:0;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+.hud .floor::after{content:'';position:absolute;left:0;right:30px;bottom:0;height:1px;background:linear-gradient(90deg,rgba(242,198,106,.6),transparent)}
+.hud .fgem{width:14px;height:14px;transform:rotate(45deg);background:linear-gradient(135deg,#fff3c4,#e0a93c 45%,#7a4a10);box-shadow:0 0 10px rgba(242,198,106,.7),0 0 0 2px #1a1030}
+.hud .floor .n{font-size:26px;letter-spacing:.16em;line-height:1.05;color:#fff}
+.hud .floor .s{font-size:12px;letter-spacing:.24em;color:#c9c4ee;margin-top:3px}
+
+/* 強化ポイント(右上) */
+.hud .sp{position:absolute;right:var(--sr);top:var(--st);display:flex;align-items:center;gap:9px;padding:6px 16px 6px 12px;background:linear-gradient(270deg,rgba(10,8,30,.88),rgba(10,8,30,.55));border-right:2px solid var(--gold);clip-path:polygon(12px 0,100% 0,100% 100%,0 100%)}
+.hud .spgem{width:22px;height:22px;flex:none;clip-path:polygon(50% 0,100% 38%,80% 100%,20% 100%,0 38%);background:linear-gradient(160deg,#e6fbff,#6ee7ff 40%,#2a62c8 75%,#142a6a);filter:drop-shadow(0 0 6px #6ee7ff);animation:gemPulse 2.4s ease-in-out infinite}
+.hud .sp b{display:block;font-size:24px;line-height:1;color:#ffe08a;letter-spacing:.05em;text-align:right}
+.hud .sp small{display:block;font-size:10px;letter-spacing:.22em;color:#c9c4ee;margin-top:2px}
+@keyframes gemPulse{50%{filter:drop-shadow(0 0 12px #6ee7ff) brightness(1.25)}}
+
+/* お供(右上の下) */
+.hud .pet{position:absolute;right:var(--sr);top:calc(var(--st) + 54px);display:flex;align-items:center;gap:8px;flex-direction:row-reverse;font-size:13px;text-align:right}
+.hud .pet i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 65%,#3a3478,#0e0c26);box-shadow:0 0 0 2px #0a0818,0 0 0 3px var(--gold2),0 0 10px rgba(242,198,106,.3)}
+.hud .pet i img{width:36px;height:36px;object-fit:contain;image-rendering:pixelated}
+.hud .pet small{color:#c9c4ee!important;font-size:10px}
+
+/* 左下: 武器+体力 */
+.hud .status{position:absolute;left:var(--sl);bottom:var(--sb);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.hud .wep{display:flex;align-items:center;gap:10px;margin-left:6px}
+.hud .wep .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#403a80,#110e2a 72%);box-shadow:0 0 0 2px #0a0818,0 0 0 4px var(--gold2),inset 0 0 0 1px rgba(255,255,255,.15),0 0 14px rgba(242,198,106,.3)}
+.hud .wep .ic img{max-width:36px;max-height:36px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.hud .wep .nm{font-size:15px;letter-spacing:.1em;color:#fff}.hud .wep .nm small{margin-left:8px;font-size:11px;color:#c9c4ee}
+.hud .combo{display:flex;gap:5px;margin-top:5px}
+.hud .combo i{width:9px;height:9px;transform:rotate(45deg);background:#1a1636;box-shadow:0 0 0 1px #07050f,0 0 0 2px rgba(242,198,106,.45)}
+.hud .combo i.on{background:linear-gradient(135deg,#e6fbff,#6ee7ff);box-shadow:0 0 0 1px #07050f,0 0 0 2px #6ee7ff,0 0 8px #6ee7ff}
+
+.hud .hp{position:relative;display:flex;align-items:flex-end;gap:8px}
+.hud .hp .por{position:relative;width:58px;height:58px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#f6d27a,#8a5612);display:grid}
+.hud .hp .por::before{content:'';position:absolute;inset:3px;clip-path:inherit;background:radial-gradient(circle at 50% 70%,#2e3c78,#0c0a22)}
+.hud .hp .por img{position:absolute;left:50%;top:5px;width:50px;margin-left:-25px;image-rendering:pixelated}
+.hud .hpw{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+/* 体力の枠: 赤と黒の斜め模様の縁+金の外線 */
+.hud .frame{position:relative;display:flex;align-items:center;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))}
+.hud .hp .frame{width:min(330px,30vw);height:22px;padding:4px 10px 4px 38px;box-sizing:border-box;
+  background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 40%),repeating-linear-gradient(135deg,#7a1424 0 4px,#24060c 4px 8px);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%);box-shadow:inset 0 0 0 1px #f2c66a}
+.hud .hp .frame::before{content:'';position:absolute;inset:0;clip-path:inherit;box-shadow:inset 0 0 0 1px rgba(242,198,106,.9);pointer-events:none}
+.hud .hp .lab{position:absolute;left:0;top:0;bottom:0;width:32px;display:grid;place-items:center;font-size:12px;letter-spacing:.05em;color:#ffe08a;background:linear-gradient(180deg,#3a1a10,#140806);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.hud .bar{position:relative;flex:1;height:100%;background:#0a0610;box-shadow:inset 0 0 0 1px #000,inset 0 2px 0 rgba(0,0,0,.6);overflow:hidden}
+.hud .bar .fill,.hud .bar .ghost{position:absolute;inset:1px;transform-origin:left}
+.hud .bar .ghost{background:#ffefb0;opacity:.75;transition:transform .9s .3s cubic-bezier(.3,.8,.3,1)}
+.hud .bar .fill{transition:transform .22s ease-out,background .3s}
+.hud .hp .fill{background:linear-gradient(180deg,#d4ffb8 0,#62e05a 35%,#1f9a3a 100%)}
+.hud .hp[data-st=mid] .fill{background:linear-gradient(180deg,#fff2b0 0,#ffcf3a 35%,#c48a10 100%)}
+.hud .hp[data-st=low] .fill{background:linear-gradient(180deg,#ffc0c0 0,#ff4a4a 35%,#a81020 100%);animation:hpLow .8s ease-in-out infinite}
+.hud .bar .tick{position:absolute;inset:1px;background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 45%),repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(0,0,0,.45) calc(10% - 1px) 10%);pointer-events:none}
+@keyframes hpLow{50%{filter:brightness(1.5)}}
+.hud .hp .num{font-size:15px;color:#fff;letter-spacing:.06em;padding-right:12px}
+.hud .hp .num .sl{margin:0 5px;color:#c9c4ee}.hud .hp .num .max{color:#c9c4ee;font-size:13px}
+
+/* ボス */
+.hud .boss{position:absolute;left:50%;top:var(--st);transform:translateX(-50%);width:min(560px,42vw);display:none;flex-direction:column;align-items:center;gap:4px}
+.hud .boss.on{display:flex;animation:fadeIn .6s both}
+.hud .boss .bn{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:.3em;color:#fff}
+.hud .boss .bn i{width:60px;height:1px;background:linear-gradient(90deg,transparent,#ff9a5a)}.hud .boss .bn i:last-child{transform:scaleX(-1)}
+.hud .boss .nm{color:#ffe0c8;text-shadow:var(--ol),0 0 14px rgba(255,120,60,.8)!important}
+.hud .boss .frame{width:100%;height:18px;padding:3px 14px;box-sizing:border-box;background:repeating-linear-gradient(135deg,#5a0a14 0 5px,#160206 5px 10px);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);box-shadow:inset 0 0 0 1px #ffb070}
+.hud .boss .fill{background:linear-gradient(180deg,#ffd0a0 0,#ff6a3a 40%,#a81a10 100%)}
+
+/* 操作のヒント(PC) */
+.hud .hint{position:absolute;right:var(--sr);bottom:var(--sb);display:flex;gap:16px;font-size:12px;color:#d8d4f4;padding:6px 14px;background:linear-gradient(270deg,rgba(10,8,30,.78),transparent)}
+.hud .hint>span{display:flex;align-items:center;gap:6px}.hud .hint em{font-style:normal;font-size:10px;color:#9aa0c8}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:4px;font:400 11px var(--f-ui);color:#fff;text-shadow:none!important;
+  background:linear-gradient(180deg,#4a4488,#24204e);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 #0c0a20,0 0 0 1px rgba(242,198,106,.55)}
+
+/* ===== スマホの操作ボタン ===== */
+.touch{position:fixed;inset:0;z-index:12;pointer-events:none}
+.touch *{pointer-events:auto}
+.touch svg{width:46%;height:46%;pointer-events:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.touch .stickZone{position:absolute;left:0;top:28%;bottom:0;width:45%}
+.touch .stick{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;display:none;pointer-events:none;background:radial-gradient(circle,rgba(110,130,255,.16),transparent 68%);box-shadow:inset 0 0 0 2px rgba(242,198,106,.45),inset 0 0 0 6px rgba(10,8,24,.35)}
+.touch .stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff 0,#c8ccff 30%,#6a70c8 70%,#3a3e88);box-shadow:0 0 0 2px #f2c66a,0 4px 10px rgba(0,0,0,.5)}
+.touch .tb{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#fff;
+  background:radial-gradient(circle at 50% 30%,#4c4496 0,#221d52 58%,#120f2c 100%);
+  box-shadow:inset 0 0 0 2px #f2c66a,inset 0 0 0 4px #0a0818,inset 0 0 0 5px rgba(242,198,106,.35),inset 0 -8px 14px rgba(0,0,0,.45),0 5px 12px rgba(0,0,0,.55);transition:transform .08s,filter .08s}
+.touch .tb b{font:400 10px var(--f-ui);letter-spacing:.1em;text-shadow:var(--ol);margin-top:-2px}
+.touch .tb.on{transform:scale(.92);filter:brightness(1.5)}
+.touch .btns{position:absolute;right:var(--sr);bottom:var(--sb);width:232px;height:206px}
+.touch .atk{right:0;bottom:0;width:100px;height:100px;background:radial-gradient(circle at 50% 30%,#d8924a 0,#8a4a1c 58%,#4a2008 100%)}
+.touch .atk b{font-size:12px}
+.touch .dodge{right:112px;bottom:4px;width:68px;height:68px}
+.touch .act{right:22px;bottom:114px;width:62px;height:62px}
+.touch .topbtns{position:fixed;right:var(--sr);top:var(--st);display:flex;gap:8px}
+.touch .topbtns .tb{position:relative;width:44px;height:44px;border-radius:12px}
+.touch .topbtns svg{width:56%;height:56%}
+
+/* スマホの配置: 右上は [強化ポイント][✦][≡] を一列に並べて重ならないように */
+body.mobile .hud .floor{padding:6px 20px 7px 10px}
+body.mobile .hud .floor .n{font-size:18px}body.mobile .hud .floor .s{font-size:10px}
+body.mobile .hud .sp{right:calc(var(--sr) + 108px);padding:4px 12px 4px 10px}
+body.mobile .hud .sp b{font-size:18px}body.mobile .hud .sp small{font-size:9px;letter-spacing:.12em}body.mobile .hud .spgem{width:18px;height:18px}
+body.mobile .hud .pet{top:calc(var(--st) + 52px)}body.mobile .hud .pet span{display:none}body.mobile .hud .pet i{width:34px;height:34px}
+body.mobile .hud .status{top:calc(var(--st) + 56px);bottom:auto}
+body.mobile .hud .wep{display:none}
+body.mobile .hud .hp .por{width:40px;height:40px}body.mobile .hud .hp .por img{width:36px;margin-left:-18px;top:3px}
+body.mobile .hud .hp .frame{width:min(230px,28vw);height:18px;padding:3px 8px 3px 30px}body.mobile .hud .hp .lab{width:26px;font-size:10px}
+body.mobile .hud .hp .num{font-size:12px}body.mobile .hud .hp .num .max{font-size:11px}
+body.mobile .hud .hint{display:none}
+
+/* ===== ボタン・板の共通デザイン ===== */
+.btn{font:400 15px var(--f-ui);letter-spacing:.12em;padding:12px 26px 12px 30px;color:#fff;text-shadow:var(--ol);
+  background:linear-gradient(180deg,rgba(255,255,255,.12) 0,transparent 45%),linear-gradient(180deg,#2e2866,#15123a);
+  clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:inset 0 0 0 1px rgba(242,198,106,.55),inset 0 -3px 0 rgba(0,0,0,.35)}
+.btn::before{content:'';position:absolute;left:12px;top:50%;width:0;height:0;margin-top:-5px;border:5px solid transparent;border-left:7px solid var(--gold);opacity:0;transform:translateX(-6px);transition:.15s}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%);transform:translateX(-120%);transition:transform .45s}
+.btn:hover,.btn.sel{filter:none;transform:translateX(4px);background:linear-gradient(180deg,rgba(255,255,255,.16) 0,transparent 45%),linear-gradient(180deg,#463c96,#1f1a52)}
+.btn:hover::before,.btn.sel::before{opacity:1;transform:none}.btn:hover::after,.btn.sel::after{transform:translateX(120%)}
+.btn:active{transform:translateX(4px) scale(.97)}
+.btn.gold{color:#2a1606;text-shadow:0 1px 0 rgba(255,240,200,.6);background:linear-gradient(180deg,#fff2c0 0,#f2c66a 40%,#c08428 100%);box-shadow:inset 0 0 0 1px #7a4a10,inset 0 2px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(90,50,8,.5)}
+.btn.gold::before{border-left-color:#2a1606}
+.panel{background:linear-gradient(180deg,rgba(28,24,62,.94),rgba(10,9,26,.96));border:none;box-shadow:inset 0 0 0 1px rgba(242,198,106,.55),inset 0 0 0 4px rgba(10,8,24,.9),inset 0 0 0 5px rgba(242,198,106,.2),inset 0 0 50px rgba(110,130,255,.08)}
+.panel::before{display:none}
+.toast{font:400 16px var(--f-title);text-shadow:var(--ol);padding:10px 40px;background:linear-gradient(90deg,transparent,rgba(10,8,30,.9) 20%,rgba(10,8,30,.9) 80%,transparent)}
+.toast::before,.toast::after{content:'◆';margin:0 12px;color:var(--gold2);font-size:10px;vertical-align:2px}
+.title .logo .jp{text-shadow:var(--ol),0 0 30px rgba(140,120,255,.55)}
+
+/* ===== 更新のお知らせバー ===== */
+.upbar{position:fixed;left:50%;top:0;z-index:200;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 18px;transform:translate(-50%,-120%);transition:transform .45s cubic-bezier(.2,1.3,.4,1);
+  background:linear-gradient(180deg,rgba(32,26,72,.97),rgba(12,10,30,.97));box-shadow:inset 0 0 0 1px rgba(242,198,106,.7),inset 0 0 0 4px rgba(10,8,24,.9),0 8px 24px rgba(0,0,0,.6);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,14px 100%);max-width:96vw}
+.upbar.on{transform:translate(-50%,max(0px,env(safe-area-inset-top)))}
+.upbar .upgem{width:16px;height:16px;transform:rotate(45deg);background:linear-gradient(135deg,#e6fbff,#6ee7ff 45%,#2a62c8);box-shadow:0 0 12px #6ee7ff;animation:gemPulse 1.6s infinite}
+.upbar .ut{display:flex;flex-direction:column;gap:2px;text-shadow:var(--ol)}.upbar b{font-weight:400;font-size:15px;color:#fff;letter-spacing:.08em}.upbar small{font-size:11px;color:#c9c4ee}
+.upbar .btn{padding:8px 18px 8px 22px;font-size:13px;white-space:nowrap}
+body.mobile .upbar{gap:10px;padding:8px 12px}body.mobile .upbar small{display:none}body.mobile .upbar .btn{padding:7px 12px 7px 16px;font-size:12px}
+body.mobile .hud .boss{top:calc(var(--st) + 46px);width:44vw}

@@ -1,6 +1,7 @@
 import '@fontsource/dotgothic16/400.css';
 import './styles/base.css';
 import './styles/ui.css';
+import './styles/hud.css';
 import './styles/tree.css';
 import './styles/pc.css';
 import './styles/mobile.css';
@@ -8,5 +9,6 @@ import { Platform } from './platform';
 import { Game } from './game/game';
 Platform.init();
 const game = new Game();
+import('./updater').then(({ Updater }) => { Updater.start(() => game.mode); (window as any).UPD = Updater; setInterval(() => Updater.tick(), 1000); });
 (window as any).GAME = game;
 game.boot();

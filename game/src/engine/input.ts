@@ -14,6 +14,7 @@ export const Input = {
   press(b: string) { if (!this.btn.has(b)) this.btnPressed.add(b); this.btn.add(b); }, release(b: string) { this.btn.delete(b); },
   down(...codes: string[]) { return codes.some(c => this.keys.has(c) || this.btn.has(c)); },
   hit(...codes: string[]) { return codes.some(c => this.pressed.has(c) || this.btnPressed.has(c)); },
+  eatAttack() { this.pressed.delete('KeyJ'); this.btnPressed.delete('attack'); this.mousePressed = false; },
   attackHit() { return this.hit('KeyJ', 'attack') || this.mousePressed; },
   move() { let x = 0, y = 0; if (this.down('KeyA', 'ArrowLeft')) x -= 1; if (this.down('KeyD', 'ArrowRight')) x += 1; if (this.down('KeyW', 'ArrowUp')) y -= 1; if (this.down('KeyS', 'ArrowDown')) y += 1; x += this.stick.x; y += this.stick.y; const l = Math.hypot(x, y); return l > 1 ? { x: x / l, y: y / l } : { x, y }; },
   endFrame() { this.pressed.clear(); this.btnPressed.clear(); this.mousePressed = false; },

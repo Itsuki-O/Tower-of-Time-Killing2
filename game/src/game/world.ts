@@ -147,7 +147,8 @@ export class World {
   dmgScale() { return 1 + (this.floor - 1) * .09; }
   collide(ox: number, oz: number, nx: number, nz: number, r: number): [number, number] {
     const R = this.room; nx = Math.max(R.x0 + r, Math.min(R.x1 - r, nx)); nz = Math.max(R.z0 + r, Math.min(R.z1 - r + (R.door?.open ? 0 : 0), nz));
-    for (const c of R.cols) { if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) { const okx = !(ox > c.x0 - r && ox < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r); const okz = !(nx > c.x0 - r && nx < c.x1 + r && oz > c.z0 - r && oz < c.z1 + r); if (okx) nz = oz; else if (okz) nx = ox; else { nx = ox; nz = oz; } } }
+    for (const c of R.cols) { if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) { const okx = !(ox > c.x0 - r && ox < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r); const okz = !(nx > c.x0 - r && nx < c.x1 + r && oz > c.z0 - r && oz < c.z1 + r); if (okx) nz = oz; else if (okz) nx = ox; else { // もともと箱の中にいた(突進・ノックバック等)→ いちばん近い辺へ押し出す
+        const a = nx - (c.x0 - r), b = (c.x1 + r) - nx, cc = nz - (c.z0 - r), d = (c.z1 + r) - nz; const m = Math.min(a, b, cc, d); if (m === a) nx = c.x0 - r - .001; else if (m === b) nx = c.x1 + r + .001; else if (m === cc) nz = c.z0 - r - .001; else nz = c.z1 + r + .001; } } }
     return [nx, nz];
   }
   ghost(a: Actor, col: number) { const g = a.sheet.rects ? a.mesh.geometry.clone() : a.mesh.geometry; const m = a.mat.clone(); m.uniforms.uFlash.value = .65; (m.uniforms.uFlashCol.value as THREE.Color).set(col); m.depthWrite = false; const me = new THREE.Mesh(g, m); me.position.copy(a.mesh.position); me.rotation.copy(a.mesh.rotation); me.renderOrder = 2; this.R.scene.add(me);

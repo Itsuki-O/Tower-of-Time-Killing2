@@ -5,5 +5,5 @@ cd "$(dirname "$0")"
 npx tsc --noEmit
 npx vite build
 cd ..
-rm -rf assets sprites field data index.html
+rm -rf assets sprites field data pets ui index.html version.json
 cp -r game/dist/* .

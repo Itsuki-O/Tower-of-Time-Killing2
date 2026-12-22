@@ -8,7 +8,21 @@ function noise(dur: number) { const c = ctx!, b = c.createBuffer(1, c.sampleRate
 function env(g: GainNode, t: number, a: number, peak: number, dec: number) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dec); }
 function tone(type: OscillatorType, f0: number, f1: number, dur: number, peak: number, out: AudioNode = seBus, t = ctx!.currentTime) { const o = ctx!.createOscillator(), g = ctx!.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); env(g, t, .005, peak, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); return g; }
 function nz(dur: number, f: number, q: number, peak: number, type: BiquadFilterType = 'bandpass', t = ctx!.currentTime) { const s = noise(dur + .05), fl = ctx!.createBiquadFilter(), g = ctx!.createGain(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q; env(g, t, .004, peak, dur); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(t); s.stop(t + dur + .05); return fl; }
+function pad(type: OscillatorType, f: number, dur: number, peak: number, att: number, t = ctx!.currentTime, f1 = f) { const o = ctx!.createOscillator(), g = ctx!.createGain(), fl = ctx!.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.setValueAtTime(peak, t + Math.max(att, dur - 1.2)); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(fl); fl.connect(g); g.connect(seBus); g.connect(rev); o.start(t); o.stop(t + dur + .1); }
+function nzLong(dur: number, f: number, q: number, peak: number, att: number, type: BiquadFilterType = 'lowpass') { const t = ctx!.currentTime; const s = noise(dur + .1), fl = ctx!.createBiquadFilter(), g = ctx!.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(fl); fl.connect(g); g.connect(seBus); s.start(t); s.stop(t + dur + .1); return fl; }
 const SFX: Record<string, () => void> = {
+  step: () => { nz(.06, 520 + Math.random() * 200, 1.4, .1, 'lowpass'); nz(.05, 3200, .8, .025, 'highpass'); },
+  leaf: () => nz(.3, 4200, .6, .04, 'highpass'),
+  gust: () => { const f = nzLong(3.2, 380, .7, .14, 1.4); f.frequency.linearRampToValueAtTime(900, ctx!.currentTime + 1.6); f.frequency.linearRampToValueAtTime(300, ctx!.currentTime + 3.2); },
+  bird: () => { const t = ctx!.currentTime; for (let i = 0; i < 3; i++) tone('sine', 2600 + Math.random() * 600, 3400, .07, .03, seBus, t + i * .11); },
+  drone: () => { pad('sawtooth', 55, 6, .07, 2.5); pad('sine', 41, 6, .12, 2.5); pad('triangle', 82.4, 6, .04, 3, ctx!.currentTime, 78); },
+  rustle: () => { nzLong(1.2, 2200, .5, .09, .3, 'bandpass'); },
+  slip: () => { nz(.5, 900, .7, .35, 'lowpass'); tone('sine', 260, 110, .45, .12); },
+  tumble: () => { nz(.25, 300 + Math.random() * 200, .8, .35, 'lowpass'); },
+  thud: () => { nz(.5, 140, .7, .7, 'lowpass'); tone('sine', 70, 34, .5, .55); },
+  swell: () => { const t = ctx!.currentTime; [55, 110, 164.8, 220, 277.2, 329.6, 440].forEach((f, i) => pad(i < 2 ? 'sawtooth' : 'triangle', f, 7, i < 2 ? .08 : .045, 3.5 + i * .15, t)); nzLong(6, 260, .5, .08, 3); },
+  creak: () => { const t = ctx!.currentTime; pad('sawtooth', 70, 2.6, .07, .4, t, 52); const f = nzLong(2.6, 380, 6, .16, .3, 'bandpass'); f.frequency.linearRampToValueAtTime(220, t + 2.6); },
+  bigdoor: () => { const t = ctx!.currentTime; nz(.8, 110, .6, .7, 'lowpass', t + 2.2); tone('sine', 55, 30, .9, .6, seBus, t + 2.2); [392, 523, 659, 784].forEach((f, i) => pad('triangle', f, 3.5, .03, 1.2, t + 2.4 + i * .15)); },
   swing: () => { const f = nz(.16, 1800, 1.2, .35); f.frequency.exponentialRampToValueAtTime(500, ctx!.currentTime + .15); },
   charge: () => { nz(.35, 900, 2, .4).frequency.exponentialRampToValueAtTime(3000, ctx!.currentTime + .3); tone('sawtooth', 120, 60, .3, .12); },
   hit: () => { nz(.08, 2500, .8, .45); tone('square', 220, 90, .09, .12); },
@@ -60,6 +74,7 @@ export const Bgm = {
   cur: '', timer: 0 as any, step: 0, nodes: [] as AudioNode[],
   play(name: string) { if (this.cur === name) return; this.cur = name; this.step = 0; clearInterval(this.timer); this.timer = 0; if (!ctx) return; this.start(); },
   resume() { if (this.cur && ctx && !this.timer) this.start(); },
+  stop() { this.cur = ''; clearInterval(this.timer); this.timer = 0; },
   start() { const s = SONGS[this.cur]; if (!s || !ctx) return; const sp = 60 / s.bpm / 2; let next = ctx.currentTime + .1;
     this.timer = setInterval(() => { if (!ctx) return; while (next < ctx.currentTime + .25) { this.tick(s, next, sp); next += sp; this.step++; } }, 60); },
   tick(s: Song, t: number, sp: number) { const c = ctx!; const bar = Math.floor(this.step / 16) % s.prog.length, i = this.step % 16; const ch = s.prog[bar]; const hz = (n: number) => 440 * Math.pow(2, (s.key + n - 69) / 12);

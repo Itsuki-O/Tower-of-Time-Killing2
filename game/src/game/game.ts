@@ -4,19 +4,20 @@ import { FX } from '../engine/fx';
 import { Assets } from '../engine/assets';
 import { Input } from '../engine/input';
 import { buildRoom, pillar, portal, Room, wallMat } from '../engine/field';
+import { buildLobbyScene, buildTrainScene, TowerDoor, TrainParts } from './lobby';
 import { Sfx, Bgm } from '../engine/audio';
 import { Actor } from '../engine/sprite';
-import { dummySheet, petSheet } from '../engine/paint';
+import { dummySheet } from '../engine/paint';
 import { UI } from '../ui/ui';
 import { openTree } from '../ui/tree';
 import { World, Hero, Enemy } from './world';
-import { ENEMIES, WAVES, PETS, PetDef, EnemyDef } from './data';
+import { ENEMIES, WAVES, PETS, PetDef, EnemyDef, WEAPONS } from './data';
 import { Save } from './save';
 import { Platform } from '../platform';
 
 interface Spot { x: number; z: number; r: number; label: string; act: () => void; when?: () => boolean; }
 export class Game {
-  R!: Renderer; fx!: FX; ui = new UI(); W!: World; mode: 'boot' | 'title' | 'lobby' | 'tower' = 'boot'; spots: Spot[] = []; floor = 1; roomIdx = 0; roomsPer = 2; cleared = false; busy = false; treeOpen = false; paused = false; pet: PetDef | null = null; petA: Actor | null = null; petX = 0; petZ = 0; petT = 0; trial: any = null; titleT = 0; dummySh: any; trophyMeshes: THREE.Mesh[] = [];
+  R!: Renderer; fx!: FX; ui = new UI(); W!: World; mode: 'boot' | 'title' | 'lobby' | 'train' | 'tower' = 'boot'; spots: Spot[] = []; floor = 1; roomIdx = 0; roomsPer = 2; cleared = false; busy = false; treeOpen = false; paused = false; pet: PetDef | null = null; petA: Actor | null = null; petX = 0; petZ = 0; petT = 0; trial: any = null; titleT = 0; dummySh: any; trophyMeshes: THREE.Mesh[] = [];
   async boot() {
     Input.init(); Save.load();
     const load = document.createElement('div'); load.className = 'title'; load.innerHTML = `<div class="press" style="animation:none">読み込み中… <span id="ldp">0</span>%</div>`; document.body.appendChild(load);
@@ -30,55 +31,40 @@ export class Game {
     let last = performance.now(); const loop = (now: number) => { const dt = Math.min(.05, (now - last) / 1000); last = now; this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   // ---------- 拠点ロビー ----------
+  lobbyDoor: TowerDoor | null = null; guideA: Actor | null = null;
   buildLobby() {
     this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
-    const R = buildRoom(30, 20, { tint: 0xf4e8dc, wallTint: 0xe8dcd0, amb: .9, torches: [[-14, -12.2], [14, -12.2], [-6, -12.2], [6, -12.2]] }); this.W.room = R; this.R.scene.add(R.group); this.R.scene.fog = new THREE.Fog(0x0b0a18, 34, 80);
-    // 赤い絨毯
-    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4, 15), new THREE.MeshStandardMaterial({ color: 0x8a1f2a, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, .02, -4.5); R.group.add(rug);
-    const rugB = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 15.4), new THREE.MeshStandardMaterial({ color: 0xc89a3a, roughness: .6, metalness: .4 })); rugB.rotation.x = -Math.PI / 2; rugB.position.set(0, .015, -4.5); R.group.add(rugB);
-    // 塔の入口(正面)
-    portal(R, 0, R.z0 + .7, 4.2, 5.2, 0x3a1a8a, 0xffc86a, true);
-    this.spots.push({ x: 0, z: R.z0 + 1.8, r: 2.2, label: '塔へ挑む', act: () => this.askEnter() });
-    // エンドレスの塔(右奥)
-    const en = portal(R, 10, R.z0 + .7, 3, 4, 0x0a3a5a, 0x6ee7ff, Save.d.firstClear);
-    this.spots.push({ x: 10, z: R.z0 + 1.8, r: 1.8, label: 'エンドレスの塔', act: () => { if (!Save.d.firstClear) this.ui.dialog('封じられた門', ['青い門は静かに閉ざされている。', '一度でも塔に挑めば、この門は開くらしい。']); else this.ui.dialog('エンドレスの塔', ['終わりのない塔へ続く門。', '(エンドレスモードは次の更新で遊べるようになります)']); } });
-    // 地下への階段(左奥): マスターキーで開く
-    const hole = new THREE.Mesh(new THREE.BoxGeometry(3.2, .2, 3.2), new THREE.MeshBasicMaterial({ color: 0x050308 })); hole.position.set(-10, -.05, R.z0 + 3); R.group.add(hole);
-    for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(3, .2, .6), wallMat(0x8a8078)); st.position.set(-10, -.25 - i * .35, R.z0 + 1.9 + i * .55); R.group.add(st); }
-    const grate = new THREE.Group(); const gm = new THREE.MeshStandardMaterial({ color: 0x4a4a52, metalness: .85, roughness: .35 }); for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 3.3), gm); b.position.set(-10 + i * .48, .12, R.z0 + 3); grate.add(b); const c = new THREE.Mesh(new THREE.BoxGeometry(3.3, .12, .12), gm); c.position.set(-10, .14, R.z0 + 3 + i * .48); grate.add(c); }
-    const lock = new THREE.Mesh(new THREE.TorusGeometry(.32, .08, 8, 16), new THREE.MeshStandardMaterial({ color: 0xd0a040, metalness: .9, roughness: .3, emissive: 0x3a2000 })); lock.position.set(-10, .45, R.z0 + 3.2); lock.rotation.x = -.4; grate.add(lock); grate.visible = !Save.d.hasKey; R.group.add(grate); R.cols.push({ x0: -11.7, x1: -8.3, z0: R.z0 + 1.3, z1: R.z0 + 4.7 });
-    this.spots.push({ x: -10, z: R.z0 + 5.2, r: 1.8, label: '地下への階段', act: () => { if (!Save.d.hasKey) this.ui.dialog('鉄格子', ['重い鉄格子と、金色の錠前で塞がれている。', '塔のどこかにある「マスターキー」があれば開けられそうだ。']); else this.ui.dialog('地下への階段', ['錠前は外れている。暗い階段が下へ続いている。', '(地下の塔は次の更新で遊べるようになります)']); } });
-    // 訓練場(左): 人形
-    const mat = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 })); mat.rotation.x = -Math.PI / 2; mat.position.set(-10, .02, 2.5); R.group.add(mat);
-    for (const [x, z] of [[-12, 1.5], [-9.5, 1], [-11, 3.8]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練人形', sheet: '', hp: 99999, atk: 0, spd: 0, r: .55, ai: 'melee', range: 0, wind: 9, cd: 9e9, col: 0xffe0a0, sp: 0 } as EnemyDef, x, z, this.dummySh); this.W.enemies.push(d); }
-    this.spots.push({ x: -10, z: 5.2, r: 1.6, label: '訓練場', act: () => this.ui.dialog('訓練場', ['人形は何度でも起き上がる。', '武器の動きや溜め攻撃をここで試せる。', '武器を替えるときは、入口の横の武器棚か、メニューから選ぼう。']) });
-    // 武器棚(右手前)
-    const rack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2, .5), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: .7 })); rack.position.set(4.6, 1, R.z0 + .7); R.group.add(rack);
-    for (let i = 0; i < 4; i++) { const w = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.6, .08), new THREE.MeshStandardMaterial({ color: 0xd8e0f0, metalness: .9, roughness: .25 })); w.position.set(3.7 + i * .6, 1.1, R.z0 + 1.0); w.rotation.z = .1 * (i - 1.5); R.group.add(w); }
-    R.cols.push({ x0: 3.2, x1: 6, z0: R.z0, z1: R.z0 + 1.1 });
-    this.spots.push({ x: 4.6, z: R.z0 + 2.2, r: 1.5, label: '武器棚', act: () => this.ui.settings({ weapons: true, onWeapon: id => { this.W.hero.setWeapon(id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); } }) });
-    // トロフィー棚(右)
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1, 2.6, 5), new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: .6 })); shelf.position.set(R.x1 - .6, 1.3, -1); R.group.add(shelf); R.cols.push({ x0: R.x1 - 1.2, x1: R.x1, z0: -3.5, z1: 1.5 });
-    this.trophyMeshes = [];
     const trophies = [Save.d.runs > 0, Save.d.bestFloor >= 5, Save.d.bestFloor >= 10, Save.d.kills >= 100, Save.d.firstClear && Save.d.bestFloor >= 100, Save.d.hasKey];
-    trophies.forEach((got, i) => { const cup = new THREE.Mesh(new THREE.CylinderGeometry(.22, .1, .45, 12), new THREE.MeshStandardMaterial({ color: got ? 0xf2c66a : 0x3a3a44, metalness: got ? .95 : .3, roughness: got ? .2 : .8, emissive: got ? 0x4a3000 : 0 })); cup.position.set(R.x1 - 1.1, 1.0 + (i % 2) * 1.0, -3 + Math.floor(i / 2) * 1.6); R.group.add(cup); this.trophyMeshes.push(cup); });
-    this.spots.push({ x: R.x1 - 2.4, z: -1, r: 1.8, label: 'トロフィー', act: () => this.ui.dialog('トロフィー棚', [`到達した最高の層: 第${Save.d.bestFloor}層 / 挑戦した回数: ${Save.d.runs}回 / 倒した敵: ${Save.d.kills}体`, `集めたトロフィー: ${trophies.filter(Boolean).length} / ${trophies.length}`, '金色に輝く杯が増えるほど、塔はあなたを覚えていく。']) });
-    // 案内人
-    const guide = new Actor(Assets.sheets.hero, R.group, .82, { idle: Assets.sheets.hero.layout!.idle_f.map(c => [c, 600]) as any }); guide.play('idle'); (guide.mat.uniforms.uTint.value as THREE.Color).setRGB(.85, .75, 1.15); guide.place(-3.5, 0, -2, false);
-    R.anim.push((t, dt) => { guide.update(dt); }); R.cols.push({ x0: -3.9, x1: -3.1, z0: -2.3, z1: -1.7 });
-    this.spots.push({ x: -3.5, z: -.6, r: 1.6, label: '案内人ミルラ', act: () => this.talkGuide() });
-    // 柱
-    for (const x of [-6.5, 6.5]) for (const z of [-7]) pillar(R, x, z, .6);
+    const P = buildLobbyScene(this.fx, { firstClear: Save.d.firstClear, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.R.scene.fog = new THREE.Fog(0x0b0a18, 36, 85); this.lobbyDoor = P.door; this.guideA = P.guide;
+    this.spots.push({ x: 0, z: R.z0 + 5.6, r: 2.4, label: '塔へ挑む', act: () => this.askEnter() });
+    this.spots.push({ x: 10.6, z: -2.2, r: 1.9, label: 'エンドレスの門', act: () => { if (!Save.d.firstClear) this.ui.dialog('封じられた門', ['石の輪は地に落ち、鎖で縛られている。', '一度でも塔に挑めば、この門は目を覚ますらしい。']); else this.ui.dialog('エンドレスの門', ['石の輪が静かに回り、終わりのない塔へ続く渦が開いている。', '(エンドレスモードは次の更新で遊べるようになります)']); } });
+    this.spots.push({ x: -10.5, z: .9, r: 1.9, label: '地下への階段', act: () => { if (!Save.d.hasKey) this.ui.dialog('封じられた階段', ['鉄格子の上で、紫の封印がゆっくり回っている。', '塔のどこかにある「マスターキー」があれば開けられそうだ。']); else this.ui.dialog('地下への階段', ['封印は解けている。冷たい風が下から吹き上がってくる。', '(地下の塔は次の更新で遊べるようになります)']); } });
+    this.spots.push({ x: 13.6, z: 2.4, r: 1.8, label: 'トロフィー', act: () => this.ui.dialog('トロフィー棚', [`到達した最高の層: 第${Save.d.bestFloor}層 / 挑戦した回数: ${Save.d.runs}回 / 倒した敵: ${Save.d.kills}体`, `集めたトロフィー: ${trophies.filter(Boolean).length} / ${trophies.length}`, '金色に輝く杯が増えるほど、塔はあなたを覚えていく。']) });
+    this.spots.push({ x: -4.4, z: .2, r: 1.6, label: '案内人ミルラ', act: () => this.talkGuide() });
   }
+  // ---------- 訓練場(案内人に連れて行ってもらう) ----------
+  trainRacks: TrainParts['racks'] = [];
+  buildTraining() {
+    this.W.clearEntities(); if (this.W.room) this.R.scene.remove(this.W.room.group); this.spots = [];
+    const names: Record<string, string> = {}; for (const w of WEAPONS) names[w.id] = w.name;
+    const P = buildTrainScene(this.fx, names); const R = P.R; this.W.room = R; this.R.scene.add(R.group); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 30, 70);
+    for (const [x, z] of [[-7.4, -2.2], [-4.6, -3.6], [-6.4, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練人形', sheet: '', hp: 99999, atk: 0, spd: 0, r: .55, ai: 'melee', range: 0, wind: 9, cd: 9e9, col: 0xffe0a0, sp: 0 } as EnemyDef, x, z, this.dummySh); this.W.enemies.push(d); }
+    for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + 1.7, r: .85, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
+    this.spots.push({ x: R.x0 + 2.6, z: .5, r: 1.3, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
+    this.spots.push({ x: R.x0 + 1.2, z: 1.5, r: 1.4, label: '拠点へ戻る', act: () => this.enterLobby() });
+  }
+  async talkGuideTrain() { const c = await this.ui.dialog('案内人ミルラ', ['ここは訓練場。人形は何度でも起き上がるよ。', '奥の棚に近づけば、武器を持ち替えられる。溜め攻撃も試してみて。'], ['拠点に戻る', 'もう少し練習する']); if (c === 0) this.enterLobby(); }
+  enterTraining() { this.ui.wipe(() => { this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
   async talkGuide() {
-    const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['遊び方', '武器のこと', '強化ツリー', 'お供ペット', 'なんでもない']);
+    const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['訓練場へ連れて行って', '遊び方', '武器のこと', '強化ツリー', 'お供ペット', 'なんでもない']);
+    if (c === 0) { await this.ui.dialog('案内人ミルラ', ['いいよ。ランタンについてきて。']); this.enterTraining(); return; }
     const T: string[][] = [[Platform.mobile ? '左側をなぞると歩ける。右下の大きなボタンで攻撃、長押しで溜め攻撃。' : 'WASDで歩いて、Jかクリックで攻撃。長押しすると溜め攻撃になる。', Platform.mobile ? '「回避」で素早く身をかわせる。かわしている間は攻撃が当たらない。' : 'Spaceで回避。かわしている間は攻撃が当たらない。', '部屋の敵を全部倒すと、奥の門が開く。'],
-      ['最初から使える武器は、剣・双短剣・槍・弓・機巧・大鎚・杖・筆の8つ。', '塔を登るほど、新しい武器が見つかるはず。', '武器棚で持ち替えて、訓練場の人形で試してみて。'],
+      ['最初から使える武器は、剣・双短剣・槍・弓・機巧・大鎚・杖・筆の8つ。', '塔を登るほど、新しい武器が見つかるはず。', '訓練場の棚で持ち替えて、人形で試してみて。わたしに声をかければ連れて行くよ。'],
       ['敵を倒すと「強化ポイント」が貯まる。', Platform.mobile ? '右上の✦で強化ツリーを開いて、光る線をたどって力を広げよう。' : 'Tabで強化ツリーを開いて、光る線をたどって力を広げよう。'],
       ['塔に入るとき、お供のペットが一匹ついてくる。', 'どの子が来るかは塔が決める。登るほど、その子は自分で強くなっていく。', 'ペットは全部で12匹。いつか全員に会えるといいね。']];
-    if (c < 4) await this.ui.dialog('案内人ミルラ', T[c]);
+    if (c >= 1 && c < 5) await this.ui.dialog('案内人ミルラ', T[c - 1]);
   }
-  async askEnter() { const c = await this.ui.dialog('塔の入口', ['重い扉の向こうに、果てしない階段が続いている。', '塔に挑む?'], ['挑む', 'まだ準備する']); if (c === 0) this.enterTower(); }
+  async askEnter() { const c = await this.ui.dialog('塔の入口', ['重い扉の向こうに、果てしない階段が続いている。', '塔に挑む?'], ['挑む', 'まだ準備する']); if (c !== 0) return; this.busy = true; Sfx.play('door'); this.R.shake = .25; await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.enterTower(); }
   enterLobby(fromTitle = false) {
     this.ui.wipe(() => { this.mode = 'lobby'; this.buildLobby(); const H = this.W.hero; H.x = 0; H.z = 4; H.state = 'free'; H.hp = H.maxHp; H.lock = false; H.refresh(); if (!this.ui.hud) this.ui.makeHud(); this.ui.hud.style.display = ''; this.ui.setFloor('拠点ロビー', '塔の入口'); this.ui.setBoss(null); this.setPet(null); this.R.follow(H.x, H.z, 1, true); Bgm.play('lobby'); }).then(() => { if (fromTitle) this.ui.banner('拠点ロビー', 'THE ENTRANCE HALL'); });
   }
@@ -90,7 +76,7 @@ export class Game {
     await this.ui.wipe(() => { this.mode = 'tower'; this.setPet(p); this.buildTowerRoom(); });
     this.ui.banner('第1層', '通常ダンジョン'); Bgm.play('dungeon');
   }
-  setPet(p: PetDef | null) { this.pet = p; this.ui.setPet(p); if (this.petA) { this.petA.dispose(); this.petA = null; } if (p) { this.petA = new Actor(petSheet(p.id, p.col), this.R.scene, .9); this.petA.play('walk'); this.petX = this.W.hero.x - 1; this.petZ = this.W.hero.z; } }
+  setPet(p: PetDef | null) { this.pet = p; this.ui.setPet(p); if (this.petA) { this.petA.dispose(); this.petA = null; } if (p) { this.petA = new Actor(Assets.sheets['pet_' + p.id], this.R.scene, .82); this.petA.play('walk'); this.petX = this.W.hero.x - 1; this.petZ = this.W.hero.z; } }
   buildTowerRoom() {
     this.W.clearEntities(); this.R.scene.remove(this.W.room.group); this.spots = []; this.cleared = false; this.trial = null;
     const boss = this.floor % 10 === 0 && this.roomIdx === this.roomsPer - 1;
@@ -148,21 +134,21 @@ export class Game {
     const W = this.W; if (!W) return; let gdt = dt;
     if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * .08; }
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy;
-    if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 4, 0, -2); this.R.cam.position.set(Math.sin(a) * 12, 7.5, 10 + Math.cos(a) * 3); this.R.cam.lookAt(0, 1.5, -6); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
+    if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     W.hero.lock = blocked; if (!blocked) {
-      if (Input.hit('Escape', 'menu')) { this.ui.settings({ weapons: this.mode === 'lobby', onWeapon: id => this.W.hero.setWeapon(id), onTitle: () => location.reload() }); }
+      if (Input.hit('Escape', 'menu')) { this.ui.settings({ weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), onTitle: () => location.reload() }); }
       else if (Input.hit('Tab', 'treeBtn')) { this.treeOpen = true; openTree(() => this.W.hero.refresh(), () => { this.treeOpen = false; }); }
     }
     if (!blocked || this.mode === 'tower') W.update(blocked && this.mode !== 'tower' ? 0 : (blocked ? gdt * 0 : gdt));
     // 人形は倒れない
     for (const e of W.enemies) if (e.d.id === 'dummy') { if (e.hp < 99000) e.hp = 99999; if (e.state === 'chase') { e.state = 'chase'; e.cd = 9e9; } }
     // ペット
-    if (this.petA && this.pet) { const H = W.hero; const tx = H.x - H.fx * 1.2 - .6, tz = H.z - H.fz * 1.2 + .4; const d = Math.hypot(tx - this.petX, tz - this.petZ); const k = Math.min(1, dt * 4); this.petX += (tx - this.petX) * k; this.petZ += (tz - this.petZ) * k; this.petT += dt; this.petA.play(d > .3 ? 'walk' : 'idle'); this.petA.update(dt); this.petA.place(this.petX, .15 + Math.abs(Math.sin(this.petT * 6)) * (d > .3 ? .18 : .05), this.petZ, tx < this.petX);
+    if (this.petA && this.pet) { const H = W.hero; const tx = H.x - H.fx * 1.2 - .6, tz = H.z - H.fz * 1.2 + .4; const d = Math.hypot(tx - this.petX, tz - this.petZ); const k = Math.min(1, dt * 4); this.petX += (tx - this.petX) * k; this.petZ += (tz - this.petZ) * k; this.petT += dt; this.petA.play(d > .3 ? 'walk' : 'idle'); this.petA.update(dt); this.petA.place(this.petX, 0, this.petZ, tx < this.petX - .05);
       if (this.mode === 'tower' && !blocked) this.petAct(dt); }
     // 試練の判定
     if (this.trial && !this.trial.done) { const T = this.trial; T.t += dt; if (W.hero.hp < T.hp0) { T.hits++; T.hp0 = W.hero.hp; } if (W.hero.state === 'dodge') T.dodged = true; if (T.k.id === 'time' && T.t > 25) this.trialFail('時間切れ'); if (T.k.id === 'nohit' && T.hits >= 3) this.trialFail('3回攻撃を受けた'); if (T.k.id === 'nodash' && T.dodged) this.trialFail('回避を使った'); if (T.done && !this.cleared) { /* 失敗しても戦闘は続く */ } }
     // 調べる
-    let near: Spot | null = null; if (!blocked) for (const s of this.spots) if ((!s.when || s.when()) && Math.hypot(W.hero.x - s.x, W.hero.z - s.z) < s.r) near = s;
+    let near: Spot | null = null, nd = 1e9; if (!blocked) for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < nd) { near = s; nd = dd; } }
     if (this.mode === 'tower' && W.room.door?.open && !this.busy && Math.hypot(W.hero.x - W.room.door.x, W.hero.z - W.room.door.z) < 1.3) this.nextRoom();
     if (near && !blocked) { const p = this.R.toScreen(new THREE.Vector3(near.x, 2.6, near.z)); this.ui.prompt(near.label, p.x, p.y); if (Input.hit('KeyE', 'act')) { Sfx.play('ui'); this.ui.prompt(null); near.act(); } } else this.ui.prompt(null);
     // ボスの体力

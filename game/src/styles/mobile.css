@@ -3,13 +3,14 @@ body.mobile .title .logo{left:5vw;top:8vh}
 body.mobile .title .menu{left:auto;right:5vw;bottom:8vh;align-items:flex-end}
 body.mobile .title .menu .btn{min-width:220px;padding:13px 24px;font-size:16px;text-align:right}
 body.mobile .news{left:0;right:0;bottom:0;height:78vh;border-radius:0}
-body.mobile .hud .hp{left:max(16px,env(safe-area-inset-left));bottom:auto;top:62px;width:38vw}
+body.mobile .hud .hp{left:max(16px,env(safe-area-inset-left));bottom:auto;top:72px;width:36vw}
 body.mobile .hud .wep{display:none}
 body.mobile .hud .hint{display:none}
 body.mobile .hud .floor{left:max(16px,env(safe-area-inset-left));top:10px}
 body.mobile .hud .floor .n{font-size:19px}
-body.mobile .hud .sp{right:max(72px,env(safe-area-inset-right))}
-body.mobile .hud .pet{top:64px;right:max(16px,env(safe-area-inset-right))}
+body.mobile .hud .sp{right:calc(max(14px,env(safe-area-inset-right)) + 112px);top:8px}
+body.mobile .hud .sp b{font-size:18px}body.mobile .hud .sp small{font-size:10px}
+body.mobile .hud .pet{top:66px;right:max(16px,env(safe-area-inset-right))}
 body.mobile .dialog{bottom:2vh;width:min(700px,74vw);left:44%}
 .touch{position:fixed;inset:0;z-index:12;pointer-events:none}
 .touch *{pointer-events:auto}

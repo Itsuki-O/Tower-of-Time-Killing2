@@ -8,11 +8,11 @@ export const Assets = {
   async init(progress: (p: number) => void) {
     this.meta = await (await fetch(base + 'sprites/meta.json')).json();
     try { this.news = await (await fetch(base + 'data/news.json', { cache: 'no-cache' })).json(); } catch { this.news = []; }
-    const keys = Object.keys(this.meta); const fields = ['dungeon_fl_col', 'dungeon_fl_nor', 'dungeon_wl_col', 'dungeon_wl_nor'];
+    const keys = Object.keys(this.meta); const fields = ['dungeon', 'lobby', 'train'].flatMap(k => ['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(t => k + '_' + t + '.webp')).concat(['stone.png', 'flame.png']);
     let n = 0; const total = keys.length + fields.length;
     await Promise.all([
       ...keys.map(async k => { const img = await this.loadImage(base + 'sprites/' + k + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
-      ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f + '.webp'); const t = new THREE.Texture(img); t.colorSpace = f.endsWith('col') ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; this.tex[f] = t; progress(++n / total); }),
+      ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f); const k = f.replace(/\.(webp|png)$/, ''); const t = new THREE.Texture(img); t.colorSpace = k.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; if (k === 'flame') { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } t.needsUpdate = true; this.tex[k] = t; progress(++n / total); }),
     ]);
   },
 };

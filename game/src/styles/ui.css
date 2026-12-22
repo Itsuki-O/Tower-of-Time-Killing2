@@ -44,7 +44,7 @@
 .hud .sp{position:absolute;right:22px;top:18px;text-align:right}
 .hud .sp b{font:700 22px var(--f-title);color:var(--gold)}.hud .sp small{display:block;color:var(--dim);font-size:11px;letter-spacing:.15em}
 .hud .pet{position:absolute;right:22px;top:76px;display:flex;align-items:center;gap:8px;font-size:12px}
-.hud .pet i{width:26px;height:26px;border-radius:50%;box-shadow:0 0 10px currentColor}
+.hud .pet i{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(10,8,30,.7));border:1px solid var(--gold2);display:grid;place-items:center;overflow:hidden}.hud .pet i img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated}
 .hud .hint{position:absolute;right:22px;bottom:22px;color:var(--dim);font-size:12px;display:flex;gap:14px}
 .hud .boss{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(620px,56vw);text-align:center;display:none}
 .hud .boss.on{display:block;animation:fadeIn .6s both}
@@ -64,8 +64,8 @@
 .banner .ln{height:1px;width:0;margin:14px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:ln 1.2s .2s forwards}
 @keyframes ln{to{width:min(560px,70vw)}}
 /* ===== ペット紹介 ===== */
-.petcard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,88vw);padding:26px;z-index:55;text-align:center}
-.petcard .face{width:110px;height:110px;margin:6px auto 12px;border-radius:50%;display:grid;place-items:center;font-size:54px;box-shadow:0 0 40px currentColor,inset 0 0 30px rgba(255,255,255,.4);background:radial-gradient(circle at 35% 30%,#fff,currentColor 70%)}
+.petcard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);animation:petIn .5s ease both!important;width:min(520px,88vw);padding:26px;z-index:55;text-align:center}
+.petcard .art{position:relative;width:240px;height:200px;margin:4px auto 6px;display:grid;place-items:center}.petcard .art::before{content:'';position:absolute;inset:6px 20px;border-radius:50%;background:radial-gradient(circle,var(--pc) 0%,transparent 68%);opacity:.55;filter:blur(6px);animation:petGlow 2.4s ease-in-out infinite}.petcard .art::after{content:'';position:absolute;left:50%;bottom:12px;width:120px;height:18px;margin-left:-60px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.55),transparent 70%)}.petcard .art img{position:relative;z-index:1;image-rendering:pixelated;max-width:230px;max-height:190px;animation:petBob 1.8s ease-in-out infinite;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}.petcard .art .rays{position:absolute;inset:-10px;background:repeating-conic-gradient(from 0deg,rgba(255,240,200,.10) 0 8deg,transparent 8deg 22deg);border-radius:50%;mask:radial-gradient(circle,#000 30%,transparent 70%);-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);animation:spin 18s linear infinite}@keyframes petBob{50%{transform:translateY(-6px)}}@keyframes petGlow{50%{opacity:.85}}@keyframes spin{to{transform:rotate(360deg)}}.petcard .roleb{display:inline-block;padding:3px 14px;margin:6px 0 10px;font-size:12px;letter-spacing:.3em;color:#1a1206;background:linear-gradient(180deg,#f8dc92,#c88a2e);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 .petcard h3{margin:0;font:700 24px var(--f-title);letter-spacing:.2em}.petcard .role{color:var(--gold);font-size:12px;letter-spacing:.3em;margin:6px 0 10px}
 .petcard p{color:#c8cbe8;font-size:13px;line-height:1.8}.petcard .br{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0 16px}.petcard .br span{font-size:11px;padding:3px 8px;border:1px solid var(--line);color:var(--dim)}
 .pause{position:fixed;inset:0;z-index:50;background:rgba(5,4,14,.7);backdrop-filter:blur(6px);display:grid;place-items:center}
@@ -77,3 +77,5 @@
 .weplist button{padding:10px 6px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);cursor:pointer;font:600 13px var(--f-ui)}
 .weplist button.on{border-color:var(--gold);background:rgba(242,198,106,.12);box-shadow:0 0 12px rgba(242,198,106,.3)}
 .weplist button small{display:block;color:var(--dim);font-weight:400;font-size:10px;margin-top:2px}
+
+@keyframes petIn{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}

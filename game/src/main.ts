@@ -1,3 +1,4 @@
+import '@fontsource/dotgothic16/400.css';
 import './styles/base.css';
 import './styles/ui.css';
 import './styles/tree.css';

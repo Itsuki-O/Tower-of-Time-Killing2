@@ -4,7 +4,7 @@ import { Build, WNode, MODS, modsFor } from '../game/build';
 import { Sfx } from '../engine/audio';
 import { Platform } from '../platform';
 import { skillGlyph } from './ui';
-import { card, link, CARD, CW } from './treecard';
+import { card, link, CARD, CW, drawBack } from './treecard';
 import { COLW } from '../game/treelayout';
 const KN: Record<string, string> = { skill: '技', pass: '受け身', stat: '能力', up: '技の強化', key: '要の力', ougi: '奥義', oup: '奥義の強化', root: '始まり', dodge: '回避の型', style: '流派', mod: '改造' };
 const ON: Record<string, string> = { hit: '攻撃が当たったとき', dodge: '回避したとき', final: '3段目・溜め攻撃のとき', skill: '技を使ったとき', kill: '敵を倒したとき', hurt: '攻撃を受けたとき', hit6: '6回当てるごと' };
@@ -62,8 +62,7 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   function pick(x: number, y: number) { let best: WNode | null = null, bd = 1e9; for (const n of T.nodes) { const [sx, sy] = S(n.x, n.y); const d = Math.max(Math.abs(sx - x) / CW, Math.abs(sy - y) / CARD) * CARD; if (Math.abs(sx - x) < CW * zoom * .55 + 4 && Math.abs(sy - y) < CARD * zoom * .55 + 4 && d < bd) { bd = d; best = n; } } return best; }
   let last = performance.now();
   function frame(now: number) { if (!alive || !cv.isConnected) { alive = false; ro.disconnect(); return; } const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; pts.textContent = String(Build.free(w));
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); const bg = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .8); bg.addColorStop(0, '#16123a'); bg.addColorStop(1, '#05040e'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    for (const s of stars) { const [x, y] = S(s.x * .5, s.y * .5); g.globalAlpha = .3 + .3 * Math.sin(t * 1.4 + s.p); g.fillStyle = '#d8deff'; g.fillRect(x, y, s.r, s.r); } g.globalAlpha = 1;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); drawBack(g, W, H, ox, oy, zoom, t, '#ffb46a');
     const [cx, cy] = S(0, 0);
     // 道(かたまり)ごとの帯と名前
     for (const B of T.lanes) { const f = T.map.get(B.first); if (!f) continue; const nm = f.b === -3 ? '流派' : f.b === -2 ? '回避の型' : f.b === -4 ? '改造' : (T.br[f.b]?.n || '') + 'の道'; const c = colOf(f); const [x0, ya] = S(f.x - 70, B.y0 - 50), [x1, yb] = S(2600, B.y1 + 50); g.fillStyle = hex2(c, .06); g.fillRect(x0, ya, x1 - x0, yb - ya); g.fillStyle = hex2(c, .5); g.fillRect(x0, ya, 3, yb - ya);

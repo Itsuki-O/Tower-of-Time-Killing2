@@ -1,5 +1,6 @@
 import { TREE, BRANCHES, TNode, TMAP, LANES } from '../game/startree';
-import { card, link, CARD, CW } from './treecard';
+import { card, link, CARD, CW, drawBack } from './treecard';
+import { ensureStone } from './pick';
 import { COLW } from '../game/treelayout';
 import { Build } from '../game/build';
 import { Sfx } from '../engine/audio';
@@ -7,7 +8,7 @@ import { Platform } from '../platform';
 // 共通の強化ツリー「星脈の回路」: 星図のような回路。ドラッグで移動、ホイール/ピンチで拡大、選んで解放。
 // 共通SPは塔の中で戦うと貯まり、挑戦ごとに0から(総上限=この星図すべての合計)。
 export function openTree(onChange: () => void, onClose: () => void) {
-  (window as any).TUT?.ev('perks'); const el = document.createElement('div'); el.className = 'tree';
+  (window as any).TUT?.ev('perks'); ensureStone(); const el = document.createElement('div'); el.className = 'tree';
   el.innerHTML = `<canvas></canvas><div class="top"><b>星脈の回路</b><span class="spv"><span class="v"></span><small>共通SP</small></span><span class="lvv"></span><button class="btn sm wtb">武器のツリーへ</button><button class="btn sm sum">効果の合計</button><button class="btn sm rs">覚え直す</button></div><button class="x close">✕</button>
   <div class="side panel"></div><div class="legend"><span><i style="background:#fff"></i>解放済み</span><span><i style="border:1px solid #9ab"></i>解放できる</span><span><i style="background:#333"></i>まだ届かない</span><span>ドラッグで移動・ホイールで拡大</span></div>`;
   document.getElementById('ui')!.appendChild(el);
@@ -54,8 +55,7 @@ export function openTree(onChange: () => void, onClose: () => void) {
   (el.querySelector('.close') as HTMLElement).onclick = close;
   let last = performance.now();
   function frame(now: number) { if (!alive) return; const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; spShow += (Build.cfree() - spShow) * Math.min(1, dt * 8); spv.textContent = String(Math.round(spShow)); lvv.textContent = `この挑戦の獲得 ${Build.cearn()} / 総上限 ${Build.cmax()}`;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); { const sc = Math.max(W / 1400, H / 1000) * 1.15; g.drawImage(neb, W / 2 - 700 * sc + ox * zoom * .15, H / 2 - 500 * sc + oy * zoom * .15, 1400 * sc, 1000 * sc); }
-    for (const s2 of stars) { const [x, y] = S(s2.x * .6, s2.y * .6); g.globalAlpha = .3 + .4 * Math.sin(t * 1.5 + s2.p); g.fillStyle = '#dfe8ff'; g.fillRect(x, y, s2.r, s2.r); } g.globalAlpha = 1;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); drawBack(g, W, H, ox, oy, zoom, t, '#ffc27a');
     // 道(かたまり)ごとの帯と、系統の字
     LANES.forEach((B) => { const f = TMAP.get(B.first)!; const b = BRANCHES[f.br]; if (!b) return; const [x0, ya] = S(f.x - 80, B.y0 - 52), [x1, yb] = S(1700, B.y1 + 52); g.fillStyle = b.col + '10'; g.fillRect(x0, ya, x1 - x0, yb - ya); g.fillStyle = b.col + '88'; g.fillRect(x0, ya, 3, yb - ya);
       const [lx, ly] = S(f.x - 72, B.y0 - 42); g.font = `700 ${Math.max(11, 22 * zoom)}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = b.col; g.fillText(b.name, lx + 8, ly); g.font = `500 ${Math.max(9, 12 * zoom)}px "Hiragino Sans",sans-serif`; g.fillStyle = '#c8d2ee'; g.fillText(b.sub, lx + 8 + 30 * zoom, ly); });

@@ -6,12 +6,13 @@ import { Sfx } from '../engine/audio';
 import { skillGlyph } from './ui';
 import { openBook } from './wbook';
 import { openTree } from './tree';
+import { ensureStone } from './pick';
 
 const meter = (free: number, used: number, earn: number, max: number, label: string) => `<div class="bmeter"><div class="bl"><b>${label}</b><small>挑戦ごとに0から</small></div><div class="bbar"><i class="ear" style="width:${max ? earn / max * 100 : 0}%"></i><i style="width:${max ? Math.min(earn, used) / max * 100 : 0}%"></i></div><div class="bn"><span class="fr">残り <b>${free}</b><small>SP</small></span><small>この挑戦の獲得 ${earn} / 総上限 ${max}</small></div><button class="brs">覚え直す</button></div>`;
 const card = (o: { id: string; n: string; d: string; cost: number; st: 'eq' | 'have' | 'can' | 'ng'; attr: string; glyph?: string; sub?: string; col?: string }) => `<button class="bc st-${o.st} ${o.st === 'eq' ? 'on' : ''} ${o.st === 'ng' ? 'ng' : ''}" ${o.attr}="${o.id}" style="--c:${o.col || '#9ad8ff'}">${o.glyph ? `<span class="gl">${o.glyph}</span>` : ''}<span class="bt"><b>${o.n}</b>${o.sub ? `<small class="sub">${o.sub}</small>` : ''}<small>${o.d}</small></span><span class="cost">${o.st === 'eq' ? '<em>使用中</em>' : o.st === 'have' ? '<em>習得済</em>' : `${o.cost}<small>SP</small>`}</span></button>`;
 
 export function openBuild(host: HTMLElement, w: string, onChange: () => void) {
-  (window as any).TUT?.ev('build'); let tab = 'tree', pick = 0; let closeBook: () => void = () => { }; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
+  (window as any).TUT?.ev('build'); ensureStone(); let tab = 'tree', pick = 0; let closeBook: () => void = () => { }; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
   host.innerHTML = `<div class="build"><div class="bmh0"></div><div class="btabs"><button data-tab="tree">ツリー</button><button data-tab="lo">編成</button></div><div class="bbody"></div></div>`;
   const mh = host.querySelector('.bmh0') as HTMLElement, bb = host.querySelector('.bbody') as HTMLElement;
   const ng = () => { Sfx.play('denied'); host.querySelector('.bmeter')?.classList.add('shake'); setTimeout(() => host.querySelector('.bmeter')?.classList.remove('shake'), 400); };

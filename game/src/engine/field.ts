@@ -57,7 +57,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   const lights: THREE.PointLight[] = []; const anim: Room['anim'] = [];
   const iron = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: .55, metalness: .7 });
   const ty = Math.min(H - 1.2, 2.9);
-  for (const [tx, tz] of opt.torches || [[x0 + 1, z0 + .2], [x1 - 1, z0 + .2], [0, z0 + .2]]) {
+  for (const [tx, tz] of (opt.torches || [[x0 + 1, z0 + .2], [x1 - 1, z0 + .2], [0, z0 + .2]]).filter(([tx]) => !(opt.gap && tx > opt.gap.x0 - .8 && tx < opt.gap.x1 + .8))) { // 扉の口(壁の切れ目)にはたいまつを置かない
     const L = new THREE.PointLight(0xffa35a, 16, 12, 1.5); L.position.set(tx, ty + .3, tz + .8); g.add(L); lights.push(L);
     // 鉄の燭台(壁の腕木+皿)
     sbox(.12, .12, .5, iron, tx, ty - .25, tz + .1, g); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.2, .1, .22, 10), iron); cup.position.set(tx, ty - .05, tz + .35); g.add(cup);

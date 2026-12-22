@@ -5,6 +5,8 @@ import { TREE, TNode, BRANCHES } from '../game/startree';
 import { Sfx } from '../engine/audio';
 import { skillGlyph } from './ui';
 import { Platform } from '../platform';
+import { stoneURL } from './treecard';
+let _st = false; export function ensureStone() { if (_st) return; _st = true; document.documentElement.style.setProperty('--stone', `url(${stoneURL()})`); }
 
 type Cand = { tree: 'c' | 'w'; n: TNode | WNode; s: number };
 const KN: Record<string, string> = { skill: '新しい技', pass: '受け身', stat: '能力', up: '技の強化', key: '要の力', ougi: '奥義', oup: '奥義の強化', dodge: '回避の型', style: '流派', mod: '改造' };
@@ -18,7 +20,7 @@ export function roll(w: string): Cand[] { const c = candidates(w); if (!c.length
   if (pick.length === 3 && pick.every(p => p.tree === pick[0].tree)) { const other = c.find(x => x.tree !== pick[0].tree); if (other) pick[2] = other; }
   return pick; }
 export function showPick(w: string, list: Cand[], o: { onDone: () => void; onTree: () => void }) {
-  const el = document.createElement('div'); el.className = 'pickm'; let sel = 0; let done = false;
+  ensureStone(); const el = document.createElement('div'); el.className = 'pickm'; let sel = 0; let done = false;
   const wname = (window as any).GAME?.W?.hero?.w?.name || '武器';
   const col = (c: Cand) => c.tree === 'c' ? (BRANCHES[(c.n as TNode).br]?.col || '#ffe6a0') : ((c.n as WNode).col || Build.tree(w)?.br[(c.n as WNode).b]?.col || '#9ad8ff');
   const kind = (c: Cand) => c.tree === 'c' ? `星脈の回路 ・ ${BRANCHES[(c.n as TNode).br]?.name || ''}の道${(c.n as TNode).kind === 'fork' ? ' ・ 分かれ道' : (c.n as TNode).kind === 'key' ? ' ・ 要の星' : (c.n as TNode).kind === 'hyb' ? ' ・ 合わせ星' : ''}` : `${wname}のツリー ・ ${(c.n as WNode).derived ? '派生技' : (c.n as WNode).fork ? '技の分かれ道' : (c.n as WNode).bk ? '道の極意' : KN[(c.n as WNode).k] || '強化'}`;

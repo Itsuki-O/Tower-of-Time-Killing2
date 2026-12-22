@@ -190,15 +190,23 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
   const clipLen = (n: string) => MT.M[n].reduce((a: number, f: any) => a + f.d, 0) / 1000;
   const clipFrame = (n: string, t: number) => { const M = MT.M[n]; let acc = 0; for (let i = 0; i < M.length; i++) { acc += M[i].d / 1000; if (t < acc) return [M[i], i]; } return [M[M.length - 1], M.length - 1]; };
   const evSeen: Record<string, number> = {}; const tmpV = new THREE.Vector3();
-  const putClip = (n: string, t: number, ox: number, oz: number, dx: number, dz: number, onEv?: (e: string, x: number, y: number, z: number) => void, rzMap?: (r: number) => number) => {
-    const [m, fi] = clipFrame(n, t) as [any, number]; const rz = rzMap ? rzMap(m.rz ?? 0) : (m.rz ?? 0); const hx = ox + dx * rz * U, hz = oz + dz * rz * U; const g = H(hx, hz); const hipY = g + (m.ry ?? 25.5) * CE * U;
+  // 一続きの動きを置く。コマの間の移動・回転はなめらかにつなぎ、地面との接地は体の輪郭(回転後のいちばん低い点)で決める。
+  // 転がる場面は、進んだ距離 ÷ 体の半径 だけ回る(地面の上を滑らずに転がる)
+  const clipAt = (n: string, t: number) => { const M = MT.M[n]; let acc = 0; for (let i = 0; i < M.length; i++) { const d = M[i].d / 1000; if (t < acc + d) return { m: M[i], i, u: (t - acc) / d, m2: M[Math.min(M.length - 1, i + 1)] }; acc += d; } return { m: M[M.length - 1], i: M.length - 1, u: 0, m2: M[M.length - 1] }; };
+  const clipT = (n: string, i: number) => MT.M[n].slice(0, i).reduce((a: number, f: any) => a + f.d, 0) / 1000;
+  const putClip = (n: string, t: number, ox: number, oz: number, dx: number, dz: number, onEv?: (e: string, x: number, y: number, z: number) => void, rzMap?: (r: number) => number, roll?: { a: number; b: number }) => {
+    const { m, i: fi, u, m2 } = clipAt(n, t); const L2 = (k: string, d: number) => lerp(m[k] ?? d, m2[k] ?? m[k] ?? d, u); const mp = (r: number) => rzMap ? rzMap(r) : r;
+    const rz = mp(L2('rz', 0)); const hx = ox + dx * rz * U, hz = oz + dz * rz * U; const g = H(hx, hz); let rot = Math.abs((m2.rot ?? 0) - (m.rot ?? 0)) > 2 ? (m.rot || 0) : L2('rot', 0);
+    let rolling = false; if (roll && t >= roll.a && t <= roll.b) { const fa = clipAt(n, roll.a), fb = clipAt(n, roll.b); const sA = mp(lerp(fa.m.rz, fa.m2.rz, fa.u)), sB = mp(lerp(fb.m.rz, fb.m2.rz, fb.u)); const rA = lerp(fa.m.rot, fa.m2.rot, fa.u), rB = lerp(fb.m.rot, fb.m2.rot, fb.u); const kk = Math.round(((sB - sA) / 10.5 - (rB - rA)) / (Math.PI * 2)); const rEff = (sB - sA) / (rB - rA + Math.PI * 2 * kk); rot = rA + (rz - sA) / rEff; rolling = true; }
     cam.getWorldDirection(camF); camF.y = 0; camF.normalize(); camR.set(-camF.z, 0, camF.x); const flip = (dx * camR.x + dz * camR.z) < 0; const sg = flip ? -1 : 1;
-    let view = n.endsWith('_fq') || n === 'look' || n === 'startle' ? 'fq' : n.endsWith('_bq') ? 'bq' : 's'; void view;
-    hero.cur = ''; hero.place(hx, g, hz, flip); hero.showCell(m.c); hero.mesh.quaternion.copy(cam.quaternion); const rot = m.rot || 0; hero.mesh.rotateZ(-rot * sg);
+    // 腰の高さ: 輪郭のどの点も地面より上に来るいちばん低い高さ(斜面なら、その点の真下の地面で測る)
+    let hipY = g + L2('ry', 25.5) * CE * U; if (m.hull) { const cs = Math.cos(rot), sn = Math.sin(rot); let need = -1e9; for (const [px2, py2] of m.hull) { const fx = px2 * cs + py2 * sn, fy = -px2 * sn + py2 * cs; const gx = hx + dx * fx * U, gz = hz + dz * fx * U; need = Math.max(need, H(gx, gz) - fy * U + .02); } hipY = rolling ? need + Math.max(0, L2('ry', 11) - 11) * CE * U * .5 : Math.max(need, hipY); }
+    hero.cur = ''; hero.place(hx, g, hz, flip); hero.showCell(m.c); hero.mesh.quaternion.copy(cam.quaternion); hero.mesh.rotateZ(-rot * sg);
     tmpV.set((m.px ?? 0) * U * sg, (m.py ?? 25.5 * CE) * U, 0).applyQuaternion(hero.mesh.quaternion); hero.mesh.position.set(hx - tmpV.x, hipY - tmpV.y, hz - tmpV.z);
-    const lying = Math.abs(Math.sin(rot)); shadowAt(hx, hz, 1 + lying * 1.7, .35 * Math.max(.3, 1 - Math.max(0, (m.ry ?? 25.5) - 25.5) * .03)); hero.shadow.rotation.z = Math.atan2(dz, dx) * 0;
-    const key = n + '@' + (evSeen[n + '#run'] ?? 0); if (evSeen[key] !== fi) { const prev = evSeen[key] ?? -1; evSeen[key] = fi; if (onEv) for (let i = prev + 1; i <= fi; i++) { const e = MT.M[n][i]?.ev; if (e) onEv(e, hx, hipY, hz); } }
-    return { x: hx, y: hipY, z: hz, g, m, pin: m.pz != null ? new THREE.Vector3(ox + dx * m.pz * U, H(ox + dx * m.pz * U, oz + dz * m.pz * U) + m.pyy * CE * U, oz + dz * m.pz * U) : null }; };
+    const lying = Math.abs(Math.sin(rot)); const air = Math.max(0, hipY - g - (lying > .5 ? .35 : 1.1)); shadowAt(hx, hz, 1 + lying * 1.7, .35 * Math.max(.25, 1 - air * .5));
+    const key = n + '@'; if (evSeen[key] !== fi) { const prev = evSeen[key] ?? -1; evSeen[key] = fi; if (onEv) for (let i = prev + 1; i <= fi; i++) { const e = MT.M[n][i]?.ev; if (e) onEv(e, hx, hipY, hz); } }
+    return { x: hx, y: hipY, z: hz, g, m, pin: null as THREE.Vector3 | null }; };
+  void clipT;
   const DZ = TZ + 21.5; // 扉の前
   const frame = (now: number) => { if (done) return; const T0r = frozen ?? Math.max(0, (now - t0) / 1000); const T = T0r; const dt = Math.min(.05, T - last); last = T; skyU.uT.value = T; tm.uniforms.uT.value = T; mistM.uniforms.uT.value = T; wfM.uniforms.uT.value = T;
     const deep = T < A0; const nk = ease((T - (R0 + 3)) / 9) * .6; skyU.uM.value = nk;
@@ -207,6 +215,7 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
     fog.color.setHex(deep ? 0x4a6a62 : 0x8ab4c8); fog.color.lerp(new THREE.Color(0x5a4a7a), nk); fog.density = T < A0 - 1.4 ? .02 + misty * .01 : T < R0 ? lerp(.02, .0045, ease((T - (A0 - 1)) / 3)) : lerp(.0045, .0018, ease((T - R0) / 3));
     sun.intensity = deep ? 1.4 : lerp(2.4, 1.1, nk); hemi.intensity = deep ? .45 : .9; hemi.color.setHex(deep ? 0x9ab8a0 : 0xcfe4ff); for (const l of lanterns) l.intensity = nk * 40; winMats[0].emissiveIntensity = .35 + nk * 1.6;
     if (T < R0 || T >= TTL) { if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); } }
+    if (!vegW.length) { scene.updateMatrixWorld(true); for (const v of veg) vegW.push(v.getWorldPosition(new THREE.Vector3())); }
     let fade = 0, walking = false; if (close) close.mesh.visible = close.shadow.visible = false; hero.mesh.visible = true; tilt.uniforms.uF.value = .5; hero.shadow.rotation.z = 0;
     tower.visible = T >= A0; tClouds.forEach(c => { c.visible = T >= R0; c.position.x += dt * 1.5; });
     if (T > 1 && once('g1')) Sfx.play('gust'); if (T > 3.5 && once('b1')) Sfx.play('bird'); if (T > 10.6 && once('b2')) Sfx.play('bird'); if (T > 14 && once('g2')) Sfx.play('gust');
@@ -236,7 +245,7 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
       cam.position.set(hx - 10, H(hx, hz) + 3.2, hz + 6); cam.lookAt(hx, H(hx, hz) + 1.6, hz - 3); putLoop(hx, hz, ...dirAt(hz) as [number, number], 'walk'); dapple(hx, hz, T, dl); if (once('rs')) Sfx.play('rustle');
     } else if (T < W0) {
       // 五: 崖の縁で足もとが崩れ、腕を回して踏みとどまろうとするが、前へ倒れて斜面を転げ落ちる(真横から)
-      const tr = T - F0; const t = tr < 2.8 ? tr : tr < 5.2 ? 2.8 + (tr - 2.8) / 1.6 : tr - .9; const [dx, dz] = dirAt(FZ0); const K = ((FZ0 - 31) / U - 38) / (94 - 38); const r = putClip('fall', t, PX2(FZ0), FZ0, dx, dz, evFx, v => v < 38 ? v : 38 + (v - 38) * K);
+      const tr = T - F0; const t = tr < 2.8 ? tr : tr < 5.2 ? 2.8 + (tr - 2.8) / 1.6 : tr - .9; const [dx, dz] = dirAt(FZ0); const K = ((FZ0 - 31) / U - 38) / (94 - 38); const r = putClip('fall', t, PX2(FZ0), FZ0, dx, dz, evFx, v => v < 38 ? v : 38 + (v - 38) * K, { a: 2.8, b: 4.55 });
       if (t < 1.1) { stepT += dt; if (stepT > .42) { stepT = 0; Sfx.play('step'); } }
       camLag.lerp(new THREE.Vector3(r.x, r.g, r.z), Math.min(1, dt * 9)); if (t < .1 || dt === 0 || camLag.distanceTo(tmpV.set(r.x, r.g, r.z)) > 12) camLag.set(r.x, r.g, r.z); const far = ease((t - 2.2) / .6); sideCam(camLag.x, camLag.y, camLag.z, lerp(6.4, 10.5, far), lerp(1.4, 3.2, far), 0);
       if (crumbleOn) crumble.forEach((m, i) => { m.position.y -= dt * (3 + i); m.rotation.x += dt * 3; }); if (t > FLL - .7) fade = ease((t - (FLL - .7)) / .6); dapple(r.x, r.z, T, dl);
@@ -264,6 +273,10 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
       if (once('title')) { const tt = document.createElement('div'); tt.className = 'ititle sky'; tt.innerHTML = `<span class="jp">ひまつぶしの塔<em>2</em></span>`; wrap.appendChild(tt); Sfx.play('unlock'); Bgm.play('title'); titleEl = tt; }
       if (T > TTL + 1.6 && once('two') && titleEl) { const em = titleEl.querySelector('em') as HTMLElement; em.classList.add('slam'); setTimeout(() => { Sfx.play('thud'); Sfx.play('bossdown'); const bu = document.createElement('div'); bu.className = 'burst'; em.appendChild(bu); wrap.classList.add('quake'); setTimeout(() => wrap.classList.remove('quake'), 460); }, 300); }
     }
+    // 見通し: カメラのすぐそばの草木と、カメラと主人公のあいだに入る巨木は隠す(カメラが幹や茂みの中に入らない)
+    for (let i = 0; i < veg.length; i++) { const w = vegW[i]; const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z); veg[i].visible = d > 2.4 + (veg[i] as THREE.Sprite).scale.x * .45 || w.y > cam.position.y + 6; }
+    { const hx = hero.mesh.position.x, hz = hero.mesh.position.z; const ax = cam.position.x, az = cam.position.z; const vx = hx - ax, vz = hz - az, vl = vx * vx + vz * vz || 1;
+      for (const g of giants) { const u = Math.max(0, Math.min(1, ((g.position.x - ax) * vx + (g.position.z - az) * vz) / vl)); const d = Math.hypot(ax + vx * u - g.position.x, az + vz * u - g.position.z); const dc = Math.hypot(ax - g.position.x, az - g.position.z); g.visible = !(hero.mesh.visible && ((d < g.userData.r + 1.2 && u < .97) || dc < g.userData.r * 1.6 + 2.5)); } }
     if (walking) { hero.update(dt); stepT += dt; if (stepT > .42 && T < 37) { stepT = 0; Sfx.play('step'); } } else if (hero.cur) hero.update(dt * .6);
     // 粒・ほこり・落ち葉
     for (let i = 0; i < NP; i++) { pp[i * 3] += .01 + Math.sin(T + i) * .008; pp[i * 3 + 1] += Math.sin(T * .7 + i) * .004; if (pp[i * 3] > 30) pp[i * 3] = -30; } pg.attributes.position.needsUpdate = true;

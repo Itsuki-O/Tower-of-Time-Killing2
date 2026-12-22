@@ -267,13 +267,13 @@ export class Game {
   async nextRoom(byStairs = false) {
     if (this.busy) return; this.busy = true; const H = this.W.hero; H.lock = true; H.state = 'free';
     const tx = 0, tz = byStairs ? this.W.room.z0 - 1 : this.W.room.z0 - 3; const x0 = H.x, z0 = H.z;
-    await new Promise<void>(res => { let t = 0; const T = byStairs ? 1.1 : .8; const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / T); H.x = x0 + (tx - x0) * k; H.z = z0 + (tz - z0) * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); H.a.place(H.x, byStairs ? k * 2.2 : 0, H.z, false); H.a.mat.uniforms.uOpacity.value = 1 - Math.max(0, k - .5) * 2; if (k >= 1 && t < 99) { t = 999; res(); } }; this.W.room.anim.push(f); });
+    await new Promise<void>(res => { let t = 0; const T = byStairs ? 1.1 : .8; const f = (tt: number, dt: number) => { if (t >= 999) return; t += dt; const k = Math.min(1, t / T); H.x = x0 + (tx - x0) * k; H.z = z0 + (tz - z0) * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); H.a.place(H.x, byStairs ? k * 2.2 : 0, H.z, false); H.a.mat.uniforms.uOpacity.value = 1 - Math.max(0, k - .5) * 2; if (k >= 1 && t < 99) { t = 999; res(); } }; this.W.room.anim.push(f); });
     this.run.room++; let newFloor = false;
     if (this.run.room >= this.run.rooms) { this.run.room = 0; this.run.floor++; newFloor = true; if (this.run.kind === 'tower') Save.d.bestFloor = Math.max(Save.d.bestFloor, Math.min(100, this.run.floor)); Save.write(); this.petGrow(); }
     const go = async () => { this.stairs = null; await this.buildTowerRoom(); H.a.mat.uniforms.uOpacity.value = 1; };
     if (newFloor) await this.ui.climb(this.floorLabel(this.run.floor - 1), this.floorLabel(this.run.floor), this.biomeOf(this.run.floor).name, go); else await this.ui.slide(go);
     // 手前から歩いて入る
-    const R = this.W.room; H.x = 0; H.z = R.z1 + 1.5; H.lock = true; await new Promise<void>(res => { let t = 0; const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / .6); H.z = R.z1 + 1.5 - 3 * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); if (k >= 1 && t < 99) { t = 999; res(); } }; R.anim.push(f); });
+    const R = this.W.room; H.x = 0; H.z = R.z1 + 1.5; H.lock = true; await new Promise<void>(res => { let t = 0; const f = (tt: number, dt: number) => { if (t >= 999) return; /* 歩き終えたら二度と位置を動かさない */ t += dt; const k = Math.min(1, t / .6); H.z = R.z1 + 1.5 - 3 * k; H.dir = 'b'; H.a.play(H.w.id + '|walk_b'); if (k >= 1 && t < 99) { t = 999; res(); } }; R.anim.push(f); });
     H.lock = false; if (newFloor) this.floorBanner(); this.busy = false;
   }
   floorLabelOf(r: any) { return r.kind === 'basement' ? `地下${r.floor}層` : r.kind === 'endless' ? `果てなき${r.floor}層` : r.floor > 100 ? '頂' : `第${r.floor}層`; }

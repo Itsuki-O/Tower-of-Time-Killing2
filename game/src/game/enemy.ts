@@ -24,7 +24,7 @@ const ST_NAME: Record<string, string> = { burn: '火傷', poison: '毒', bleed: 
 export { ST_NAME };
 
 export class Enemy {
-  a: Actor; hp: number; max: number; shield = 0; state: 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest' = 'spawn'; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
+  a: Actor; hp: number; max: number; shield = 0; seat = 0; rise = -1; state: 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest' = 'spawn'; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
   hb: THREE.Mesh; hbBg: THREE.Mesh; boss: boolean; flyY = 0; cds = new Map<string, number>(); gcd = .8; mv: Move | null = null; teles: Tele[] = []; tx = 0; tz = 0; ang = 0; phase = 0; slowT = 0; rootT = 0;
   atkMul: number; spdMul = 1; leapFrom = [0, 0]; leapT = 0; summoned = 0; parentSummon: Enemy | null = null; lastHitT = 0; hx0 = NaN; hz0 = NaN; stunRes = 0; d: EDef;
   constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
@@ -54,7 +54,7 @@ export class Enemy {
     this.W.R.scene.add(g); this.orn = g;
     this.ornUp = (t) => { g.position.set(this.x, this.h, this.z); items.forEach((o, i) => { if (kind === 'shards') { const a = t * 1.5 + i; o.position.set(Math.cos(a) * 1.1, H * .6 + Math.sin(t * 2 + i) * .3, Math.sin(a) * .7); o.rotation.y = t * 3; } else if (kind === 'wings') o.rotation.y = o.userData.s * (.3 + Math.sin(t * 4) * .25); else if (kind === 'runes' || kind === 'rings') o.rotation.z = t * (i ? -.8 : .6); else if (kind === 'halo') o.rotation.z = t; else if (kind === 'crown') o.position.y = H + .45 + Math.sin(t * 3 + i) * .03; });
       if ((kind === 'motes' || kind === 'flames') && Math.random() < .6) this.W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.6, y: this.h + Math.random() * H, z: this.z + (Math.random() - .5), vy: kind === 'flames' ? 2 : .6, c, s: kind === 'flames' ? .3 : .15, life: .8 }); }; }
-  get h() { return this.state === 'leap' ? Math.sin(Math.min(1, this.leapT) * Math.PI) * 3.2 : (this.d.fly ? .9 + Math.sin(this.W.time * 3 + this.x) * .15 : 0); }
+  seatH = 0; get h() { return this.state === 'rest' ? this.seatH : this.state === 'leap' ? Math.sin(Math.min(1, this.leapT) * Math.PI) * 3.2 : (this.d.fly ? .9 + Math.sin(this.W.time * 3 + this.x) * .15 : 0); }
   get col() { return this.d.col || 0xffa060; }
   // ---- 毎フレーム ----
   update(dt: number) {
@@ -63,7 +63,7 @@ export class Enemy {
     const W = this.W, H = W.hero; this.t += dt; this.gcd -= dt; this.slowT -= dt; this.rootT -= dt; for (const [k, v] of this.cds) this.cds.set(k, v - dt);
     const dx = H.x - this.x, dz = H.z - this.z, dist = Math.hypot(dx, dz) || 1; const sp = this.d.spd * this.spdMul * (this.slowT > 0 ? .5 : 1) * (this.rootT > 0 ? 0 : 1);
     for (const T of this.teles) T.mat.uniforms.uT.value = W.time;
-    if (this.state === 'rest') { this.vx = this.vz = 0; this.a.play('sit'); this.a.mat.uniforms.uEmerge.value = 1; }
+    if (this.state === 'rest') { this.vx = this.vz = 0; this.a.mat.uniforms.uEmerge.value = 1; if (this.rise >= 0) { this.rise += dt; const k = Math.min(1, Math.max(0, (this.rise - .5) / 1.2)); const e = k * k * (3 - 2 * k); this.a.play(this.rise < .7 ? 'sit' : 'idle'); this.seatH = this.seat * (1 - e); if (this.rise > .7 && this.rise - dt <= .7) this.z += .5; } else { this.a.play('sit'); this.seatH = this.seat; } }
     else if (this.state === 'spawn') { const p = Math.min(1, this.t / 1.1); this.a.mat.uniforms.uEmerge.value = Math.max(0, (p - .25) / .75); if (p >= 1) { this.state = 'chase'; this.t = 0; this.gcd = .3 + Math.random() * .6; } }
     else if (this.state === 'chase') {
       this.fx = dx / dist; this.fz = dz / dist; const ai = this.d.ai; const M = W.memory;

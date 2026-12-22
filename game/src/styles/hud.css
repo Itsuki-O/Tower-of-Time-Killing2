@@ -384,3 +384,7 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .oc .ocflash{position:absolute;inset:0;background:#fff;opacity:0;z-index:7}
 .oc.out .ocflash{animation:ocfl .55s ease-out both}@keyframes ocfl{0%{opacity:.95}100%{opacity:0}}
 .oc.out .ocp,.oc.out .octt{animation:ocsh .35s ease-in both}@keyframes ocsh{to{opacity:0;transform:skewY(-9deg) scale(1.3)}}
+/* 横スクロールを出さない */
+.setx .panel,.sheetv .panel,.wardrobe .panel,.dd .panel{overflow-x:hidden!important;box-sizing:border-box}
+.setx .panel *{max-width:100%;box-sizing:border-box}.setx input[type=range]{min-width:0}
+.intro .ifade{position:absolute;inset:0;background:#000;opacity:0;z-index:1;pointer-events:none}

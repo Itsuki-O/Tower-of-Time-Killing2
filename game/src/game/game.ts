@@ -107,12 +107,13 @@ export class Game {
     const sheets = [...ids].map(id => this.edef(id)?.sheet).filter(Boolean) as string[]; for (const id of ids) for (const m of this.edef(id)?.moves || []) if (m.kind === 'summon' && m.type) { const sd = this.summonDefOf(m.type); if (sd) sheets.push(sd.sheet); }
     await Promise.all([Assets.field(roof ? 'b_summit' : B.field), Assets.sheetsFor(sheets), roof ? this.loadExHero() : Promise.resolve()]);
     this.W.clearEntities(); this.R.scene.remove(this.W.room.group); this.spots = []; this.cleared = false; this.trial = null; this.waveIdx = 0;
-    const big = !!guardId || roof; const w = big ? 34 : 26 + ((Math.random() * 3) | 0) * 2, d = big ? 22 : 16 + ((Math.random() * 2) | 0) * 2;
+    const big = !!guardId || roof; const w = roof ? 40 : big ? 34 : 26 + ((Math.random() * 3) | 0) * 2, d = roof ? 36 : big ? 22 : 16 + ((Math.random() * 2) | 0) * 2;
     const shadow = this.run.kind === 'basement';
     const R = buildRoom(w, d, { gap: big ? undefined : { x0: -1.7, x1: 1.7, y1: 4.4 }, noWalls: roof, set: roof ? 'b_summit' : B.field, tint: shadow ? 0x9a90c8 : roof ? 0xffffff : B.tint, amb: roof ? 1.1 : (B.amb ?? .7) * (shadow ? .7 : 1), shadow: true, nscale: 2.2, torches: roof ? [] : undefined }); this.W.room = R; this.R.scene.add(R.group);
     for (const L of R.lights) L.color.set(shadow ? 0x9a7aff : B.torch);
-    this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); (this.R as any).bloom0 ??= this.R.bloom.strength; this.R.bloom.strength = roof ? .22 : (this.R as any).bloom0; this.R.bloom.threshold = roof ? .95 : .82; this.R.scene.fog = roof ? new THREE.Fog(0xc4d8ea, 150, 620) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
-    if (roof) { (R as any).circle = { cx: 0, cz: (R.z0 + R.z1) / 2, r: Math.min(R.x1 - R.x0, R.z1 - R.z0 + 4) / 2 }; R.group.children[0].visible = false; }
+    this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); (this.R as any).bloom0 ??= this.R.bloom.strength; this.R.bloom.strength = roof ? .22 : (this.R as any).bloom0; this.R.bloom.threshold = roof ? .95 : .82; this.R.scene.fog = roof ? new THREE.Fog(0xaac6e6, 200, 1300) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
+    this.R.cam.far = roof ? 1400 : 950; this.R.cam.updateProjectionMatrix();
+    if (roof) { (R as any).circle = { cx: 0, cz: (R.z0 + R.z1) / 2, r: 18.5 }; R.group.children[0].visible = false; }
     decorate(R, roof ? 'summit' : B.id, this.fx, big, roof);
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
     if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const door = portal(R, 0, R.z0 + .7, 3.4, 4.4, 0x1a0a3a, shadow ? 0x9a5aff : 0xa88bff, false); R.door = { x: 0, z: R.z0 + 1.6, open: false, mesh: door.group as any, mat: door.mat }; }
@@ -130,10 +131,11 @@ export class Game {
     setTimeout(() => this.spawnWave(), 700);
   }
   // 頂: 元英雄は大樹の下で静かに休んでいる。話しかけると、最後の手合わせになる
-  restingHero() { const d = this.edef('roof'); const R = this.W.room; const e = new Enemy(this.W, d, 0, R.z0 + 4.2); e.state = 'rest'; e.fx = 0; e.fz = 1; this.W.enemies.push(e); this.waveLeft = 1;
-    this.spots.push({ x: 0, z: R.z0 + 5.2, r: 2.2, label: '眠る人に近づく', when: () => e.state === 'rest', act: async () => {
+  restingHero() { const d = this.edef('roof'); const R = this.W.room; const cz = (R.z0 + R.z1) / 2; const e = new Enemy(this.W, d, 0, cz - 10.5); e.state = 'rest'; e.seat = .55; e.fx = 0; e.fz = 1; this.W.enemies.push(e); this.waveLeft = 1;
+    this.spots.push({ x: 0, z: cz - 9, r: 2.4, label: '腰かけている人に近づく', when: () => e.state === 'rest', act: async () => {
       await this.ui.dialog('???', ['……ああ、とうとう来たのか。', '昔、わたしもここまで登った。退屈から逃げるように、ずっと。', 'ここは静かでいい。風と、川の音だけがある。'], ['あなたは?']);
       await this.ui.dialog('元英雄 アステル', ['名前なんて、もう誰も呼ばないよ。', 'さあ、最後に少しだけ付き合ってくれ。きみの剣が、退屈を斬れるかどうか。']);
+      e.rise = 0; await new Promise(r => setTimeout(r, 1900)); this.fx.shock(e.x, e.z, 2.4, 0xe8e0d0); Sfx.play('slam'); this.R.shake = .15;
       e.state = 'chase'; e.t = 0; e.gcd = 1.2; this.ui.banner('元英雄 アステル', '頂で待っていた人'); Bgm.play('summit'); this.fx.flash(.3); } }); }
   summonDefOf(base: string) { const B = this.biomeOf(this.run.floor); const E = this.RS.enemies; const hit = Object.values(E).filter((e: any) => e.base === base && !e.boss && !!e.basement === (this.run.kind === 'basement')) as any[]; return hit.find(e => e.id.startsWith(B.id)) || hit[0] || null; }
   waveIdx = 0; waveLeft = 0;

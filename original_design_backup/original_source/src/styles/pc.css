@@ -1,0 +1,6 @@
+/* ===== PC版 ===== */
+body.pc .news{right:24px;top:70px;bottom:24px;width:420px}
+body.pc .touch{display:none}
+body.pc .tree .side{position:absolute;right:28px;top:90px;width:330px;padding:22px}
+body.pc .tree .top{left:32px;top:22px}
+body.pc .title .menu .btn:hover::after{content:"";position:absolute;left:-14px;top:50%;width:8px;height:8px;background:var(--gold);transform:translateY(-50%) rotate(45deg);box-shadow:0 0 10px var(--gold)}

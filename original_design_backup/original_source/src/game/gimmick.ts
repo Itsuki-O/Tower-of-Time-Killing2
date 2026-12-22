@@ -1,0 +1,83 @@
+// 主の必殺フェーズ: 部屋全体を使う大技(水の主は床に潜る・溶岩の主は床を溶岩で満たす)
+import * as THREE from 'three';
+import { Sfx } from '../engine/audio';
+import type { Enemy } from './enemy';
+
+const VS = `varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const N2 = `float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*vn(p);p*=2.03;a*=.5;}return v;}`;
+interface Act { t: number; life: number; up: (a: Act, dt: number) => boolean | void; kill?: () => void; }
+
+export class Gimmick {
+  active = false; invuln = false; t = 0; cd = 0; acts: Act[] = []; objs: THREE.Object3D[] = []; overlay: THREE.Mesh | null = null; sx = 0; sz = 0; done = 0; vulnT = 0;
+  constructor(public e: Enemy, public kind: 'water' | 'magma') { }
+  get W() { return this.e.W; }
+  add(a: Act) { this.acts.push(a); return a; }
+  wait(s: number) { return new Promise<void>(r => this.add({ t: 0, life: s, up: (a) => { if (a.t >= a.life) { r(); return false; } } })); }
+  rm(o: THREE.Object3D) { o.parent?.remove(o); (o as any).geometry?.dispose?.(); }
+  hurtHero(dmg: number, x: number, z: number, st?: string) { this.W.hero.hurt(dmg * this.e.atkMul, x, z, st); }
+  dmg(k: number) { return (this.e.d.atk || 14) * k; }
+  // 床に出る予告(円・帯)
+  tele(x: number, z: number, r: number, T: number, col = 0x8ad8ff) { const m = new THREE.Mesh(new THREE.RingGeometry(r * .92, r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, depthWrite: false })); const f = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .15, depthWrite: false, blending: THREE.AdditiveBlending })); for (const o of [m, f]) { o.rotation.x = -Math.PI / 2; o.position.set(x, .07, z); this.W.R.scene.add(o); }
+    this.add({ t: 0, life: T, kill: () => { this.rm(m); this.rm(f); }, up: (a) => { const k = a.t / T; f.scale.setScalar(k); (m.material as THREE.MeshBasicMaterial).opacity = .5 + .5 * Math.sin(a.t * 20); if (a.t >= T) { this.rm(m); this.rm(f); return false; } } }); }
+  // 水柱
+  geyser(x: number, z: number, r: number, dmg: number) { const W = this.W; const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .7, r, 1, 20, 6, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 } }, vertexShader: VS, fragmentShader: `uniform float uT;varying vec2 vUv;${N2}void main(){float n=fb(vec2(vUv.x*8.0,vUv.y*3.0-uT*6.0));vec3 c=mix(vec3(0.45,0.75,0.95),vec3(1.0),smoothstep(0.45,0.75,n));gl_FragColor=vec4(c,(0.55+n*0.4)*smoothstep(1.0,0.7,vUv.y));}` }));
+    m.position.set(x, 0, z); W.R.scene.add(m); W.fx.shock(x, z, r * 1.3, 0xbfe8ff); W.R.shake = Math.max(W.R.shake, .35); Sfx.play('slam'); if (Math.hypot(W.hero.x - x, W.hero.z - z) < r + .3) this.hurtHero(dmg, x, z, 'slow');
+    for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, s = Math.random() * 3; W.fx.p.emit({ x, y: 1 + Math.random() * 3, z, vx: Math.cos(a) * s, vy: 6 + Math.random() * 6, vz: Math.sin(a) * s, c: new THREE.Color(Math.random() < .5 ? 0xffffff : 0x9ad8ff), s: .35, life: 1, g: 16 }); }
+    this.add({ t: 0, life: .9, kill: () => this.rm(m), up: (a) => { const k = a.t / a.life; const h = k < .25 ? k / .25 * 6 : 6 * (1 - (k - .25) / .75); m.scale.set(1, Math.max(.01, h), 1); m.position.y = h / 2; (m.material as THREE.ShaderMaterial).uniforms.uT.value = a.t; if (a.t >= a.life) { this.rm(m); return false; } } }); }
+  // 部屋いっぱいの水面(潜っている間)
+  waterOverlay(on: boolean) { const W = this.W, R = W.room; if (on && !this.overlay) { const w = R.x1 - R.x0 + 2, d = R.z1 - R.z0 + 2; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uS: { value: new THREE.Vector2() } }, vertexShader: VS,
+      fragmentShader: `uniform float uT,uA;uniform vec2 uS;varying vec3 vW;${N2}void main(){vec2 p=vW.xz;float n=fb(p*0.35+vec2(uT*0.15,uT*0.1));float c2=fb(p*1.1-vec2(uT*0.35,-uT*0.25));float caus=pow(1.0-abs(c2-0.5)*2.0,7.0);float d=length(p-uS);float ring=sin(d*3.2-uT*7.0)*0.5+0.5;ring*=smoothstep(7.0,0.5,d);vec3 col=mix(vec3(0.02,0.1,0.22),vec3(0.08,0.28,0.45),n)+vec3(0.4,0.7,0.9)*caus*0.35+vec3(0.6,0.85,1.0)*ring*0.18;float sh=smoothstep(1.8,0.6,length((p-uS)*vec2(1.0,1.6)));col=mix(col,vec3(0.02,0.06,0.14),sh*0.7);gl_FragColor=vec4(col,uA*(0.7+caus*0.1));}` }));
+      m.rotation.x = -Math.PI / 2; m.position.set((R.x0 + R.x1) / 2, .05, (R.z0 + R.z1) / 2); m.renderOrder = 3; W.R.scene.add(m); this.overlay = m; }
+    const m = this.overlay; if (!m) return; const U = (m.material as THREE.ShaderMaterial).uniforms; const a0 = U.uA.value; this.add({ t: 0, life: .8, up: (a) => { U.uA.value = on ? Math.min(1, a.t / .8) : a0 * (1 - a.t / .8); if (a.t >= a.life) { if (!on) { this.rm(m); this.overlay = null; } return false; } } }); }
+  start() { if (this.active) return; this.active = true; this.t = 0; this.acts = []; this.kind === 'water' ? this.water() : this.magma(); }
+  update(dt: number) { this.t += dt; for (let i = this.acts.length - 1; i >= 0; i--) { const a = this.acts[i]; a.t += dt; if (a.up(a, dt) === false) this.acts.splice(i, 1); }
+    if (this.overlay) { const U = (this.overlay.material as THREE.ShaderMaterial).uniforms; U.uT.value += dt; (U.uS.value as THREE.Vector2).set(this.sx, this.sz); } }
+  stop() { for (const a of this.acts) a.kill?.(); this.acts = []; for (const o of this.objs) this.rm(o); this.objs = []; if (this.overlay) { this.rm(this.overlay); this.overlay = null; } this.active = false; this.invuln = false; }
+  // ---- 水の主: 床に潜る ----
+  async water() { const e = this.e, W = this.W, R = W.room, H = W.hero; W.ui.toast(`${e.d.name}が水底へ潜った！`); Sfx.play('wind');
+    // 沈む
+    e.state = 'act'; this.invuln = true; e.vx = e.vz = 0; this.sx = e.x; this.sz = e.z; this.waterOverlay(true);
+    await new Promise<void>(r => this.add({ t: 0, life: 1.1, up: (a) => { const k = a.t / a.life; e.a.place(e.x + Math.sin(a.t * 40) * .05 * (1 - k), -k * 3.4, e.z, e.fx < 0); e.a.mat.uniforms.uFlash.value = .3; (e.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0x8ad8ff); if (Math.random() < .9) W.fx.p.emit({ x: e.x + (Math.random() - .5) * 2, y: .2, z: e.z + (Math.random() - .5) * 1.4, vy: 3 + Math.random() * 3, vx: (Math.random() - .5) * 3, c: new THREE.Color(0xd8f4ff), s: .35, life: .7, g: 12 }); if (a.t % .25 < .02) W.fx.shock(e.x, e.z, 1.5 + k * 2, 0xbfe8ff); if (a.t >= a.life) { r(); return false; } } }));
+    e.a.mesh.visible = false; e.hbBg.visible = false;
+    // 水面下の影: 背びれが水を切って追ってくる
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.4, 4), new THREE.MeshStandardMaterial({ color: 0x1a3a5a, roughness: .4, metalness: .2 })); fin.scale.set(.35, 1, 1); W.R.scene.add(fin); this.objs.push(fin);
+    const swim = (sp: number) => { const dx = H.x - this.sx, dz = H.z - this.sz, d = Math.hypot(dx, dz) || 1; this.sx += dx / d * sp; this.sz += dz / d * sp; this.sx = Math.max(R.x0 + 1, Math.min(R.x1 - 1, this.sx)); this.sz = Math.max(R.z0 + 1, Math.min(R.z1 - 1, this.sz)); fin.position.set(this.sx, .55, this.sz); fin.rotation.y = -Math.atan2(dz, dx); if (Math.random() < .8) W.fx.p.emit({ x: this.sx - dx / d * .6, y: .2, z: this.sz - dz / d * .6, vy: 1.2, vx: (Math.random() - .5) * 2, c: new THREE.Color(0xe8f8ff), s: .3, life: .5, g: 6 }); return d; };
+    // その1: 追ってきて、近づくと水柱
+    let lastG = 0; await new Promise<void>(r => this.add({ t: 0, life: 4.2, up: (a, dt) => { const d = swim(dt * 6.2); if (a.t - lastG > 1.3 && d < 3) { lastG = a.t; const gx = this.sx, gz = this.sz; this.tele(gx, gz, 1.8, .6); setTimeout(() => this.active && this.geyser(gx, gz, 1.8, this.dmg(1.2)), 600); } if (a.t >= a.life) { r(); return false; } } }));
+    // その2: 部屋を横切る大波(隙間を探すか、回避で抜ける)
+    for (const dir of [1, -1]) { const gap = R.x0 + 3 + Math.random() * (R.x1 - R.x0 - 6); const z0 = dir > 0 ? R.z0 + .5 : R.z1 - .5; const z1 = dir > 0 ? R.z1 : R.z0;
+      const warn = new THREE.Mesh(new THREE.PlaneGeometry(R.x1 - R.x0, .8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7, depthWrite: false })); warn.rotation.x = -Math.PI / 2; warn.position.set((R.x0 + R.x1) / 2, .08, z0); W.R.scene.add(warn); const gm = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), new THREE.MeshBasicMaterial({ color: 0x9affc8, transparent: true, opacity: .9, depthWrite: false })); gm.rotation.x = -Math.PI / 2; gm.position.set(gap, .09, z0); W.R.scene.add(gm); W.ui.toast('大波が来る！ 隙間を探せ');
+      await new Promise<void>(r => this.add({ t: 0, life: 1.1, kill: () => { this.rm(warn); this.rm(gm); }, up: (a, dt) => { swim(dt * 2); (warn.material as THREE.MeshBasicMaterial).opacity = .3 + .5 * Math.abs(Math.sin(a.t * 10)); if (a.t >= a.life) { this.rm(warn); this.rm(gm); r(); return false; } } }));
+      const wave = new THREE.Group(); const wm = new THREE.ShaderMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: { uT: { value: 0 } }, vertexShader: VS, fragmentShader: `uniform float uT;varying vec2 vUv;${N2}void main(){float n=fb(vec2(vUv.x*6.0-uT*2.0,vUv.y*4.0-uT*3.0));vec3 c=mix(vec3(0.06,0.25,0.5),vec3(0.85,0.95,1.0),smoothstep(0.7,1.05,vUv.y+n*0.35));gl_FragColor=vec4(c,0.9*smoothstep(0.0,0.1,vUv.y));}` });
+      for (const [a0, a1] of [[R.x0 - 1, gap - 1.5], [gap + 1.5, R.x1 + 1]]) { if (a1 - a0 < .2) continue; const p = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, 3.4, 2.4, 24, 8, 4), wm); p.position.set((a0 + a1) / 2, 1.7, 0); wave.add(p); const P = p.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const y = P.getY(i) + 1.7, z = P.getZ(i), x = P.getX(i); const k = y / 3.4; P.setZ(i, z * (1 - k * .7) + k * k * 1.6 * dir + Math.sin(x * 1.3) * .15); P.setY(i, P.getY(i) + Math.sin(x * .9 + z) * .2 * k); } p.geometry.computeVertexNormals(); const foam = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, a1 - a0, 10), new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: .4, emissive: 0x335566 })); foam.rotation.z = Math.PI / 2; foam.position.set((a0 + a1) / 2, 3.3, 1.6 * dir); wave.add(foam); }
+      wave.position.set(0, 0, z0); W.R.scene.add(wave); Sfx.play('wind'); let hit = false;
+      await new Promise<void>(r => this.add({ t: 0, life: 99, kill: () => this.rm(wave), up: (a, dt) => { wm.uniforms.uT.value = a.t; wave.position.z += dir * dt * 8.5; swim(dt * 3); for (let i = 0; i < 4; i++) { const x = R.x0 + Math.random() * (R.x1 - R.x0); if (Math.abs(x - gap) > 1.5) W.fx.p.emit({ x, y: 2.8 + Math.random(), z: wave.position.z, vy: 2, vz: dir * 4, c: new THREE.Color(0xffffff), s: .35, life: .5, g: 8 }); }
+        if (!hit && Math.abs(H.z - wave.position.z) < .7 && Math.abs(H.x - gap) > 1.4) { hit = true; this.hurtHero(this.dmg(1.4), H.x, wave.position.z - dir, 'slow'); H.vz += dir * 10; }
+        if ((dir > 0 && wave.position.z > z1 + 1) || (dir < 0 && wave.position.z < z1 - 1)) { this.rm(wave); r(); return false; } } })); }
+    // その3: 床一面の水柱(市松模様に二回)
+    const cells: [number, number][] = []; for (let x = R.x0 + 2; x < R.x1 - 1; x += 3.4) for (let z = R.z0 + 2; z < R.z1 - 1; z += 3.4) cells.push([x, z]);
+    for (let k = 0; k < 2; k++) { const cs = cells.filter((_, i) => ((i + Math.floor(i / 6)) % 2) === k); cs.forEach(([x, z]) => this.tele(x, z, 1.5, .9)); await new Promise<void>(r => this.add({ t: 0, life: .9, up: (a, dt) => { swim(dt * 2); if (a.t >= a.life) { r(); return false; } } })); cs.forEach(([x, z], i) => setTimeout(() => this.active && this.geyser(x, z, 1.5, this.dmg(1)), i * 18)); await this.wait(.5); }
+    // 浮上: 足元から跳び出し、その後しばらく隙ができる
+    const ux = H.x, uz = H.z; this.sx = ux; this.sz = uz; fin.visible = false; this.tele(ux, uz, 3.2, 1.0, 0xffffff); W.ui.toast('水面が盛り上がる…！'); await this.wait(1.0);
+    e.x = ux; e.z = uz; e.a.mesh.visible = true; this.geyser(ux, uz, 3.2, this.dmg(1.8)); W.fx.flash(.3);
+    await new Promise<void>(r => this.add({ t: 0, life: .8, up: (a) => { const k = a.t / a.life; e.a.place(e.x, Math.sin(k * Math.PI) * 3.4 - (1 - Math.min(1, k * 3)) * 2, e.z, e.fx < 0); if (a.t >= a.life) { r(); return false; } } }));
+    W.fx.shock(e.x, e.z, 4, 0xbfe8ff); W.R.shake = .6; this.waterOverlay(false); this.rm(fin); this.invuln = false; e.hbBg.visible = false;
+    this.vulnT = 3; W.ui.toast(`${e.d.name}は息を整えている！ 今だ！`); e.state = 'chase'; e.t = 0; e.gcd = 3; e.a.mat.uniforms.uFlash.value = 0;
+    this.active = false; this.cd = 16; this.done++; }
+  // ---- 溶岩の主: 床が溶岩になり、浮かぶ岩場だけが安全 ----
+  async magma() { const e = this.e, W = this.W, R = W.room, H = W.hero; W.ui.toast(`${e.d.name}が大地を割った！ 岩場へ！`); Sfx.play('slam'); e.state = 'act'; e.vx = e.vz = 0; this.invuln = true; W.R.shake = .8;
+    const w = R.x1 - R.x0, d = R.z1 - R.z0; let isl: [number, number][] = [];
+    const pick = () => { const out: [number, number][] = []; for (let i = 0; i < 4; i++) out.push([R.x0 + 3 + Math.random() * (w - 6), R.z0 + 3 + Math.random() * (d - 6)]); return out; };
+    const U = { uT: { value: 0 }, uA: { value: 0 }, uI: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] } };
+    const lava = new THREE.Mesh(new THREE.PlaneGeometry(w + 2, d + 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: VS, fragmentShader: `uniform float uT,uA;uniform vec3 uI[4];varying vec3 vW;${N2}void main(){vec2 p=vW.xz;float safe=0.0;for(int i=0;i<4;i++){safe=max(safe,smoothstep(uI[i].z,uI[i].z-0.3,length(p-uI[i].xy)));}float n=fb(p*0.6+vec2(uT*0.2,-uT*0.15));float c=fb(p*2.0-uT*0.3);vec3 col=mix(vec3(0.35,0.03,0.0),vec3(0.95,0.55,0.12),smoothstep(0.5,0.9,n+c*0.3));col*=0.9;float crust=smoothstep(0.55,0.7,fb(p*1.4+uT*0.05));col=mix(col,vec3(0.12,0.05,0.04),crust*0.6);float rim=smoothstep(0.0,0.35,safe)*smoothstep(1.0,0.6,safe);col=mix(col,vec3(0.25,0.2,0.18),safe);col+=vec3(1.0,0.5,0.1)*rim*0.8;gl_FragColor=vec4(col,uA*(1.0-safe*0.75));}` }));
+    lava.rotation.x = -Math.PI / 2; lava.position.set((R.x0 + R.x1) / 2, .06, (R.z0 + R.z1) / 2); lava.renderOrder = 3; W.R.scene.add(lava); this.objs.push(lava);
+    let rocks: THREE.Mesh[] = []; const setIsl = (I: [number, number][]) => { const old = rocks; rocks = []; old.forEach(r0 => this.add({ t: 0, life: .9, kill: () => this.rm(r0), up: (a) => { r0.position.y = .25 - a.t * 1.2; if (a.t >= a.life) { this.rm(r0); return false; } } })); I.forEach(([x, z]) => { const r0 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, .5, 9, 1), new THREE.MeshStandardMaterial({ color: 0x4a3a32, roughness: .95, flatShading: true })); r0.position.set(x, -.6, z); W.R.scene.add(r0); this.objs.push(r0); rocks.push(r0); this.add({ t: 0, life: .7, up: (a) => { r0.position.y = -.6 + Math.min(1, a.t / .7) * .55; if (a.t >= a.life) return false; } }); }); isl = I; I.forEach((p, i) => U.uI.value[i].set(p[0], p[1], 2.3)); I.forEach(([x, z]) => this.tele(x, z, 2.3, .8, 0xffe0a0)); };
+    setIsl(pick()); await this.wait(1.2); let tick = 0, shot = 0;
+    for (let round = 0; round < 2; round++) { await new Promise<void>(r => this.add({ t: 0, life: 3.4, up: (a, dt) => { U.uT.value += dt; U.uA.value = Math.min(1, U.uA.value + dt * 2); tick -= dt; shot -= dt;
+        const safe = isl.some(([x, z]) => Math.hypot(H.x - x, H.z - z) < 2.2); if (!safe && tick <= 0 && H.state !== 'dodge') { tick = .4; this.hurtHero(this.dmg(.45), H.x, H.z, 'burn'); }
+        if (Math.random() < .3) { const x = R.x0 + Math.random() * w, z = R.z0 + Math.random() * d; if (!isl.some(([ix, iz]) => Math.hypot(x - ix, z - iz) < 2.3)) W.fx.p.emit({ x, y: .2, z, vy: 2 + Math.random() * 3, c: new THREE.Color(0xffb040), s: .35, life: .6, g: 6 }); }
+        if (shot <= 0) { shot = .9; const ax = H.x, az = H.z; this.tele(ax, az, 1.3, .7, 0xff8a3a); setTimeout(() => { if (!this.active) return; W.fx.shock(ax, az, 1.6, 0xff6a2a); W.fx.sparks(ax, .5, az, 0xffa040, 18, 7); Sfx.play('slam'); if (Math.hypot(H.x - ax, H.z - az) < 1.5) this.hurtHero(this.dmg(1), ax, az, 'burn'); }, 700); }
+        if (a.t >= a.life) { r(); return false; } } })); if (round === 0) { W.ui.toast('岩場が沈む！ 次の岩場へ！'); setIsl(pick()); await this.wait(.9); } }
+    await new Promise<void>(r => this.add({ t: 0, life: .8, up: (a) => { U.uA.value = 1 - a.t / .8; if (a.t >= a.life) { this.rm(lava); r(); return false; } } }));
+    this.invuln = false; this.vulnT = 2.5; e.state = 'chase'; e.t = 0; e.gcd = 2.6; W.ui.toast(`${e.d.name}が力を使い果たした！ 今だ！`); this.active = false; this.cd = 18; this.done++; }
+}

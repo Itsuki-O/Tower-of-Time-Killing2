@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { Platform } from '../platform';
+
+export class Renderer {
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera; comp: EffectComposer; bloom: UnrealBloomPass; hd: ShaderPass;
+  low = new URLSearchParams(location.search).has('lowgfx'); camTarget = new THREE.Vector3(); camOff = new THREE.Vector3(0, 13.8, 22); shake = 0; zoom = 1;
+  constructor(canvas: HTMLCanvasElement) {
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
+    this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
+    this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 950);
+    this.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.scene.background = new THREE.Color(0x07061a);
+    this.comp = new EffectComposer(this.r);
+    this.comp.addPass(new RenderPass(this.scene, this.cam));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), Platform.mobile ? 0.55 : 0.7, 0.5, 0.82);
+    this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
+    // HD-2D風の仕上げ: 上下がぼける(ミニチュア感)・色味・周辺減光
+    this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 2.0 : 3.0 }, uWarm: { value: 1 }, uSh: { value: new THREE.Vector3(.86, .88, 1.12) }, uHi: { value: new THREE.Vector3(1.08, 1, .88) }, uSat: { value: 1.12 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uWarm,uSat,uTime;uniform vec3 uSh,uHi;uniform vec4 uHaze;varying vec2 vUv;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){float d=abs(vUv.y-uFocus)*(vUv.y>uFocus?1.0:1.25);float k=smoothstep(uBand,uBand+0.28,d)*uBlur;vec3 c=texture2D(tDiffuse,vUv).rgb;
+       if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<16;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/4.0;vec2 o=vec2(cos(a),sin(a))*r*k/uRes;s+=texture2D(tDiffuse,vUv+o).rgb;w+=1.0;}c=s/w;}
+       c=mix(c,uHaze.rgb,uHaze.a*smoothstep(0.55,1.0,vUv.y)*0.6);float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,uSat);
+       c=mix(c,c*uSh,(1.0-smoothstep(0.0,0.45,l))*0.5*uWarm);c=mix(c,c*uHi,smoothstep(0.4,1.0,l)*0.45*uWarm);c=c*c*(3.0-2.0*c)*0.25+c*0.75;c+=(hh(vUv*uRes+fract(uTime)*91.0)-0.5)*0.025;
+       vec2 v=vUv-0.5;v.x*=uRes.x/uRes.y*0.7;c*=1.0-smoothstep(0.35,0.95,length(v))*0.55;
+       gl_FragColor=vec4(c,1.0);}` });
+    this.comp.addPass(this.hd);
+    addEventListener('resize', () => this.resize()); this.resize();
+  }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); if (this.fixed) { const b = this.fixed.box; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.fitRoom(b[0], b[1], b[2], b[3], b[4]); } this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  fixed: { x: number; z: number; zoom: number; box: number[] } | null = null;
+  // 部屋全体が収まる固定カメラ(床の四隅と奥の壁の上端が画面に入る距離を探す)
+  fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
+    for (let i = 0; i < 80; i++) { this.camTarget.set(cx, 0, cz); const o = this.camOff.clone().multiplyScalar(zoom); this.cam.position.set(cx + o.x, o.y, cz + o.z); this.cam.lookAt(cx, .6, cz - 2.6); this.cam.updateMatrixWorld(); let ok = true; for (const p of pts) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.cam); if (Math.abs(v.x) > .97 || v.y > .9 || v.y < -.93) { ok = false; break; } } if (ok) break; zoom += .02; }
+    this.fixed = { x: cx, z: cz, zoom, box: [x0, x1, z0, z1, wallH] }; this.zoom = zoom; this.camTarget.set(cx, 0, cz); }
+  focus: { x: number; z: number; zoom: number; k: number; tk: number } | null = null;
+  follow(x: number, z: number, dt: number, snap = false) {
+    if (this.fixed) { x = this.fixed.x; z = this.fixed.z; this.zoom = this.fixed.zoom; snap = true; }
+    if (this.focus) { const F = this.focus; F.k += (F.tk - F.k) * Math.min(1, dt * 2.5); x += (F.x - x) * F.k; z += (F.z + 1.5 - z) * F.k; this.zoom += (F.zoom - this.zoom) * F.k; if (F.tk === 0 && F.k < .01) this.focus = null; }
+    const k = snap ? 1 : 1 - Math.exp(-dt * 6);
+    this.camTarget.x += (x - this.camTarget.x) * k; this.camTarget.z += (z - this.camTarget.z) * k;
+    const o = this.camOff.clone().multiplyScalar(this.zoom);
+    let sx = 0, sy = 0; if (this.shake > 0) { sx = (Math.random() - .5) * this.shake; sy = (Math.random() - .5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.2); }
+    this.cam.position.set(this.camTarget.x + o.x + sx, this.camTarget.y + o.y + sy, this.camTarget.z + o.z);
+    this.sway += dt; const bx = Math.sin(this.sway * .37) * .05 + Math.sin(this.sway * .91) * .02, by = Math.sin(this.sway * .29 + 1) * .04; this.cam.position.x += bx; this.cam.position.y += by;
+    this.cam.lookAt(this.camTarget.x + sx * .5 + bx * .6, 0.6, this.camTarget.z - 2.6);
+  }
+  // ピント送り: 主人公の高さに合わせて、ぼけない帯を動かす(ミニチュア感を保ちつつ見失わない)
+  focusOn(x: number, y: number, z: number, dt: number) { const p = new THREE.Vector3(x, y, z).project(this.cam); const fy = Math.max(.3, Math.min(.7, (p.y + 1) / 2)); const u = this.hd.uniforms.uFocus; u.value += (fy - u.value) * Math.min(1, dt * 3); }
+  // ゆるやかな手持ちの揺れ(ごく小さく)
+  sway = 0;
+  nopost = new URLSearchParams(location.search).has('nopost');
+  // 自動の画質合わせ: 重いときは解像度を少し下げ、余裕があれば戻す(なめらかさ優先)
+  ft = 16; fT = 0; last = performance.now(); prMax = Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2); auto = true;
+  adapt() { const now = performance.now(); const d = Math.min(100, now - this.last); this.last = now; this.ft = this.ft * .95 + d * .05; this.fT += d; if (!this.auto || this.low || this.fT < 1500) return; this.fT = 0; const pr = this.r.getPixelRatio();
+    if (this.ft > 21 && pr > .7) { this.setPR(Math.max(.7, pr * .85)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
+  setPR(pr: number) { this.r.setPixelRatio(pr); this.comp.setPixelRatio(pr); this.resize(); }
+  render() { this.adapt(); (this.hd.uniforms.uTime.value as number) += .016; if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
+  // ワールド座標→画面座標(ダメージ数字など)
+  toScreen(v: THREE.Vector3) { const p = v.clone().project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, vis: p.z < 1 }; }
+}

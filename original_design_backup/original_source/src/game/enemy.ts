@@ -1,0 +1,210 @@
+// 敵: もとの塔の技データ(近接・範囲・弾・光線・投擲・連鎖・瞬間移動・召喚・設置…)を予兆つきで実行する
+import { Gimmick } from './gimmick';
+import * as THREE from 'three';
+import { enemyPose, enemyRelease, enemyGround, enemyKindFx } from './battlefx';
+import { Assets } from '../engine/assets';
+import { Actor } from '../engine/sprite';
+import { VS, NOISE } from '../engine/shaders';
+import { Sfx } from '../engine/audio';
+import type { World } from './world';
+
+export interface Move { id: string; kind?: string; shape?: string; len?: number; wid?: number; rad?: number; arc?: number; at?: string; wind: number; range: number; min?: number; cd: number; dmg?: number; kb?: number; rec?: number; dash?: number; dspd?: number; n?: number; spread?: number; spd?: number; life?: number; col?: number; size?: number; multi?: number; ring?: number; step?: number; gap?: number; fan?: number; fanA?: number; behind?: number; push?: number; waves?: number; pat?: string; inner?: number; type?: string; max?: number; buff?: string; amt?: number; hz?: { type: string; r: number; life: number; dmg: number; st?: string }; sig?: string; st?: string; zt?: string; flight?: number; noTele?: number; cols?: number; rows?: number; tcol?: number; }
+export interface EDef { id: string; base: string; name: string; sheet: string; hue: number; sat: number; bri: number; hueMode?: string; scale: number; hp: number; atk: number; spd: number; r: number; ai: string; role?: string; moves: Move[]; col: number; sp: number; boss: boolean; tier: number; elem: string; floor: number; kbRes?: number; fly?: boolean; desc?: string; basement?: boolean; shadow?: number; phases?: number; stop?: number; sig?: string; orn?: string; }
+
+// 予兆の床: 0円 1長方形 2扇 3輪
+const TELE2 = `uniform vec3 uCol;uniform float uT,uP,uShape,uArc,uInner;varying vec2 vUv;varying vec3 vW;${NOISE}
+void main(){vec2 d=vUv-0.5;float r=length(d)*2.0;float edge;float prog;
+ if(uShape<0.5){edge=1.0-r;prog=step(r,uP);}
+ else if(uShape<1.5){edge=min(min(vUv.x,1.0-vUv.x),min(vUv.y,1.0-vUv.y))*2.0;prog=step(vUv.y,uP);}
+ else if(uShape<2.5){float a=abs(atan(d.x,d.y));if(a>uArc*0.5||r>1.0)discard;edge=min(1.0-r,(uArc*0.5-a)*r*1.5);prog=step(r,uP);}
+ else{if(r<uInner||r>1.0)discard;edge=min(1.0-r,r-uInner)*3.0;prog=step(r,uInner+(1.0-uInner)*uP);}
+ if(edge<0.0)discard;float rim=smoothstep(0.08,0.0,edge);float st=step(0.55,fract((vW.x+vW.z)*1.3-uT*1.8));float fl=smoothstep(0.82,1.0,uP);
+ vec3 c=mix(uCol,vec3(1.0),rim*0.45+fl*0.5);float a2=(0.07+0.1*st+0.9*rim)*0.9+prog*(0.26+0.22*fbm(vW.xz*1.5+uT));gl_FragColor=vec4(c*(1.0+rim),clamp(a2*(0.8+0.2*sin(uT*14.0)*fl),0.0,1.0));}`;
+type Tele = { m: THREE.Mesh; mat: THREE.ShaderMaterial; x: number; z: number; shape: number; w: number; h: number; ang: number; r: number; delay: number; };
+const ST_NAME: Record<string, string> = { burn: '火傷', poison: '毒', bleed: '出血', slow: '鈍足', root: '拘束', shock: '感電', curse: '呪い', silence: '封印', freeze: '凍結' };
+export { ST_NAME };
+
+export class Enemy {
+  a: Actor; hp: number; max: number; shield = 0; seat = 0; rise = -1; state: 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest' = 'spawn'; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
+  hb: THREE.Mesh; hbBg: THREE.Mesh; boss: boolean; flyY = 0; cds = new Map<string, number>(); gcd = .8; mv: Move | null = null; teles: Tele[] = []; tx = 0; tz = 0; ang = 0; phase = 0; slowT = 0; rootT = 0;
+  atkMul: number; spdMul = 1; leapFrom = [0, 0]; leapT = 0; summoned = 0; parentSummon: Enemy | null = null; lastHitT = 0; hx0 = NaN; hz0 = NaN; stunRes = 0; d: EDef;
+  constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
+    this.d = d; this.x = x; this.z = z; this.boss = !!d.boss || d.ai === 'boss'; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2; const em = W.endless ? kf(W.endless * 1.4) / kf(d.floor || 1) : 1; const am = W.endless ? (5 + .55 * W.endless * 1.4) / (5 + .55 * (d.floor || 1)) : 1;
+    this.max = this.hp = Math.round(d.hp * em); this.atkMul = (d.atk || 8) / 8 * am;
+    const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.slime;
+    const anims = sh.rects ? heroAnimsFor(sh, d.sheet === '@exhero' ? 'exhero' : 'sword') : undefined;
+    this.a = new Actor(sh, W.R.scene, d.scale || .82, anims); this.a.play('idle'); this.a.mat.uniforms.uEmerge.value = 0;
+    if (d.hue !== undefined && (d.hue || d.sat !== 1 || d.bri !== 1)) (this.a.mat.uniforms.uHue.value as THREE.Vector4).set(d.hueMode === 'abs' ? (d.hue / 360) : (d.hue / 360), d.sat ?? 1, d.bri ?? 1, d.hueMode === 'abs' ? 2 : 1);
+    if (d.sheet === '@hero') (this.a.mat.uniforms.uHue.value as THREE.Vector4).set(.78, .5, .55, 2);
+    if (d.id === 'dummy') { this.state = 'chase'; this.a.mat.uniforms.uEmerge.value = 1; }
+    const bw = Math.max(.8, d.r * 1.8); const bm = (c: number) => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true });
+    this.hbBg = new THREE.Mesh(new THREE.PlaneGeometry(bw + .06, .12), bm(0x0a0610)); this.hb = new THREE.Mesh(new THREE.PlaneGeometry(bw, .07), bm(d.tier >= 2 ? 0xffb040 : 0xff5d73)); this.hb.geometry.translate(bw / 2, 0, 0); this.hb.position.set(-bw / 2, 0, .001);
+    this.hbBg.add(this.hb); this.hbBg.renderOrder = 12; this.hb.renderOrder = 13; this.hbBg.visible = false; if (!this.boss) W.R.scene.add(this.hbBg);
+    for (const m of d.moves || []) this.cds.set(m.id, (m.cd || 3) * (.3 + Math.random() * .5));
+    if (this.boss && d.orn) this.ornament(d.orn);
+    if (d.id !== 'dummy') { W.fx.mist(x, z, Math.max(.7, d.r * 1.3) * (this.boss ? 1.6 : 1)); Sfx.play('spawn'); }
+  }
+  orn: THREE.Group | null = null; ornUp: ((t: number) => void) | null = null;
+  // 主の飾り: 光輪・漂う光・冠・光の翼・足もとの紋・炎・浮かぶ破片・回る輪
+  ornament(kind: string) { const g = new THREE.Group(); const c = new THREE.Color(this.col); const add = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }); const H = this.a.sheet.ch * (this.d.scale || .82) / 24 * .62; const items: THREE.Object3D[] = [];
+    if (kind === 'halo') { const r = new THREE.Mesh(new THREE.TorusGeometry(.5, .05, 6, 28), add); r.rotation.x = Math.PI / 2 - .3; r.position.y = H + .5; g.add(r); items.push(r); }
+    if (kind === 'crown') for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.08, .35, 4), add); const a = i / 5 * Math.PI * 2; sp.position.set(Math.cos(a) * .32, H + .45, Math.sin(a) * .32); g.add(sp); items.push(sp); }
+    if (kind === 'wings') for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); w.geometry.translate(s * .8, 0, 0); w.position.set(0, H * .7, -.2); w.userData.s = s; g.add(w); items.push(w); }
+    if (kind === 'runes' || kind === 'rings') { const r = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.25, 40), add); r.rotation.x = -Math.PI / 2; r.position.y = kind === 'runes' ? .05 : H * .5; g.add(r); items.push(r); if (kind === 'rings') { const r2 = r.clone(); r2.rotation.x = 0; g.add(r2); items.push(r2); } }
+    if (kind === 'shards') for (let i = 0; i < 6; i++) { const sh = new THREE.Mesh(new THREE.OctahedronGeometry(.12), add); g.add(sh); items.push(sh); }
+    this.W.R.scene.add(g); this.orn = g;
+    this.ornUp = (t) => { g.position.set(this.x, this.h, this.z); items.forEach((o, i) => { if (kind === 'shards') { const a = t * 1.5 + i; o.position.set(Math.cos(a) * 1.1, H * .6 + Math.sin(t * 2 + i) * .3, Math.sin(a) * .7); o.rotation.y = t * 3; } else if (kind === 'wings') o.rotation.y = o.userData.s * (.3 + Math.sin(t * 4) * .25); else if (kind === 'runes' || kind === 'rings') o.rotation.z = t * (i ? -.8 : .6); else if (kind === 'halo') o.rotation.z = t; else if (kind === 'crown') o.position.y = H + .45 + Math.sin(t * 3 + i) * .03; });
+      if ((kind === 'motes' || kind === 'flames') && Math.random() < .6) this.W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.6, y: this.h + Math.random() * H, z: this.z + (Math.random() - .5), vy: kind === 'flames' ? 2 : .6, c, s: kind === 'flames' ? .3 : .15, life: .8 }); }; }
+  seatH = 0; get h() { return this.state === 'rest' ? this.seatH : this.state === 'leap' ? Math.sin(Math.min(1, this.leapT) * Math.PI) * 3.2 : (this.d.fly ? .9 + Math.sin(this.W.time * 3 + this.x) * .15 : 0); }
+  get col() { return this.d.col || 0xffa060; }
+  // ---- 毎フレーム ----
+  update(dt: number) { if (this.squash > 0) this.squash = Math.max(0, this.squash - dt);
+    if (this.d.id === 'dummy') { if (isNaN(this.hx0)) { this.hx0 = this.x; this.hz0 = this.z; } this.x = this.hx0; this.z = this.hz0; this.vx = this.vz = 0; this.state = 'chase'; this.hp = 99999; this.a.update(dt); if (this.a.cur === 'hit' && this.a.done) this.a.play('idle'); this.a.place(this.x, 0, this.z, false); const u = this.a.mat.uniforms.uFlash; if (u.value > 0) u.value = Math.max(0, u.value - dt * 6); return; }
+    if (this.gim && this.state !== 'dying') { const G = this.gim; G.cd -= dt; if (G.vulnT > 0) G.vulnT -= dt; if (G.active) { this.t += dt; G.update(dt); this.a.update(dt); return; } if (this.phase >= 1 && G.cd <= 0 && G.done < 1 + this.phase && this.state === 'chase') { G.start(); return; } }
+    const W = this.W, H = W.hero; this.t += dt; this.gcd -= dt; this.slowT -= dt; this.rootT -= dt; for (const [k, v] of this.cds) this.cds.set(k, v - dt);
+    const tau = (this as any).taunt; (this as any).tauntT = ((this as any).tauntT || 0) - dt; const TG = tau && tau.alive && (this as any).tauntT > 0 ? tau : H; const dx = TG.x - this.x, dz = TG.z - this.z, dist = Math.hypot(dx, dz) || 1; const sp = this.d.spd * this.spdMul * (this.slowT > 0 ? .5 : 1) * (this.rootT > 0 ? 0 : 1);
+    for (const T of this.teles) T.mat.uniforms.uT.value = W.time;
+    if (this.state === 'rest') { this.vx = this.vz = 0; this.a.mat.uniforms.uEmerge.value = 1; if (this.rise >= 0) { this.rise += dt; const k = Math.min(1, Math.max(0, (this.rise - .5) / 1.2)); const e = k * k * (3 - 2 * k); this.a.play(this.rise < .7 ? 'sit' : 'idle'); this.seatH = this.seat * (1 - e); if (this.rise > .7 && this.rise - dt <= .7) this.z += .5; } else { this.a.play('sit'); this.seatH = this.seat; } }
+    else if (this.state === 'spawn') { const p = Math.min(1, this.t / (this.boss ? 1.1 : .65)); this.a.mat.uniforms.uEmerge.value = Math.max(0, (p - .25) / .75); if (p >= 1) { this.state = 'chase'; this.t = 0; this.gcd = .3 + Math.random() * .6; } }
+    else if (this.state === 'chase') {
+      this.fx = dx / dist; this.fz = dz / dist; const ai = this.d.ai; const M = W.memory;
+      let want = ai === 'ranged' ? 6 : ai === 'static' ? 99 : (this.d.stop || 1.4) + this.d.r;
+      if (M.far > M.near * 1.5 && ai !== 'ranged') want *= .8; // 遠くから戦う相手には詰める
+      if (M.near > M.far * 1.5 && ai === 'ranged') want *= 1.25; // 近づく相手からは距離をとる
+      let mvx = 0, mvz = 0; if (ai !== 'static') { if (dist > want) { mvx = this.fx; mvz = this.fz; } else if (ai === 'ranged' && dist < want * .6) { mvx = -this.fx; mvz = -this.fz; } }
+      if (ai === 'flyer' || this.d.fly) { const s = Math.sin(this.t * 3 + this.x) * .9; mvx += -this.fz * s; mvz += this.fx * s; }
+      if (W.formMode && !this.boss && dist > 3) { const sd = this.W.enemies.indexOf(this) % 2 ? 1 : -1; mvx += -this.fz * sd * .45; mvz += this.fx * sd * .45; } // 挟みこむように回りこむ
+      for (const o of W.enemies) if (o !== this && o.d.id !== 'dummy') { const ox = this.x - o.x, oz = this.z - o.z, od = Math.hypot(ox, oz); if (od < (this.d.r + o.d.r) * 1.2 && od > .01) { mvx += ox / od * .8; mvz += oz / od * .8; } }
+      const l = Math.hypot(mvx, mvz); if (l > 1) { mvx /= l; mvz /= l; }
+      this.vx = mvx * sp; this.vz = mvz * sp; this.a.play(l > .1 ? 'walk' : 'idle');
+      if (this.gcd <= 0) { const m = this.pick(dist); if (m) this.startMove(m); }
+    } else if (this.state === 'wind') {
+      this.vx = this.vz = 0; const m = this.mv!; const T = m.wind * (W.memory.dodgeRate > .55 ? 1.2 : 1) * (this.phase >= 2 ? .85 : 1);
+      const p = Math.min(1, this.t / T); for (const te of this.teles) te.mat.uniforms.uP.value = Math.min(1, Math.max(0, (this.t - te.delay) / Math.max(.05, T - te.delay)));
+      // 近接・光線は途中まで狙いを追う(よく避ける相手には長く追う)
+      const track = (m.kind || 'melee') === 'melee' || m.kind === 'beam' || m.kind === 'shot' || m.kind === 'wind';
+      if (track && p < (W.memory.dodgeRate > .55 ? .8 : .6)) { this.ang = Math.atan2(dz, dx); this.fx = Math.cos(this.ang); this.fz = Math.sin(this.ang); this.layoutTeles(); }
+      if (this.boss && Math.random() < .5) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 2, y: .2 + Math.random() * 2, z: this.z + (Math.random() - .5), vy: 1.5, c: new THREE.Color(m.col || this.col), s: .25, life: .5 });
+      if (this.t >= T) this.release();
+    } else if (this.state === 'act') {
+      const m = this.mv!; if (m.dash) { const k = Math.max(0, 1 - this.t / m.dash); const s2 = m.dspd || 14; this.vx = this.fx * s2 * k; this.vz = this.fz * s2 * k; W.ghost(this.a, m.col || this.col); if (this.t < m.dash) this.meleeCheck(m); else { this.vx = this.vz = 0; } } else { this.vx = this.vz = 0; }
+      if (this.t > Math.max(.3, m.dash || 0)) { this.state = 'rec'; this.t = 0; this.a.play('rec', false, true); }
+    } else if (this.state === 'leap') {
+      const m = this.mv!; const fl = m.flight || .6; this.leapT = this.t / fl; const k = Math.min(1, this.leapT); this.x = this.leapFrom[0] + (this.tx - this.leapFrom[0]) * k; this.z = this.leapFrom[1] + (this.tz - this.leapFrom[1]) * k; this.vx = this.vz = 0;
+      if (this.leapT >= 1) { this.state = 'rec'; this.t = 0; this.land(m); }
+    } else if (this.state === 'rec') { this.vx *= .8; this.vz *= .8; if (this.t > (this.mv?.rec ?? .5)) { this.state = 'chase'; this.t = 0; this.gcd = (this.boss ? .4 : .7) + Math.random() * .5; } }
+    else if (this.state === 'stun') { this.vx *= .82; this.vz *= .82; if (this.t > .22) { this.state = 'chase'; this.t = 0; } }
+    else if (this.state === 'dying' && this.boss) { this.bossFall(dt); return; }
+    else if (this.state === 'dying') { const p = Math.min(1, this.t / (this.boss ? 1.4 : .65)); this.a.mat.uniforms.uDissolve.value = p; this.a.mat.uniforms.uFlash.value = Math.max(0, .9 - p * 2); if (this.boss && Math.random() < .5) { W.fx.sparks(this.x + (Math.random() - .5) * 2, 1 + Math.random() * 2, this.z, this.col, 4, 5); } if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } }
+    if (this.state !== 'dying' && this.state !== 'spawn' && this.state !== 'leap') { const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, this.d.r * .8); }
+    this.a.update(dt); this.a.place(this.x, this.h, this.z, this.fx < 0); if (this.state !== 'dying') { const P = enemyPose(this, dt); this.a.mesh.scale.set(P.sx, P.sy, 1); this.a.mesh.position.x += this.fx * P.off; this.a.mesh.position.z += this.fz * P.off; this.a.mesh.rotation.z = P.tilt * (this.fx < 0 ? 1 : -1); } if (this.ornUp && this.state !== 'dying') this.ornUp(W.time);
+    if (this.a.mat.uniforms.uFlash.value > 0 && this.state !== 'dying') this.a.mat.uniforms.uFlash.value = Math.max(0, this.a.mat.uniforms.uFlash.value - dt * 5);
+    if (!this.boss) { this.hbBg.visible = this.hp < this.max && this.state !== 'dying'; this.hbBg.position.set(this.x, this.h + this.a.sheet.ch * (this.d.scale || .82) / 24 * .62 + .3, this.z); this.hbBg.quaternion.copy(W.R.cam.quaternion); this.hb.scale.x = Math.max(.001, this.hp / this.max); }
+  }
+  // ---- 技えらび: 間合い・冷却・相手の癖で重みづけ ----
+  pick(dist: number): Move | null {
+    const M = this.W.memory; const ok = (this.d.moves || []).filter(m => (this.cds.get(m.id) ?? 0) <= 0 && dist <= (m.range || 3) * 1.05 && dist >= (m.min || 0));
+    if (!ok.length) return null; let best: Move | null = null, bw = -1;
+    for (const m of ok) { const k = m.kind || 'melee'; let w = 1 + Math.random();
+      if (M.dodgeRate > .5 && ['aoe', 'strikeRing', 'spikeLine', 'barrage', 'sweepWall'].includes(k)) w += 1.2; // よく避ける → 面で押さえる
+      if (M.far > M.near * 1.5 && ['blink', 'leap', 'shot', 'beam'].includes(k)) w += 1.2; // 遠くにいる → 飛びこむ・撃つ
+      if (M.near > M.far * 1.5 && ['wind', 'aoe', 'melee'].includes(k)) w += .8;
+      if (k === 'summon' && this.summoned >= (m.max || 3)) w = -1; if (k === 'buff' && this.hp > this.max * .8 && m.buff !== 'shield') w *= .3;
+      if (w > bw) { bw = w; best = m; } }
+    return best;
+  }
+  // ---- 予兆の床 ----
+  tele(shape: number, w: number, h: number, delay = 0, arc = 1, inner = .6, col?: number) {
+    const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uShape: { value: shape }, uArc: { value: arc }, uInner: { value: inner }, uCol: { value: new THREE.Color(col ?? this.mv?.tcol ?? this.mv?.col ?? this.col).lerp(new THREE.Color(1, .25, .2), .45) } }, vertexShader: VS, fragmentShader: TELE2, transparent: true, depthWrite: false });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.rotation.x = -Math.PI / 2; m.scale.set(w, h, 1); m.renderOrder = 4; this.W.R.scene.add(m); const T: Tele = { m, mat, x: 0, z: 0, shape, w, h, ang: 0, r: 0, delay }; this.teles.push(T); return T;
+  }
+  placeTele(T: Tele, x: number, z: number, ang = 0) { T.x = x; T.z = z; T.ang = ang; T.m.position.set(x, .05, z); T.m.rotation.set(-Math.PI / 2, 0, -ang - Math.PI / 2); }
+  layoutTeles() { const m = this.mv!; const k = m.kind || 'melee'; if (k !== 'melee' && k !== 'beam' && k !== 'shot' && k !== 'wind') return; const T = this.teles[0]; if (!T) return;
+    if (T.shape === 1) { const L = T.h; this.placeTele(T, this.x + this.fx * L / 2, this.z + this.fz * L / 2, this.ang); } else this.placeTele(T, this.x, this.z, this.ang); }
+  clearTeles() { for (const T of this.teles) { T.m.parent?.remove(T.m); T.m.geometry.dispose(); T.mat.dispose(); } this.teles = []; }
+  targetPoint(m: Move): [number, number] { const H = this.W.hero; if (m.at === 'self') return [this.x, this.z]; let x = H.x + H.vx * .15, z = H.z + H.vz * .15; const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz) || 1; const R = m.range || 8; if (d > R) { x = this.x + dx / d * R; z = this.z + dz / d * R; } return [x, z]; }
+  startMove(m: Move) {
+    const W = this.W, H = W.hero; this.mv = m; this.state = 'wind'; this.t = 0; this.a.play('wind', false, true); this.cds.set(m.id, (m.cd || 3) * (this.phase >= 1 ? .82 : 1) * (this.phase >= 2 ? .85 : 1));
+    this.ang = Math.atan2(H.z - this.z, H.x - this.x); this.fx = Math.cos(this.ang); this.fz = Math.sin(this.ang); const k = m.kind || 'melee'; const [tx, tz] = this.targetPoint(m); this.tx = tx; this.tz = tz;
+    const shp = m.shape === 'cone' ? 2 : m.shape === 'ring' ? 3 : m.shape === 'rect' ? 1 : 0;
+    if (k === 'melee') { if (shp === 1) { const T = this.tele(1, m.wid || 1.4, m.len || 2.5); } else if (shp === 2) this.tele(2, (m.len || 3) * 2, (m.len || 3) * 2, 0, m.arc || 1.6); else this.tele(0, (m.rad || 1.8) * 2, (m.rad || 1.8) * 2); this.layoutTeles(); }
+    else if (k === 'shot' || k === 'beam') { const T = this.tele(1, k === 'beam' ? (m.wid || 1.4) : Math.max(.4, (m.size || .4)), m.len || m.range || 9); this.layoutTeles(); }
+    else if (k === 'wind') { this.tele(2, (m.len || 8) * 2, (m.len || 8) * 2, 0, m.arc || 1.6); this.layoutTeles(); }
+    else if (k === 'aoe' || k === 'place' || k === 'zoneSt' || k === 'steal' || k === 'leap' || k === 'blink' || k === 'lob' || k === 'shrink' || k === 'boom') {
+      const n = m.multi || 1; const r = (m.rad || 1.6) * (k === 'shrink' ? 2.2 : 1);
+      for (let i = 0; i < n; i++) { const ox = i ? (Math.random() - .5) * 6 : 0, oz = i ? (Math.random() - .5) * 4 : 0; let x = tx + ox, z = tz + oz; if (k === 'blink' && m.behind) { x = H.x + H.fx * 1.3; z = H.z + H.fz * 1.3; } if (k === 'boom') { x = this.x; z = this.z; } const T = this.tele(shp === 3 ? 3 : 0, r * 2, r * 2, i * .06, 1, m.inner || .6); this.placeTele(T, x, z); }
+    }
+    else if (k === 'strikeRing') { const n = m.n || 6, R = m.ring || 2.6, r = m.rad || 1.2; let T = this.tele(0, r * 2, r * 2); this.placeTele(T, tx, tz); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; T = this.tele(0, r * 2, r * 2, .05 * i); this.placeTele(T, tx + Math.cos(a) * R, tz + Math.sin(a) * R); } }
+    else if (k === 'spikeLine' || k === 'belts' || k === 'pillars') { const fan = k === 'pillars' ? 6 : (m.fan || 1), fa = k === 'pillars' ? Math.PI / 3 : (m.fanA || .4), n = m.n || 7, st = m.step || 1.2, r = m.rad || .9;
+      for (let f = 0; f < fan; f++) { const a = (k === 'pillars' ? f * fa : this.ang + (f - (fan - 1) / 2) * fa); for (let i = 1; i <= n; i++) { const T = this.tele(0, r * 2, r * 2, i * (m.gap || .05)); this.placeTele(T, this.x + Math.cos(a) * st * i, this.z + Math.sin(a) * st * i); } } }
+    else if (k === 'cross') { for (let i = 0; i < 4; i++) { const a = this.ang + i * Math.PI / 2 + Math.PI / 4; const T = this.tele(1, m.wid || 1.5, m.len || 14); this.placeTele(T, this.x + Math.cos(a) * (m.len || 14) / 2, this.z + Math.sin(a) * (m.len || 14) / 2, a); } }
+    else if (k === 'waves') { const n = m.n || 4, R = m.rad || 8; for (let i = 0; i < n; i++) { const r = R * (i + 1) / n; const T = this.tele(3, r * 2, r * 2, i * .12, 1, Math.max(.05, 1 - (R / n) / r * .45)); this.placeTele(T, this.x, this.z); } }
+    else if (k === 'pull') { this.tele(2, (m.len || 10) * 2, (m.len || 10) * 2, 0, m.arc || 2.2, .6, 0x8a6aff); this.placeTele(this.teles[0], this.x, this.z, this.ang); }
+    else if (k === 'barrage') { const T = this.tele(3, (m.rad || 2.2) * 2, (m.rad || 2.2) * 2, 0, 1, m.inner || .7); this.placeTele(T, this.x, this.z); }
+    else if (k === 'sweepWall') { const cols = m.cols || 6, rows = m.rows || 5; const px = -this.fz, pz = this.fx; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const T = this.tele(0, 1.9, 1.9, r * (m.gap || .2)); const o = (c - (cols - 1) / 2) * 1.8; this.placeTele(T, this.x + this.fx * (2 + r * 1.8) + px * o, this.z + this.fz * (2 + r * 1.8) + pz * o); } }
+    else if (k === 'summon' || k === 'buff' || k === 'fog' || k === 'floorfire') { const T = this.tele(3, 3.6, 3.6, 0, 1, .75, 0x8ad8ff); this.placeTele(T, this.x, this.z); }
+    else { const T = this.tele(0, 3, 3); this.placeTele(T, tx, tz); }
+    if (m.sig) { this.W.ui.sigCall?.(this.d.name, m.sig, this.col); this.W.fx.flash(.15); }
+    Sfx.play('wind');
+  }
+  // ---- 発動 ----
+  dmgOf(m: Move) { return (m.dmg ?? 10) * this.atkMul * (this.phase >= 2 ? 1.15 : 1); }
+  hurtHero(m: Move, x: number, z: number, mul = 1) { const H = this.W.hero; if (H.hurt(this.dmgOf(m) * mul, x, z, m.st)) { if (m.kb) { const a = Math.atan2(H.z - z, H.x - x); H.vx += Math.cos(a) * m.kb; H.vz += Math.sin(a) * m.kb; } return true; } if (H.state === 'dodge') this.W.memory.dodges++; return false; }
+  inCircle(x: number, z: number, r: number) { const H = this.W.hero; return Math.hypot(H.x - x, H.z - z) < r + .3; }
+  meleeCheck(m: Move) { if (this.t - this.lastHitT < .3 && this.lastHitT > 0) return; const H = this.W.hero; const dx = H.x - this.x, dz = H.z - this.z; const along = dx * this.fx + dz * this.fz, perp = Math.abs(-dx * this.fz + dz * this.fx);
+    let hit = false; const sh = m.shape; if (sh === 'rect') hit = along > -.4 && along < (m.len || 2.5) * (m.dash ? .4 : 1) + .3 && perp < (m.wid || 1.4) / 2 + .3; else if (sh === 'cone') { const d = Math.hypot(dx, dz); let da = Math.abs(Math.atan2(dz, dx) - this.ang); if (da > Math.PI) da = 2 * Math.PI - da; hit = d < (m.len || 3) + .3 && da < (m.arc || 1.6) / 2 + .15; } else hit = Math.hypot(dx, dz) < (m.rad || 1.8) + .3;
+    if (hit) { this.lastHitT = this.t; this.hurtHero(m, this.x, this.z); } }
+  release() {
+    const W = this.W, H = W.hero; const m = this.mv!; const k = m.kind || 'melee'; const col = m.col || this.col; this.a.play('atk', false, true); this.state = 'act'; this.t = 0; this.lastHitT = 0; enemyRelease(W, this, k, col); enemyKindFx(W, this, k, m, col);
+    const teles = [...this.teles]; this.clearTeles(); { const P = (W as any).party; if (P?.list.length) { const dm = this.dmgOf(m); for (const T of teles) P.enemyArea(T.x, T.z, Math.max(.8, (T.w || 2) / 2), dm); if (!teles.length) P.enemyArea(this.x + this.fx * 1.2, this.z + this.fz * 1.2, Math.max(1, (m.len || m.range || 2) * .5), dm); } } const boom = (x: number, z: number, r: number, mul = 1, st?: string) => { W.fx.burst(x, z, r, col); if (this.inCircle(x, z, r)) this.hurtHero(st ? { ...m, st } : m, x, z, mul); };
+    if (k === 'melee') { if (m.dash) { Sfx.play('swing'); } else { Sfx.play('swing'); W.fx.slab(this.x + this.fx * .3, this.z + this.fz * .3, this.ang, m.shape === 'cone' ? (m.arc || 1.6) : m.shape === 'rect' ? .7 : Math.PI * 2, (m.len || m.rad || 2) + .3, col); this.meleeCheck(m); } }
+    else if (k === 'shot') { const n = m.n || 1; for (let i = 0; i < n; i++) { const a = this.ang + (i - (n - 1) / 2) * (m.spread || .2); W.shoot(this.x + Math.cos(a) * .6, this.z + Math.sin(a) * .6, Math.cos(a), Math.sin(a), m.spd || 10, this.dmgOf(m), col, false, (m.size || .4) * 2.2, false, m.st); } Sfx.play('shot'); }
+    else if (k === 'beam') { const L = m.len || 12, w = m.wid || 1.4; W.fx.beamVol(this.x, this.z, this.ang, L, w, col); W.R.shake = Math.max(W.R.shake, .3); const dx = H.x - this.x, dz = H.z - this.z; const along = dx * this.fx + dz * this.fz, perp = Math.abs(-dx * this.fz + dz * this.fx); if (along > 0 && along < L && perp < w / 2 + .3) this.hurtHero(m, this.x, this.z); Sfx.play('shot'); }
+    else if (k === 'aoe' || k === 'shrink') { teles.forEach((T, i) => setTimeout(() => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '')); boom(T.x, T.z, T.w / 2); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, this.boss ? .35 : .15); }, i * 70)); }
+    else if (k === 'place' || k === 'zoneSt') { for (const T of teles) { boom(T.x, T.z, T.w / 2, .6, m.st || m.zt); W.hazard(T.x, T.z, (m.hz?.r || T.w / 2), m.hz?.life || 4, m.hz?.type || m.zt || m.st || 'curse', (m.hz?.dmg || 2) * this.atkMul, m.hz?.st || m.st || m.zt); } }
+    else if (k === 'lob') { const T = teles[0]; if (T) W.lob(this.x, this.z, T.x, T.z, m.flight || .55, col, () => { boom(T.x, T.z, T.w / 2); if (m.hz) W.hazard(T.x, T.z, m.hz.r, m.hz.life, m.hz.type, m.hz.dmg * this.atkMul, m.hz.st); }); Sfx.play('shot'); }
+    else if (k === 'strikeRing' || k === 'spikeLine' || k === 'belts' || k === 'pillars' || k === 'sweepWall') { teles.forEach(T => setTimeout(() => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '') + T.x.toFixed(1)); if (this.inCircle(T.x, T.z, T.w / 2)) this.hurtHero(m, T.x, T.z); if (m.hz) W.hazard(T.x, T.z, m.hz.r, m.hz.life, m.hz.type, m.hz.dmg * this.atkMul, m.hz.st); }, T.delay * 1000)); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, .2); }
+    else if (k === 'cross') { for (const T of teles) { W.fx.beamVol(this.x, this.z, T.ang, m.len || 14, m.wid || 1.5, col); const dx = H.x - this.x, dz = H.z - this.z, c = Math.cos(T.ang), sn = Math.sin(T.ang); const along = dx * c + dz * sn, perp = Math.abs(-dx * sn + dz * c); if (along > 0 && along < (m.len || 14) && perp < (m.wid || 1.5) / 2 + .3) this.hurtHero(m, this.x, this.z); } W.R.shake = .4; Sfx.play('shot'); }
+    else if (k === 'waves') { teles.forEach((T, i) => setTimeout(() => { if (this.state === 'dying') return; W.fx.shock(this.x, this.z, T.w / 2, col); W.fx.spikes(this.x + Math.cos(i) * T.w / 2 * .7, this.z + Math.sin(i) * T.w / 2 * .7, 1, col); const d = Math.hypot(H.x - this.x, H.z - this.z); if (Math.abs(d - T.w / 2) < 1.1) this.hurtHero(m, this.x, this.z); W.R.shake = Math.max(W.R.shake, .3); Sfx.play('slam'); }, T.delay * 1000 + i * 120)); }
+    else if (k === 'pull') { const L = m.len || 10; const dx = H.x - this.x, dz = H.z - this.z, d = Math.hypot(dx, dz); let da = Math.abs(Math.atan2(dz, dx) - this.ang); if (da > Math.PI) da = 2 * Math.PI - da; for (let i = 0; i < 30; i++) { const a = this.ang + (Math.random() - .5) * (m.arc || 2.2), r = Math.random() * L; W.fx.p.emit({ x: this.x + Math.cos(a) * r, y: .6, z: this.z + Math.sin(a) * r, vx: -Math.cos(a) * 8, vz: -Math.sin(a) * 8, c: new THREE.Color(0xb08aff), s: .2, life: .4 }); } if (d < L && da < (m.arc || 2.2) / 2) { H.vx -= dx / d * 10; H.vz -= dz / d * 10; this.hurtHero(m, this.x, this.z, .5); } }
+    else if (k === 'barrage') { const n = m.n || 16, wv = m.waves || 2; for (let w = 0; w < wv; w++) setTimeout(() => { if (this.state === 'dying') return; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + w * (m.pat === 'spiral' ? .35 : .18); W.shoot(this.x, this.z, Math.cos(a), Math.sin(a), 7.5, this.dmgOf(m), col, false, .9); } Sfx.play('shot'); }, w * 260); }
+    else if (k === 'blink') { const T = teles[0]; W.fx.mist(this.x, this.z, 1); if (T) { [this.x, this.z] = W.collide(this.x, this.z, T.x, T.z, this.d.r * .8); } W.fx.mist(this.x, this.z, 1); this.ang = Math.atan2(H.z - this.z, H.x - this.x); this.fx = Math.cos(this.ang); this.fz = Math.sin(this.ang); W.fx.slab(this.x, this.z, this.ang, Math.PI * 1.2, (m.rad || 1.4) + .5, col); if (this.inCircle(this.x, this.z, (m.rad || 1.4) + .3)) this.hurtHero(m, this.x, this.z); Sfx.play('swing'); }
+    else if (k === 'leap') { const T = teles[0]; this.leapFrom = [this.x, this.z]; this.tx = T ? T.x : H.x; this.tz = T ? T.z : H.z; this.state = 'leap'; this.t = 0; this.leapT = 0; const tt = this.tele(0, (m.rad || 3) * 2, (m.rad || 3) * 2); this.placeTele(tt, this.tx, this.tz); tt.mat.uniforms.uP.value = 1; Sfx.play('dodge'); }
+    else if (k === 'wind') { const L = m.len || 10; for (let q = 0; q < 3; q++) W.fx.slab(this.x, this.z, this.ang + (q - 1) * .15, m.arc || 1.6, L * (.6 + q * .2), 0xcfeaff); for (let q = 0; q < 30; q++) { const a = this.ang + (Math.random() - .5) * (m.arc || 1.6), r = Math.random() * L; W.fx.p.emit({ x: this.x + Math.cos(a) * r, y: .3 + Math.random(), z: this.z + Math.sin(a) * r, vx: Math.cos(a) * 9, vz: Math.sin(a) * 9, c: new THREE.Color(0xc8b8a0), s: .35, life: .45 }); } const dx = H.x - this.x, dz = H.z - this.z, d = Math.hypot(dx, dz); let da = Math.abs(Math.atan2(dz, dx) - this.ang); if (da > Math.PI) da = 2 * Math.PI - da; if (d < L && da < (m.arc || 1.6) / 2) { H.vx += dx / d * (m.push || 8); H.vz += dz / d * (m.push || 8); this.hurtHero(m, this.x, this.z, .5); } }
+    else if (k === 'summon') { const n = m.n || 2; for (let i = 0; i < n && this.summoned < (m.max || 3); i++) { const def = W.summonDef(m.type || 'slime'); if (!def) break; const a = Math.random() * 6.28; const e = new Enemy(W, def, this.x + Math.cos(a) * 2, this.z + Math.sin(a) * 2); e.parentSummon = this; this.summoned++; W.enemies.push(e); } }
+    else if (k === 'buff' || k === 'fog') { if (m.buff === 'shield') { for (const o of W.enemies) if (Math.hypot(o.x - this.x, o.z - this.z) < (m.rad || 8)) { o.shield = (m.amt || 30) * this.atkMul; W.fx.pillar(o.x, o.z, 0x8ad8ff); } } else { this.hp = Math.min(this.max, this.hp + this.max * .15); this.spdMul = 1.25; W.fx.pillar(this.x, this.z, 0x9affb0); } }
+    else if (k === 'floorfire') { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; W.hazard(this.x + Math.cos(a) * 2.6, this.z + Math.sin(a) * 2.6, 1.2, 5, 'fire', 3 * this.atkMul, 'burn'); } }
+    else if (k === 'steal') { const T = teles[0]; if (T && this.inCircle(T.x, T.z, T.w / 2)) { this.hp = Math.min(this.max, this.hp + this.max * .06); } if (T) boom(T.x, T.z, T.w / 2); }
+    else if (k === 'boom') { boom(this.x, this.z, m.rad || 1.8); W.R.shake = .3; this.hp = 0; this.die(); }
+    else { const T = teles[0]; if (T) boom(T.x, T.z, T.w / 2); }
+  }
+  land(m: Move) { enemyGround(this.W, this.x, this.z, Math.max(1.2, (m.rad || 3) * .7), m.col || this.col, this.d.id + 'land'); const W = this.W; this.clearTeles(); W.fx.shock(this.x, this.z, m.rad || 3, m.col || this.col); W.fx.sparks(this.x, .3, this.z, m.col || this.col, 24, 8); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (this.inCircle(this.x, this.z, m.rad || 3)) this.hurtHero(m, this.x, this.z); }
+  hit(dmg: number, crit: boolean, kx: number, kz: number) { const me = this as any; if (me.dturn) { if (!me.dtTxt || this.W.time - me.dtTxt > .6) { me.dtTxt = this.W.time; this.W.fx.dmgText(this.x, this.h + 2.6, this.z, '今は避けろ!'); } this.W.fx.sparks(this.x, 1, this.z, 0xffffff, 3, 2); return; } if (me.breakT > 0) dmg = Math.round(dmg * 1.5);
+    if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
+    this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);
+    this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : ''); this.W.fx.impact(this.x - kx * .3, this.h * .5 + .7, this.z - kz * .3, kx, kz, crit ? 0xffd35a : this.col, crit); this.squash = .18; if (!this.boss && this.state !== 'act' && this.state !== 'leap') { const wgt = Math.max(.6, (this.d.scale || 1) * (this.d.tier >= 2 ? 1.6 : 1)); const push = (crit ? .3 : .16) / wgt; const [nx, nz] = this.W.collide(this.x, this.z, this.x + kx * push, this.z + kz * push, this.d.r * .8); this.x = nx; this.z = nz; }
+    if (this.d.id === 'dummy') { this.hp = 99999; this.a.play('hit', false, true); this.a.mat.uniforms.uFlash.value = .7; return; }
+    if (this.hp <= 0) { this.die(); return; }
+    // ボスは体力に応じて形態が変わる
+    if (this.boss) { const r = this.hp / this.max; const ph = r < .33 ? 2 : r < .66 ? 1 : 0; if (ph > this.phase) { this.phase = ph; this.spdMul = 1 + ph * .12; this.W.fx.flash(.5); this.W.fx.pillar(this.x, this.z, this.col); this.W.R.shake = .5; this.W.ui.toast(ph === 1 ? `${this.d.name}の動きが変わった！` : `${this.d.name}が本気になった！`); Sfx.play('bossdown'); } return; }
+    if (this.state !== 'act' && this.state !== 'leap' && (this.d.kbRes || 0) < .9) { if (this.state === 'wind' && this.d.tier >= 2 && Math.random() < .6) return; this.clearTeles(); this.state = 'stun'; this.t = 0; this.a.play('stun', false, true); this.vx = 0; this.vz = 0; }
+  }
+  squash = 0;
+  die() { const W = this.W; if (this.state === 'dying') return; this.clearTeles(); this.state = 'dying'; this.t = 0; (this.a.mat.uniforms.uEdgeCol.value as THREE.Color).set(this.col); W.fx.kill(this.x, this.h, this.z, this.col, this.boss || this.d.tier >= 2); this.hbBg.visible = false; Sfx.play(this.boss ? 'bossdown' : 'kill'); if (this.parentSummon) this.parentSummon.summoned--; W.onKill(this); }
+  // 主が倒れる: よろめく→傾いて倒れ伏す→地面に響く→しばらく伏したあと光の粒になって昇る
+  fallDir = 1; quiet = false;
+  bossFall(dt: number) { const W = this.W, t = this.t, m = this.a.mesh, U = this.a.mat.uniforms; const q = this.quiet; this.a.update(dt * .3);
+    const T1 = q ? 1.2 : .7, T2 = q ? 2.6 : 1.45, T3 = q ? 4.2 : 2.5, T4 = q ? 6 : 3.6;
+    let jx = 0; if (t < T1) { jx = q ? 0 : Math.sin(t * 60) * .08 * (1 - t / T1); U.uFlash.value = q ? .2 : (Math.sin(t * 22) > 0 ? .7 : .1); (U.uFlashCol.value as THREE.Color).set(q ? 0xfff2d0 : 0xffffff); if (!q && Math.random() < .5) W.fx.sparks(this.x + (Math.random() - .5) * 1.5, this.h + 1 + Math.random() * 2, this.z, this.col, 4, 6); }
+    const k = Math.min(1, Math.max(0, (t - T1) / (T2 - T1))); const e = q ? k * k * (3 - 2 * k) : k * k * k; m.rotation.z = -this.fallDir * e * (q ? .35 : 1.45); this.a.scale !== undefined;
+    const sink = q ? e * .25 : 0; this.a.place(this.x + jx, this.h - sink, this.z, this.fx < 0); this.a.mesh.scale.y = 1 - (q ? e * .25 : 0);
+    if (t >= T2 && !(this as any)._landed) { (this as any)._landed = true; if (!q) { W.fx.shock(this.x + this.fallDir * -1.5, this.z, 4, 0xc8b8a0); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28; W.fx.p.emit({ x: this.x + Math.cos(a) * 2, y: .3, z: this.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 5, vy: 1 + Math.random() * 2.5, vz: Math.sin(a) * 4, c: new THREE.Color(0x9a8a72), s: .6, s1: .1, life: 1.1, drag: 1.6 }); } W.R.shake = .8; W.fx.hitstop = .12; Sfx.play('fall'); } }
+    if (t > T2 && t < T3) U.uFlash.value = q ? .1 : .12 + .1 * Math.sin(t * 6);
+    if (t >= T3) { const p = Math.min(1, (t - T3) / (T4 - T3)); U.uDissolve.value = p; (U.uEdgeCol.value as THREE.Color).set(q ? 0xfff2c8 : this.col); if (Math.random() < .8) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 2.4, y: this.h + .4 + Math.random() * 1.6, z: this.z + (Math.random() - .5) * .8, vy: 1.4 + Math.random() * 2, c: new THREE.Color(q ? 0xfff2c8 : this.col).lerp(new THREE.Color(1, 1, 1), .5), s: .4, s1: .05, life: 1.4, drag: .4 }); if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } } }
+  gim: Gimmick | null = null;
+  dispose() { this.gim?.stop(); this.a.dispose(); this.clearTeles(); if (this.orn) { this.orn.parent?.remove(this.orn); this.orn = null; } this.hbBg.parent?.remove(this.hbBg); }
+}
+// 人型の敵(もう一人のあなた・元英雄)は主人公の動きを使う
+function heroAnimsFor(sh: any, w: string) { const L = sh.layout; const A: Record<string, [number, number][]> = {}; const pick = (k: string) => (L[w + '|' + k] || L['sword|' + k] || [0]).map((c: number) => [c, 100] as [number, number]);
+  A.idle = pick('idle_s'); A.walk = pick('walk_s').map(([c]: [number, number]) => [c, 80]); A.wind = pick((w === 'exhero' ? 'exhero' : 'sword') + '_3_s').slice(0, 2).map(([c]: [number, number]) => [c, 9000]);
+  A.atk = pick((w === 'exhero' ? 'exhero' : 'sword') + '_0_s').slice(1, 3); A.rec = pick((w === 'exhero' ? 'exhero' : 'sword') + '_0_s').slice(3); A.stun = pick('idle_s').slice(0, 1); A.hit = A.stun; if (L[w + '|sit_f']) A.sit = L[w + '|sit_f'].map((c: number) => [c, 700] as [number, number]); return A; }

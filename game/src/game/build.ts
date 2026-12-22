@@ -43,15 +43,26 @@ export const DCARDS: LibTrait[] = [
 ];
 
 // ---- 武器のツリーのノード ----
-export interface WNode { id: string; b: number; k: 'root' | 'skill' | 'pass' | 'stat' | 'up' | 'key' | 'ougi' | 'oup' | 'dodge' | 'style' | 'mod'; n: string; d: string; cost: number; req: string[]; x: number; y: number; cd?: number; t?: any; on?: string; p?: number; st?: string; heal?: number; stat?: any; tag?: string; tgt?: string; up?: any; ex?: string[]; free?: number; name?: string; style?: string; elem?: string; ref?: string; col?: string }
+export interface WNode { bk?: string; id: string; b: number; k: 'root' | 'skill' | 'pass' | 'stat' | 'up' | 'key' | 'ougi' | 'oup' | 'dodge' | 'style' | 'mod'; n: string; d: string; cost: number; req: string[]; x: number; y: number; cd?: number; t?: any; on?: string; p?: number; st?: string; heal?: number; stat?: any; tag?: string; tgt?: string; up?: any; ex?: string[]; free?: number; name?: string; style?: string; elem?: string; ref?: string; col?: string }
 export interface WTree { col: string; br: { n: string; col: string }[]; nodes: WNode[]; map: Map<string, WNode>; old: Record<string, string> }
 const TR: Record<string, WTree> = {};
 const SP0 = 3; // 挑戦の始めに手持ちのSP
+// 道の極意: その道の技と結びつく力(数値だけのノードを置き換える)
+const GENERIC = /^(攻撃|攻撃速度|最大HP|会心率|会心ダメージ|移動速度|防御|技の待ち時間|回避の回復|攻撃力|会心倍率|スキルの待機)\s*[+\-−]/;
+const BK = [
+  { k: 'dmg', n: 'の冴え', d: '〇の道の技の威力+20%。' },
+  { k: 'cd', n: 'の呼吸', d: '〇の道の技の待ち時間-15%。' },
+  { k: 'chain', n: 'の連環', d: '〇の道の技を使うと、ほかの技の待ち時間が1秒縮む。' },
+  { k: 'buff', n: 'の昂り', d: '〇の道の技を使うと、3秒間 攻撃+20%。' },
+  { k: 'heal', n: 'の癒し', d: '〇の道の技を使うたびに、体力を2%回復する。' },
+  { k: 'gauge', n: 'の共鳴', d: '〇の道の技を使うと、奥義ゲージ+6。' },
+  { k: 'crit', n: 'の眼', d: '〇の道の技を使うと、4秒間 会心率+15%。' },
+];
 const LIB: Record<string, Lib> = {};
 const GAP = (i: number) => (-90 + 36 + i * 72) * Math.PI / 180; // 5つの道のあいだの角度
 export const Build = {
   async load(base: string) { let D: any = {}; try { D = await (await fetch(base + 'data/skilllib.json')).json(); } catch { }
-    for (const w in D) { const T = D[w]; const brc = (b: number) => T.br?.[b]?.col || T.col; const nodes: WNode[] = []; const old: Record<string, string> = {}; const seen = new Set<string>(); let si = 0, ti = 0, oi = 0; let firstG = '';
+    for (const w in D) { const T = D[w]; const brc = (b: number) => T.br?.[b]?.col || T.col; const nodes: WNode[] = []; const old: Record<string, string> = {}; const seen = new Set<string>(); let si = 0, ti = 0, oi = 0; let firstG = ''; const bkI: Record<number, number> = {};
       for (const n0 of T.nodes) { const n: WNode = { ...n0 }; if (n.k === 'root') { n.free = 1; n.cost = 0; }
         // 旧ビルド(v2)のidとの対応(セーブ引き継ぎ用)
         if (n.k === 'skill') old['s' + (si++)] = n.id;
@@ -62,9 +73,14 @@ export const Build = {
         // 中央の輪は「回避の型」に一新
         if (n.b === -2) { const i = +n.id.split('_')[1]; const c = DCARDS[i]; if (c) { Object.assign(n, { k: 'dodge', n: c.n, d: c.d, cost: c.cost, stat: c.stat, tag: c.tag, ref: c.id }); delete (n as any).ctl; old[c.id] = n.id; } }
         if (n.k === 'skill' || n.k === 'ougi') n.col = brc(n.b);
+        // 中身の一新: ただの数値だけのノード(攻撃+6% など)と、各道に同じものが並んでいた「奥義の心得」を、その道の技・奥義と結びつく力へ
+        if (n.b >= 0 && n.k === 'stat') { const bn = T.br[n.b]?.n || ''; if (n.n === '奥義の心得') Object.assign(n, { k: 'stat', n: bn + 'の悟り', d: `この道の奥義(${(T.nodes.find((q: any) => q.k === 'ougi' && q.b === n.b) || {}).name || '奥義'})を装備しているとき、奥義ゲージが30%たまりやすく、奥義の威力+20%。`, stat: undefined, tag: 'satori', cost: 3 });
+          else if (GENERIC.test(n.d)) { const k = BK[(bkI[n.b] = (bkI[n.b] ?? n.b) + 1) % BK.length]; Object.assign(n, { n: bn + k.n, d: k.d.replace('〇', bn), stat: undefined, bk: k.k, cost: 2 }); } }
         if (n.k === 'oup') { n.d = n.id.endsWith('U2') ? '装備したこの奥義の威力+35%。さらに奥義のあいだの無敵が1.5秒のびる。' : '装備したこの奥義の威力+35%。'; }
         nodes.push(n); }
       if (firstG) old.tg = firstG;
+      // 技の強化の対象ずれを直す(名前の「〇〇・」が指す技へ)
+      for (const u of nodes) if (u.k === 'up' && u.n.includes('・')) { const base = u.n.split('・')[0]; const s2 = nodes.find(q => q.k === 'skill' && q.n === base); if (s2) u.tgt = s2.id; }
       // 流派の枝(5つの道のあいだ・真下)
       const P = (a: number, r: number, l: number) => ({ x: Math.cos(a) * r - Math.sin(a) * l, y: Math.sin(a) * r + Math.cos(a) * l });
       const ga = GAP(1); STYLES.forEach((s, i) => { const q = i === 0 ? P(ga, 330, 0) : P(ga, 430, (i === 1 ? -1 : 1) * 62); nodes.push({ id: 'S_' + s.id, b: -3, k: 'style', n: s.n, d: s.d, cost: i === 0 ? 0 : 4, free: i === 0 ? 1 : undefined, req: i === 0 ? ['root'] : ['S_go'], ...q, ref: s.id }); });
@@ -126,14 +142,15 @@ export const Build = {
   load_(w: string) { const o = this.lo(w); return { sk: o.sk, ou: this.ougi(w)?.id || null }; },
   skill(w: string, id: string) { const n = this.node(w, id); if (!n || n.k !== 'skill' || !n.t) return null; const t = JSON.parse(JSON.stringify(n.t)); const c = { cd: n.cd || 6 }; const o = this.lo(w);
     for (const u of TR[w].nodes) if (u.k === 'up' && u.tgt === id && o.nodes.includes(u.id)) { const { dmgMul, cdMul, ...rest } = u.up || {}; Object.assign(t, rest); if (dmgMul) t.dmg = (t.dmg ?? 1) * dmgMul; if (cdMul) c.cd *= cdMul; }
+    const post: Record<string, number> = {}; for (const id2 of o.nodes) { const q = TR[w].map.get(id2); if (!q?.bk || q.b !== n.b) continue; if (q.bk === 'dmg') t.dmg = (t.dmg ?? 1) * 1.2; else if (q.bk === 'cd') c.cd *= .85; else post[q.bk] = (post[q.bk] || 0) + 1; }
     const m = MODS.find(x => x.id === o.mods[id]); if (m) m.apply(t, c);
-    const sty = this.style(w); if (sty?.stat.skill) t.dmg = (t.dmg ?? 1) * (1 + sty.stat.skill); return { n: { n: n.n, d: n.d }, t, cd: Math.round(c.cd * 10) / 10, mod: m?.n }; },
+    const sty = this.style(w); if (sty?.stat.skill) t.dmg = (t.dmg ?? 1) * (1 + sty.stat.skill); return { n: { n: n.n, d: n.d }, t, cd: Math.round(c.cd * 10) / 10, mod: m?.n, post, br: n.b }; },
   ups(w: string, id: string) { const o = this.lo(w); return (TR[w]?.nodes || []).filter(u => u.k === 'up' && u.tgt === id && o.nodes.includes(u.id)); },
   passives(w: string) { const T = TR[w]; if (!T) return []; return this.lo(w).nodes.map(id => T.map.get(id)!).filter(n => n && n.on && (n.k === 'pass' || n.k === 'key')); },
   hasTag(w: string, tag: string) { const T = TR[w]; if (T && this.lo(w).nodes.some(id => T.map.get(id)?.tag === tag)) return true; return this.cnodes().some(id => TMAP.get(id)?.tag === tag); },
   ougi(w: string) { const L = LIB[w], o = this.lo(w); const u = o.ou ? L?.ougi.find(x => x.id === o.ou) || null : null; return u || ((window as any).TUT?.i === 9 && L?.ougi[0]) || null; }, // チュートリアルの奥義の項目では、まだ覚えていなくてもお試しで使える
   // 奥義の強化(壱・弐): 装備中の奥義の威力と無敵時間
-  ougiPow(w: string) { const u = this.ougi(w); if (!u) return { mul: 1, inv: 0 }; const b = u.id.split('_')[0]; const o = this.lo(w).nodes; const k = (o.includes(b + '_U1') ? 1 : 0) + (o.includes(b + '_U2') ? 1 : 0); return { mul: 1 + .35 * k, inv: o.includes(b + '_U2') ? 1.5 : 0 }; },
+  ougiPow(w: string) { const u = this.ougi(w); if (!u) return { mul: 1, inv: 0 }; const b = u.id.split('_')[0]; const o = this.lo(w).nodes; const k = (o.includes(b + '_U1') ? 1 : 0) + (o.includes(b + '_U2') ? 1 : 0); const sat = o.includes(b + '_G') && this.node(w, b + '_G')?.tag === 'satori'; return { mul: (1 + .35 * k) * (sat ? 1.2 : 1), inv: o.includes(b + '_U2') ? 1.5 : 0 }; },
   style(w: string) { const o = this.lo(w); return STYLES.find(s => s.id === o.style && this.owned(w, 'S_' + s.id)) || STYLES[0]; },
   // 能力値: 共通の星図 + 武器ツリーの能力・回避の型 + 流派
   stats(w: string) { const r: any = { atk: 1, crit: .05, critd: 1.5, hp: 100, def: 0, spd: 1, dodge: 1, iframe: 1, ddist: 1, chg: 1, chgspd: 1, area: 1, sp: 1, norm: 1, aspd: 1, lunge: 1, fin: 1, regen: 0, guts: 0, after: 0, dodge2: 0, luck: 0, dodgeLuck: 0, pet: 1, cdr: 1, reach: 1, atkMove: 0, gauge: 1 };
@@ -141,6 +158,7 @@ export const Build = {
       const m = s.mul || {}, a = s.add || {}; r.atk *= m.atk || 1; r.aspd *= m.atkSpd || 1; r.crit += a.crit || 0; r.critd += a.critMul || 0; r.hp += a.maxHp || 0; r.def += (a.def || 0) * .03; r.spd *= m.moveSpd || 1; r.dodge *= m.dodgeRech || 1; r.cdr *= m.cdr || 1; r.reach *= s.reachMul || 1; r.ddist *= m.dodgeDist || 1; r.iframe *= m.iframe || 1; r.atkMove += a.atkMove || 0; r.dodge2 += a.dodge2 || 0; r.chgspd *= m.chgspd || 1; r.gauge *= m.gauge || 1; };
     for (const id of this.cnodes()) { const n = TMAP.get(id); if (n) add(n.eff); }
     const T = TR[w]; if (T) { add(this.style(w).stat); for (const id of this.lo(w).nodes) { const n = T.map.get(id); if (n?.stat && (n.k === 'stat' || n.k === 'dodge')) add(n.stat); } }
+    if (T) { const u = this.ougi(w); if (u) { const b = u.id.split('_')[0]; if (this.lo(w).nodes.includes(b + '_G') && T.map.get(b + '_G')?.tag === 'satori') r.gauge *= 1.3; } }
     r.def = Math.min(.7, r.def); r.dodge2 = Math.min(1, r.dodge2); return r; },
   // ---- セーブの引き継ぎ ----
   // v3: ツリーの復旧。旧ツリー(技の書・星図)のidは今のツリーと同じなのでそのまま、v1/v2のビルド(技・特性・回避の型・改造・奥義・心得)は対応するノードへ。

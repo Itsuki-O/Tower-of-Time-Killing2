@@ -7,6 +7,7 @@ import { Sfx } from '../engine/audio';
 import { Save } from './save';
 import { PETS, PetDef } from './data';
 import { Build } from './build';
+import { arcRibbon, lineRibbon } from './swing';
 import type { World, Enemy } from './world';
 
 const PFAM: Record<string, Fam> = { pyon: 'wind', hinoko: 'lava', kiraboshi: 'light', mofu: 'petal', kame: 'rock', hotaru: 'light', kumo: 'thorn', yuki: 'ice', nemu: 'petal', gaogao: 'rock', piyo: 'light', kogane: 'light' };
@@ -30,7 +31,7 @@ export const aiOf = (id: string) => AI[id] || AI.pyon;
 const starMul = (_s: number) => 1; // 格付けはしない(どの子も同じ立場。違いは役割と得意技)
 export function petInfo(id: string) { const G: any = (window as any).GAME; return { star: RARITY[id] || 3, lv: 1 + Math.min(9, G?.petLv || 0) }; }
 
-export class Comp {
+export class Comp { swingN = 0;
   a: Actor; x: number; z: number; hp: number; max: number; cd = 1; sk = 4; downT = 0; t = 0; tgt: Enemy | null = null; hop = 0; bar: THREE.Group; fill: THREE.Mesh; lv: number; star: number; flash = 0; facing = 1;
   get alive() { return this.downT <= 0; }
   get key() { return 'pet:' + this.d.id; } get src() { return 'お供:' + this.d.name; }
@@ -76,6 +77,11 @@ export class Comp {
     const shoot = (mul: number, n = 1, spread = .25, size = 1.2, st?: string) => { if (!T) return; const a0 = Math.atan2(T.z - this.z, T.x - this.x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * spread; W.shoot(this.x, this.z, Math.cos(a), Math.sin(a), 13, this.power() * mul, col, true, size, false, st, this.src, this.key); } W.combat.attempt(this.key); Sfx.play('shoot'); };
     const label = () => { fx.dmgText(this.x, 2, this.z, A.skill); Sfx.play('skill'); fx.shock(this.x, this.z, 1.6, col); };
     if (skill) label();
+    // 通常攻撃の振り: 体当たり・爪は弧の帯と残像、離れた攻撃は放つ瞬間の光の筋(主人公の振りと同じ作り)
+    if (skill) { arcRibbon(W, this.x, this.z, T ? Math.atan2(T.z - this.z, T.x - this.x) : 0, Math.PI * 2, 1.2, col, .3, .7, .5); W.ghost?.(this.a, col); }
+    if (T && !skill && dist < A.range + 6) { const ang = Math.atan2(T.z - this.z, T.x - this.x);
+      if (A.kind === 'melee' || A.kind === 'tank') { arcRibbon(W, this.x, this.z, ang, 2.1, Math.max(1.3, A.range * 1.05), col, .26, .8, .6, (this.swingN = (this.swingN || 0) + 1) % 2 === 0); }
+      else if (A.kind !== 'healer' && A.kind !== 'guard') lineRibbon(W, this.x, this.z, ang, Math.min(dist, 3.6), col, .2, .5, .75); }
     switch (id) {
       case 'pyon': if (!T || dist > A.range + 1.5) return; this.hop = 1; if (skill) { for (let i = 0; i < 4; i++) setTimeout(() => { if (T.state !== 'dying') { this.hop = 1; this.hitE(T, .9); } }, i * 160); } else this.hitE(T, 1.1); Sfx.play('hit'); break;
       case 'hinoko': if (!T) return; if (skill) { const a = Math.atan2(T.z - this.z, T.x - this.x); fx.slab(this.x, this.z, a, 1.2, 5, 0xff8a3a); for (const e of this.near(5)) { const da = Math.abs(Math.atan2(e.z - this.z, e.x - this.x) - a); if (da < .7 || da > Math.PI * 2 - .7) this.hitE(e, 1.6, { st: 'burn' }); } } else if (dist < 9) shoot(1, 1, 0, 1.3, 'burn'); break;

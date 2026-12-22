@@ -144,4 +144,8 @@ export function enemyKindFx(W: World, e: any, kind: string, m: any, col: number)
     case 'waves': case 'cross': case 'beam': decal(W, 'swirl', e.x, e.z, 3 * heavy, 3 * heavy, 0, col, .8, 6); break;
     case 'boom': ground(W, e.x, e.z, (m.rad || 1.8), 'lava', e.d.id, 1.2); break;
     case 'barrage': case 'shot': case 'lob': arcRibbon(W, e.x, e.z, ang, 1.2, .9 + heavy * .3, col, .12, .5, .8 + heavy * .3); break;
-  } }
+   }
+  // 振りのない技(呪文・設置・光線など)にも、放つ瞬間の体の動きを帯で見せる
+  if (kind === 'beam' || kind === 'cross' || kind === 'waves') lineRibbon(W, e.x, e.z, ang, 2.2 + heavy, col, .16, .8 * Math.sqrt(heavy), 1.1);
+  else if (['place', 'zoneSt', 'floorfire', 'fog', 'summon', 'buff', 'boom', 'blink'].includes(kind)) arcRibbon(W, e.x, e.z, ang, Math.PI * 2, .9 + heavy * .45, col, .3, .55 * Math.sqrt(heavy), .5 + heavy * .3, (e.d.id || '').length % 2 === 0);
+}

@@ -165,7 +165,7 @@ export class Skills {
     H.playStep(0, .5); await wait(.45); bfGround(W, H.x, H.z, 3.2, fam, n.name, 1.5); lightFlash(W, H.x, 2.5, H.z, col, 3, 1.2); W.R.shake = .4; H.playStep(2, .45); await wait(.35);
     // 武器そのものの大振り(武器ごとの軌跡を大きく)
     { const p = profOf(w); const big: any = { shape: p.kind === 'heavy' || p.kind === 'guard' ? { kind: 'aoe', r: 5, ahead: 3.2 } : p.kind === 'pierce' || p.kind === 'fist' ? { kind: 'line', len: 9, w: 2 } : { kind: 'ring', r: 5.5 } }; startSwing(W, H, big, true, .7, .3); }
-    await wait(.3); H.a.mat.uniforms.uFlash.value = 0; W.R.focus.zoom = (W.R.fixed?.zoom || 1) * .8; Sfx.play('ougi'); W.fx.flash(.5);
+    await wait(.3); H.a.mat.uniforms.uFlash.value = 0; if (W.R.focus) W.R.focus.zoom = (W.R.fixed?.zoom || 1) * .8; Sfx.play('ougi'); W.fx.flash(.5);
     const al = () => this.alive(); const R = W.room; const cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2;
     if (w === 'brush') await this.ougiInk(n.name, cx, cz, D, elem);
     else if (style === 'rain' || style === 'trap') await this.ougiBlades(col, D, elem);

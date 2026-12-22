@@ -24,6 +24,7 @@ import { World, Hero, Enemy } from './world';
 import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
 import { decorate } from './decor';
 import { atmos, grade } from '../engine/atmos';
+import { setFormCtx } from '../engine/forms';
 import { Save } from './save';
 import { Platform } from '../platform';
 import { applySettings } from '../ui/settings';
@@ -36,7 +37,7 @@ export class Game {
     const load = document.createElement('div'); load.className = 'title'; load.innerHTML = `<div class="press" style="animation:none">読み込み中… <span id="ldp">0</span>%</div>`; document.body.appendChild(load);
     await Build.load(import.meta.env.BASE_URL); Build.migrate(); Build.migrate2();
     await Assets.init(p => { (document.getElementById('ldp') as HTMLElement).textContent = String(Math.round(p * 100)); }); load.remove();
-    this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); this.W = new World(this.R, this.fx, this.ui);
+    this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); setFormCtx({ scene: this.R.scene, fx: this.fx, cam: this.R.cam }); this.W = new World(this.R, this.fx, this.ui);
     const vg = document.createElement('div'); vg.className = 'vignette'; document.body.appendChild(vg);
     this.dummySh = dummySheet();
     this.party = new Party(this.W); (this.W as any).party = this.party;
@@ -327,7 +328,7 @@ export class Game {
     const b = W.enemies.find(e => e.boss && e.state !== 'rest'); if (b) this.ui.setBoss(b.d.name, b.hp / b.max);
     this.achT -= dt; if (this.achT <= 0) { this.achT = 1.5; Ach.check(a => this.ui.achToast(a)); }
     if (this.mode === 'train' && this.dps?.on) this.updDps(); if (Tutorial.cur && !this.paused && !this.ui.modal) Tutorial.cur.update(dt); if (this.ui.hud) { this.ui.updParty(this.party.list); this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
-    this.R.follow(W.hero.x, W.hero.z, dt); this.fx.update(dt); this.R.render(); Input.endFrame();
+    this.R.follow(W.hero.x, W.hero.z, dt); this.R.focusOn(W.hero.x, 1, W.hero.z, dt); this.fx.update(dt); this.R.render(); Input.endFrame();
   }
   petCd = 0; dps: any = null; party!: Party;
   petAct(dt: number) { const W = this.W, p = this.pet!, b = this.petBranch, lv = 1 + this.petLv * .06; this.petCd -= dt; if (this.petCd > 0) return; const col = new THREE.Color(p.col).getHex(); const H = W.hero;

@@ -47,8 +47,13 @@ export class Renderer {
     const o = this.camOff.clone().multiplyScalar(this.zoom);
     let sx = 0, sy = 0; if (this.shake > 0) { sx = (Math.random() - .5) * this.shake; sy = (Math.random() - .5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.2); }
     this.cam.position.set(this.camTarget.x + o.x + sx, this.camTarget.y + o.y + sy, this.camTarget.z + o.z);
-    this.cam.lookAt(this.camTarget.x + sx * .5, 0.6, this.camTarget.z - 2.6);
+    this.sway += dt; const bx = Math.sin(this.sway * .37) * .05 + Math.sin(this.sway * .91) * .02, by = Math.sin(this.sway * .29 + 1) * .04; this.cam.position.x += bx; this.cam.position.y += by;
+    this.cam.lookAt(this.camTarget.x + sx * .5 + bx * .6, 0.6, this.camTarget.z - 2.6);
   }
+  // ピント送り: 主人公の高さに合わせて、ぼけない帯を動かす(ミニチュア感を保ちつつ見失わない)
+  focusOn(x: number, y: number, z: number, dt: number) { const p = new THREE.Vector3(x, y, z).project(this.cam); const fy = Math.max(.3, Math.min(.7, (p.y + 1) / 2)); const u = this.hd.uniforms.uFocus; u.value += (fy - u.value) * Math.min(1, dt * 3); }
+  // ゆるやかな手持ちの揺れ(ごく小さく)
+  sway = 0;
   nopost = new URLSearchParams(location.search).has('nopost');
   // 自動の画質合わせ: 重いときは解像度を少し下げ、余裕があれば戻す(なめらかさ優先)
   ft = 16; fT = 0; last = performance.now(); prMax = Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2); auto = true;

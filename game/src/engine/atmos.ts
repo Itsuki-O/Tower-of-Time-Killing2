@@ -110,6 +110,14 @@ function outside(Rm: Room, kind: string, lk: Look) { const g = Rm.group; const c
     case 'toys': { const b = toyBlock(i, rr(1.6, 3)); add(b, x, z, 0); b.rotation.y = rr(0, 6); break; }
     case 'floating': { const r = rock(0x5a6070, rr(1.5, 3.5)); const y0 = rr(-2, 4); add(r, x, z, y0); const p = R() * 6; Rm.anim.push((t) => { r.position.y = y0 + Math.sin(t * .4 + p) * .4; }); break; }
     default: break; } });
+  // 前景: 手前の左右の隅に、ぼけて映る大きな物(遊ぶ場所はふさがない)
+  for (const sx of [-1, 1]) { const x = sx < 0 ? Rm.x0 - .2 : Rm.x1 + .2, z = Rm.z1 + 2.6; const o = new THREE.Group();
+    if (kind === 'icespires') { for (let k = 0; k < 4; k++) { const h = rr(1.5, 3.4); const c = new THREE.Mesh(new THREE.ConeGeometry(rr(.3, .6), h, 6), pmat('crystal', 0xb8e0f8, { emissive: 0x1a4a6a, ei: .4, transparent: true, opacity: .92 })); c.position.set(rr(-1, 1), h / 2 - .2, rr(-.6, .6)); c.rotation.z = rr(-.3, .3); o.add(c); } }
+    else if (kind === 'spires') { const s2 = obsidianSpire(rr(2.5, 3.5)); o.add(s2); }
+    else if (kind === 'toys') { o.add(toyBlock(sx > 0 ? 3 : 5, 1.6)); }
+    else if (kind === 'gears') { const gr = gear(1.6, 14, 0x8a6a30, .35); gr.position.y = 1.2; gr.rotation.y = sx * .5; o.add(gr); Rm.anim.push((_t, dt) => { gr.rotation.z += dt * .3 * sx; }); }
+    else if (kind !== 'none' && kind !== 'floating') { for (let k = 0; k < 3; k++) { const r2 = rock(lk.ground ?? 0x5a5050, rr(.8, 1.5)); r2.position.set(rr(-1, 1), 0, rr(-.5, .5)); o.add(r2); } }
+    o.position.set(x + sx * 1.2, 0, z); o.traverse(c => { (c as THREE.Mesh).castShadow = false; }); g.add(o); }
 }
 
 export interface Atmos { look: Look; set: (on: boolean) => void; }

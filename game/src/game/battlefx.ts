@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { World } from './world';
 import { spriteFlash } from '../engine/sprite';
+import { erupt, impactForm, FormFam } from '../engine/forms';
 import { crack, profOf, arcRibbon, lineRibbon } from './swing';
 
 // 名前 → 0..1 の決まった値(技ごとの個性づけ)
@@ -10,7 +11,8 @@ export const hash = (s: string, k = 0) => { let h = 2166136261 ^ k; for (let i =
 export type Fam = 'lava' | 'ice' | 'bolt' | 'toxic' | 'shadow' | 'thorn' | 'rock' | 'rune' | 'blade' | 'ink' | 'petal' | 'wind' | 'water' | 'light';
 export function famOf(elem: string | undefined, w: string, name = ''): Fam {
   if (elem === 'burn') return 'lava'; if (elem === 'ice' || elem === 'slow') return 'ice'; if (elem === 'shock') return 'bolt'; if (elem === 'poison') return 'toxic'; if (elem === 'curse' || elem === 'bleed') return 'shadow'; if (elem === 'root') return 'thorn';
-  if (/水|波|潮|雨|泡/.test(name)) return 'water'; if (/風|嵐|旋|空/.test(name)) return 'wind'; if (/光|聖|星|陽|天/.test(name)) return 'light'; if (/岩|地|山|砕|震/.test(name)) return 'rock';
+  if (/炎|焔|火|爆|灼|紅蓮|熱/.test(name)) return 'lava'; if (/氷|凍|霜|雪|冷|氷柱/.test(name)) return 'ice'; if (/雷|電|稲|閃/.test(name)) return 'bolt'; if (/闇|影|冥|呪|夜|黒/.test(name)) return 'shadow'; if (/花|桜|華|蝶|舞/.test(name)) return 'petal'; if (/毒|瘴/.test(name)) return 'toxic'; if (/茨|蔓|根|樹|葉/.test(name)) return 'thorn'; if (/墨|筆|書/.test(name)) return 'ink';
+  if (/水|波|潮|雨|泡/.test(name)) return 'water'; if (/風|嵐|旋|空/.test(name)) return 'wind'; if (/光|聖|星|陽|天/.test(name)) return 'light'; if (/岩|地|山|砕|震/.test(name)) return 'rock'; if (/紋|陣|符|魔|呪文|術/.test(name)) return 'rune'; if (/月|星/.test(name)) return 'light'; if (/刃|剣|斬|閃/.test(name)) return 'blade';
   const p = profOf(w); return p.kind === 'heavy' || p.kind === 'guard' ? 'rock' : p.kind === 'magic' ? 'rune' : p.kind === 'ink' ? 'ink' : p.spark === 'petal' ? 'petal' : p.kind === 'whip' || p.kind === 'ranged' ? 'wind' : 'blade'; }
 const FC: Record<Fam, [number, number, number]> = { // 本体・発光・粒
   lava: [0x3a2218, 0xff6a20, 0xffa040], ice: [0xb8e8ff, 0x8ad8ff, 0xffffff], bolt: [0xfff8c0, 0xfff06a, 0xffffff], toxic: [0x4a6a2a, 0x9aff5a, 0xc8ff8a], shadow: [0x1a0a2a, 0xb06aff, 0x6a3a9a], thorn: [0x3a5a22, 0x8adf7a, 0xb8ff9a],
@@ -42,12 +44,8 @@ export function ground(W: World, x: number, z: number, r: number, fam: Fam, key:
   // 1. ひび割れが走る(下から光が漏れる)
   crack(W, x, z, r * 1.15, fam === 'ink' || fam === 'shadow' ? 0x000000 : 0x1a120c);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), new THREE.MeshBasicMaterial({ map: glowT(), color: gc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); glow.rotation.x = -Math.PI / 2; glow.position.set(x, .04, z); glow.renderOrder = 2; sc.add(glow);
-  // 2. 盛り上がって突き破る: 並び(輪・散らばり・中心の大きな一本・扇)
-  const n = Math.max(3, Math.round((3 + h1 * 6) * Math.min(1.8, r / 1.6) * scale)); const lay = Math.floor(h2 * 4); const spikes: THREE.Mesh[] = [];
-  const geo = fam === 'ice' || fam === 'rune' || fam === 'light' ? crysG : fam === 'blade' ? bladeG : fam === 'bolt' || fam === 'wind' || fam === 'water' ? pillarG : coneG; const mat = famMat(fam);
-  if (fam !== 'petal' && fam !== 'ink') for (let i = 0; i < n; i++) { let px: number, pz: number, hh: number; const a = i / n * Math.PI * 2 + h3 * 6;
-    if (lay === 0) { px = x + Math.cos(a) * r * .7; pz = z + Math.sin(a) * r * .7; hh = .9 + h1 * .8; } else if (lay === 1) { const rr = Math.sqrt(Math.random()) * r * .9; px = x + Math.cos(a * 2.3) * rr; pz = z + Math.sin(a * 2.3) * rr; hh = .6 + Math.random() * 1.1; } else if (lay === 2) { const big = i === 0; px = x + (big ? 0 : Math.cos(a) * r * .55); pz = z + (big ? 0 : Math.sin(a) * r * .55); hh = big ? 2.2 + h2 : .7 + Math.random() * .5; } else { const t = (i / Math.max(1, n - 1) - .5) * 1.6; px = x + Math.cos(h3 * 6 + t) * r * .75; pz = z + Math.sin(h3 * 6 + t) * r * .75; hh = 1 + Math.random() * .8; }
-    hh *= scale * (fam === 'bolt' || fam === 'wind' || fam === 'water' ? 2.2 : 1); const m = new THREE.Mesh(geo, mat); m.position.set(px, -hh, pz); m.scale.set(.7 + Math.random() * .5, hh, .7 + Math.random() * .5); m.rotation.set((Math.random() - .5) * .45, Math.random() * 6, (Math.random() - .5) * .45); m.userData.h = hh; m.userData.d = Math.random() * .12; sc.add(m); spikes.push(m); }
+  // 2. 立体の造形物(氷柱・火柱・稲妻・岩の槍・風の渦…)が発生→成長→破壊→消滅
+  const spikes: THREE.Mesh[] = []; setTimeout(() => erupt(fam as FormFam, x, z, r, key, scale), 110); void h1; void h2; void h3; void famMat; void coneG; void crysG; void bladeG; void pillarG;
   // 3. 時間に沿って: ひび(0〜.12)→光(.05〜)→突き破る(.12〜.3)→とどまる→沈む(.8〜1.2)→余熱(〜1.8)
   let burst = false; const T = 1.8;
   fx.add({ t: 0, T, objs: [], up: (f) => { const t = f.t; (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, t * 8) * (t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .9)) * (fam === 'lava' ? 1 : .7);
@@ -72,7 +70,7 @@ export function cast(W: World, key: string, fam: Fam, power = 1) { const H = W.h
   W.fx.add({ t: 0, T: .45, objs: [ring], up: (f) => { const k = f.t / f.T; ring.scale.setScalar(.6 + k * 1.8 * power); (ring.material as THREE.MeshBasicMaterial).opacity = 1 - k; } }); }
 
 // ---- 属性ごとの当たり ----
-export function hitFam(W: World, x: number, y: number, z: number, fam: Fam, big = false) { const fx = W.fx; const [, gc, pc] = FC[fam]; const c = new THREE.Color(pc), g = new THREE.Color(gc); const n = big ? 12 : 6;
+export function hitFam(W: World, x: number, y: number, z: number, fam: Fam, big = false) { const fx = W.fx; const [, gc, pc] = FC[fam]; const c = new THREE.Color(pc), g = new THREE.Color(gc); const n = big ? 12 : 6; impactForm(fam as FormFam, x, y, z, big);
   switch (fam) {
     case 'lava': for (let i = 0; i < n; i++) fx.p.emit({ x, y, z, vx: (Math.random() - .5) * 4, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 4, c: new THREE.Color(i % 2 ? 0xff6a20 : 0xffc060), s: .16, life: .6, g: 5 }); fx.p.emit({ x, y: y + .3, z, vy: 1, c: new THREE.Color(0x4a3a32), s: .5, s1: 1.2, life: .8, drag: 1 }); break;
     case 'ice': for (let i = 0; i < n; i++) fx.p.emit({ x, y, z, vx: (Math.random() - .5) * 6, vy: 1 + Math.random() * 3, vz: (Math.random() - .5) * 6, c: new THREE.Color(0xe8f8ff), s: .2, s1: .05, life: .5, g: 9 }); fx.shock(x, z, .8, gc); break;
@@ -150,3 +148,4 @@ export function enemyKindFx(W: World, e: any, kind: string, m: any, col: number)
   if (kind === 'beam' || kind === 'cross' || kind === 'waves') lineRibbon(W, e.x, e.z, ang, 2.2 + heavy, col, .16, .8 * Math.sqrt(heavy), 1.1);
   else if (['place', 'zoneSt', 'floorfire', 'fog', 'summon', 'buff', 'boom', 'blink'].includes(kind)) arcRibbon(W, e.x, e.z, ang, Math.PI * 2, .9 + heavy * .45, col, .3, .55 * Math.sqrt(heavy), .5 + heavy * .3, (e.d.id || '').length % 2 === 0);
 }
+(window as any).__FAMOF = famOf;

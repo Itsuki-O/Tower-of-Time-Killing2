@@ -1,4 +1,4 @@
-// はじめて遊ぶ人へ: 森のはずれで大きな獣と戦い、斜面を滑り落ち、霧の森で目覚め、塔に迷いこむまでの映像(約33秒・とばせる)
+// オープニング(約40秒・とばせる): 静かな森 → 仲間たちの登場 → 森の異変 → 魔物との遭遇 → 塔の初登場 → 塔へ向かう → タイトル。塔は25秒まで一切映さない
 import * as THREE from 'three';
 import { Assets } from '../engine/assets';
 import { Actor } from '../engine/sprite';
@@ -18,8 +18,7 @@ const cl = (k: number) => Math.max(0, Math.min(1, k));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 async function loadSheets() {
-  if (!Assets.sheets.introhero) { try { await Assets.atlas('introhero', 'introhero'); } catch { } }
-  const S: any = Assets.sheets.introhero; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; }
+  await Promise.all(['base', 'knight', 'mage', 'kimono', 'coat', 'noble', 'close'].map(async o => { const k = 'intro-' + o; if (!Assets.sheets[k]) { try { await Assets.atlas(k, k); } catch { } } const S: any = Assets.sheets[k]; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; } }));
   try { await Assets.sheet('R32_shadowWolf'); } catch { }
 }
 
@@ -30,15 +29,15 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
   let comp: any = null; const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(40, 1, .1, 900);
   const fit = () => { R.setSize(innerWidth, innerHeight, false); comp?.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
   const fog = new THREE.FogExp2(0x8ab4c8, .01); scene.fog = fog;
-  comp = new EffectComposer(R); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .5, .8)); comp.addPass(new OutputPass());
+  comp = new EffectComposer(R); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .45, .45, .86)); comp.addPass(new OutputPass());
   // ぼかし(画面の上下)・周辺減光・暖色
   const tilt = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uF: { value: .48 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uF;varying vec2 vUv;void main(){float d=abs(vUv.y-uF);float k=smoothstep(0.16,0.5,d)*3.2;vec3 c=texture2D(tDiffuse,vUv).rgb;if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<16;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/4.0;s+=texture2D(tDiffuse,vUv+vec2(cos(a),sin(a))*r*k/uRes).rgb;w+=1.0;}c=s/w;}vec2 v=vUv-0.5;v.x*=1.2;c*=1.0-smoothstep(0.35,0.9,length(v))*0.55;c=mix(c,c*vec3(1.08,1.0,0.86),0.45);gl_FragColor=vec4(c,1.0);}' }); comp.addPass(tilt);
   fit(); addEventListener('resize', fit);
   const skyU = { uT: { value: 0 }, uM: { value: 0 } };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU, vertexShader: VSW, fragmentShader: `uniform float uT,uM;varying vec3 vW;${NOISE}void main(){vec3 d=normalize(vW-cameraPosition);float h=d.y;vec3 day=mix(vec3(0.72,0.84,0.95),vec3(0.26,0.5,0.9),smoothstep(-0.05,0.45,h));vec3 sd=normalize(vec3(-0.4,0.3,-1.0));day+=vec3(1.0,0.9,0.7)*pow(max(0.0,dot(d,sd)),60.0)*0.35;float cl=fbm(d.xz/(h+0.3)*2.0+uT*0.01);day=mix(day,vec3(0.97),smoothstep(0.58,0.82,cl)*smoothstep(0.02,0.3,h)*0.6);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU, vertexShader: VSW, fragmentShader: `uniform float uT,uM;varying vec3 vW;${NOISE}void main(){vec3 d=normalize(vW-cameraPosition);float h=d.y;vec3 day=mix(vec3(0.72,0.84,0.95),vec3(0.26,0.5,0.9),smoothstep(-0.05,0.45,h));vec3 sd=normalize(vec3(-0.95,0.4,0.15));day+=vec3(1.0,0.9,0.7)*pow(max(0.0,dot(d,sd)),60.0)*0.35;float cl=fbm(d.xz/(h+0.3)*2.0+uT*0.01);day=mix(day,vec3(0.97),smoothstep(0.58,0.82,cl)*smoothstep(0.02,0.3,h)*0.6);
     vec3 night=mix(vec3(0.62,0.32,0.52),vec3(0.06,0.04,0.16),smoothstep(-0.1,0.55,h));float st=step(0.997,fract(sin(dot(floor(d.xy*400.0+d.z*300.0),vec2(12.9898,78.233)))*43758.5453));night+=st*smoothstep(0.1,0.3,h)*vec3(0.9,0.9,1.0);night+=vec3(0.6,0.3,0.6)*smoothstep(0.6,0.9,fbm(d.xz*3.0+uT*0.02))*0.3*smoothstep(0.0,0.4,h);
     gl_FragColor=vec4(mix(day,night,uM),1.0);}` })); scene.add(sky);
-  const sun = new THREE.DirectionalLight(0xffe2b0, 2.6); sun.position.set(-30, 40, -60); scene.add(sun); const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x4a6a3a, .9); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffe2b0, 2.6); sun.position.set(-60, 40, 10); scene.add(sun); const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x4a6a3a, .9); scene.add(hemi);
 
   // ---- 地形: 小道・崖の上の台地・小川・塔前の広場 ----
   const TZ = -150, SZ = -58; const pathX = (z: number) => Math.sin(z * .04) * 6; const TX = pathX(TZ);
@@ -80,6 +79,10 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
     vec3 stone=mix(vec3(0.74,0.68,0.62),vec3(0.86,0.8,0.72),v)*(0.85+0.15*fbm(vec2(a*0.6,y*0.6)));stone*=0.55+0.45*mort;float sideL=0.55+0.45*cos((vUv.x-0.62)*6.2831);stone*=0.55+0.55*sideL;float moss=smoothstep(14.0,0.0,vW.y)*fbm(vec2(a*0.3,y*0.4));stone=mix(stone,vec3(0.3,0.42,0.22),moss*0.6);float band=1.0-smoothstep(0.0,0.06,abs(fract(vW.y/30.0-0.2)-0.5)-0.44);stone*=1.0-band*0.35;
     vec2 wp=vec2(fract(a/7.0),fract(vW.y/18.0));float win=step(0.4,wp.x)*step(wp.x,0.6)*step(0.35,wp.y)*step(wp.y,0.62)*step(0.55,h1(vec2(floor(a/7.0),floor(vW.y/18.0))));float lit=mix(0.25,1.4,uM);stone=mix(stone,vec3(1.0,0.78,0.42)*(lit+0.2*sin(uT*2.0+vW.y)),win*smoothstep(-0.2,0.6,uM+0.2));stone=mix(stone,stone*vec3(0.62,0.5,0.78),uM*0.55);gl_FragColor=vec4(stone,1.0);}` });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(11, 15, 420, 120, 40, true), tm); body.position.y = 205; tower.add(body);
+  { const tM = new THREE.MeshStandardMaterial({ map: stoneTex(0, .2), color: 0xd8ccbc, roughness: .9 }); const rf = new THREE.MeshStandardMaterial({ color: 0x4a3a7a, roughness: .6 });
+    for (const [y, n, rr] of [[60, 6, 14.6], [140, 5, 13.2], [230, 4, 12]] as [number, number, number][]) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + y; if (Math.sin(a) > .6) continue; const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 18, 16), tM); tw.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); tower.add(tw); const cn = new THREE.Mesh(new THREE.ConeGeometry(3, 7, 16), rf); cn.position.set(tw.position.x, y + 12.5, tw.position.z); tower.add(cn); }
+      const bal = new THREE.Mesh(new THREE.CylinderGeometry(rr + 2.4, rr + 1.6, 2, 64, 1), tM); bal.position.y = y - 10; tower.add(bal); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 1.2), tM); m.position.set(Math.cos(a) * (rr + 2.2), y - 8.4, Math.sin(a) * (rr + 2.2)); tower.add(m); } }
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(11, 60, 32), rf); spire.position.y = 445; tower.add(spire); }
   const bandM = new THREE.MeshStandardMaterial({ map: stoneTex(1, 0), color: 0xb8a8c8, roughness: .7 }); for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(15 - i * .28 + .3, .9, 10, 64), bandM); r.rotation.x = Math.PI / 2; r.position.y = 6 + i * 30; tower.add(r); }
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 17.4, 2.4, 80), new THREE.MeshStandardMaterial({ map: stoneTex(0, .8), color: 0xd0c4b0, roughness: .95 })); (plinth.material as any).map.wrapS = THREE.RepeatWrapping; (plinth.material as any).map.repeat.set(8, 1); plinth.position.y = 1; tower.add(plinth);
   const btM = new THREE.MeshStandardMaterial({ map: stoneTex(0, .5), color: 0xd8ccb8, roughness: .9 }); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + .3; if (Math.abs(Math.sin(a) - 1) < .25) continue; const bt = new THREE.Mesh(new THREE.BoxGeometry(2, 22, 3.2), btM); bt.position.set(Math.cos(a) * 15.6, 11, Math.sin(a) * 15.6); bt.rotation.y = -a; tower.add(bt); const cap = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3, 4), btM); cap.position.set(bt.position.x, 23.4, bt.position.z); cap.rotation.y = -a + Math.PI / 4; tower.add(cap); }
@@ -102,107 +105,119 @@ export async function playIntro(): Promise<void> { await loadSheets(); return ne
 
   // 崖と滝(序の場面で見える)
   const wfM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 } }, vertexShader: VSW, fragmentShader: `uniform float uT;varying vec2 vUv;varying vec3 vW;${NOISE}void main(){float n=fbm(vec2(vUv.x*8.0,vUv.y*3.0+uT*2.4));float s=fbm(vec2(vUv.x*20.0,vUv.y*6.0+uT*3.5));vec3 c=mix(vec3(0.55,0.75,0.85),vec3(1.0),smoothstep(0.35,0.8,n));float a=smoothstep(0.0,0.12,vUv.x)*smoothstep(1.0,0.88,vUv.x)*(0.75+0.25*s);gl_FragColor=vec4(c,a*0.92);}` });
-  { const cx0 = -42, cz0 = -36, ch = 28; const cliff = new THREE.Mesh(new THREE.BoxGeometry(46, ch, 14, 24, 14, 4), new THREE.MeshStandardMaterial({ map: stoneTex(0, .9), color: 0x6e6a62, roughness: 1 })); { const cp = cliff.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i); cp.setXYZ(i, x + Math.sin(y * .7 + z) * .8, y, z + Math.sin(x * .5 + y * .3) * 1.4); } cliff.geometry.computeVertexNormals(); (cliff.material as any).map.wrapS = (cliff.material as any).map.wrapT = THREE.RepeatWrapping; (cliff.material as any).map.repeat.set(4, 3); }
-    cliff.position.set(cx0, ch / 2 - 1, cz0); scene.add(cliff); const top = new THREE.Mesh(new THREE.BoxGeometry(48, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0x4a7a3a, roughness: 1 })); top.position.set(cx0, ch - .6, cz0); scene.add(top);
-    for (let i = 0; i < 40; i++) { const sc = rnd(6, 10); const b = billboard(TT[i % 4], sc * .8, sc); b.position.set(cx0 + rnd(-23, 23), ch - .4, cz0 + rnd(-7, 6)); scene.add(b); }
-    const wf = new THREE.Mesh(new THREE.PlaneGeometry(6, ch + 1), wfM); wf.position.set(cx0 + 6, ch / 2 - .5, cz0 + 7.3); scene.add(wf);
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(7, 40), stM); pool.rotation.x = -Math.PI / 2; pool.position.set(cx0 + 6, H(cx0 + 6, cz0 + 11) + .15, cz0 + 11); scene.add(pool);
-    const sprayM = new THREE.SpriteMaterial({ map: rayTex(), color: 0xffffff, transparent: true, opacity: .35, depthWrite: false }); for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(sprayM); sp.scale.set(rnd(5, 8), rnd(3, 5), 1); sp.position.set(cx0 + 6 + rnd(-3, 3), H(cx0 + 6, cz0 + 9) + 1.5, cz0 + 9 + rnd(-1, 1)); scene.add(sp); } }
   const birds: THREE.Line[] = []; for (let i = 0; i < 9; i++) { const b = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.7, 0, 0), new THREE.Vector3(0, -.2, 0), new THREE.Vector3(.7, 0, 0)]), new THREE.LineBasicMaterial({ color: 0x2a3040 })); b.visible = false; scene.add(b); birds.push(b); }
   // 霧
   const mistM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 } }, vertexShader: VSW, fragmentShader: `uniform float uT,uA;varying vec3 vW;varying vec2 vUv;${NOISE}void main(){float n=fbm(vW.xz*0.03+vec2(uT*0.04,uT*0.02))*fbm(vW.xz*0.08-uT*0.05);float e=smoothstep(0.0,0.3,vUv.y)*smoothstep(1.0,0.5,vUv.y);gl_FragColor=vec4(mix(vec3(0.7,0.78,0.86),vec3(0.95,0.96,1.0),n),n*1.6*uA*e);}` });
   for (let i = 0; i < 30; i++) { const z = rnd(-170, 40); const m = new THREE.Mesh(new THREE.PlaneGeometry(90, 14), mistM); m.position.set(rnd(-40, 40), H(0, z) + rnd(1, 9), z); m.rotation.y = rnd(-.6, .6); scene.add(m); }
 
-  // ---- 役者: 主人公(映像用の細かい絵)と獣 ----
-  const S: any = Assets.sheets.introhero || Assets.sheets.hero; const L = S.layout; const an = (k: string, ms: number) => (L[k] || L['sword|' + k] || [0]).map((cc: number) => [cc, ms] as [number, number]);
-  const hero = new Actor(S, scene, 1.1, { walk_b: an('walk_b', 95), walk_s: an('walk_s', 95), walk_f: an('walk_f', 95), idle_b: an('idle_b', 280), idle_s: an('idle_s', 280), idle_f: an('idle_f', 280), atk0: an('atk0_s', 60), atk1: an('atk1_s', 60), hurt: an('hurt_s', 999), dodge: an('dodge_s', 110) });
-  const wolfS: any = Assets.sheets['R32_shadowWolf']; const wolf = wolfS ? new Actor(wolfS, scene, 1.5) : null; wolf?.play('idle');
-  const slashM = new THREE.MeshBasicMaterial({ map: slashTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }); const slash = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), slashM); scene.add(slash);
-  const NP = 600; const pg = new THREE.BufferGeometry(); const pp = new Float32Array(NP * 3); for (let i = 0; i < NP; i++) pp.set([rnd(-30, 30), rnd(0, 18), rnd(-170, 100)], i * 3); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const pm = new THREE.PointsMaterial({ size: .22, color: 0xffe8f0, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }); scene.add(new THREE.Points(pg, pm));
-  // 土ぼこり・火花
-  const DN = 160; const dg3 = new THREE.BufferGeometry(); const dp = new Float32Array(DN * 3).fill(-999); const dv = new Float32Array(DN * 4); dg3.setAttribute('position', new THREE.BufferAttribute(dp, 3)); const dm = new THREE.PointsMaterial({ size: .5, color: 0xd8c8a8, transparent: true, opacity: .7, depthWrite: false }); scene.add(new THREE.Points(dg3, dm)); let di = 0;
-  const dust = (x: number, y: number, z: number, n: number, sp = 2) => { for (let k = 0; k < n; k++) { const i = di++ % DN; dp.set([x + rnd(-.5, .5), y + rnd(0, .4), z + rnd(-.5, .5)], i * 3); dv.set([rnd(-sp, sp), rnd(.5, sp * 1.2), rnd(-sp, sp), 1.2], i * 4); } };
-  const SN = 80; const sg = new THREE.BufferGeometry(); const spp = new Float32Array(SN * 3).fill(-999); const sv = new Float32Array(SN * 4); sg.setAttribute('position', new THREE.BufferAttribute(spp, 3)); const smt = new THREE.PointsMaterial({ size: .22, color: 0xfff0b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); scene.add(new THREE.Points(sg, smt)); let si = 0;
+  // ---- 役者: 主人公と仲間たち(設定画どおりの6人)・魔物 ----
+  type Ch = { a: Actor; id: string; dx: number; dz: number; ph: number };
+  const mk = (id: string, sc = 1.1) => { const S: any = Assets.sheets['intro-' + id] || Assets.sheets.hero; const L = S.layout || {}; const an = (k: string, ms: number) => (L[k] || L['sword|' + k] || L['sword|idle_f'] || [0]).map((cc: number) => [cc, ms] as [number, number]);
+    return new Actor(S, scene, sc, { walk_b: an('walk_b', 95), walk_s: an('walk_s', 95), walk_f: an('walk_f', 95), idle_b: an('idle_b', 280), idle_s: an('idle_s', 280), idle_f: an('idle_f', 280), atk0: an('atk0_s', 65), atk1: an('atk1_s', 65), hurt: an('hurt_s', 999), shout: an('shout_s', 999), shoutf: an('shout_f', 999) }); };
+  const party: Ch[] = [{ id: 'base', dx: 0, dz: 0, ph: 0 }, { id: 'knight', dx: 1.7, dz: -1.5, ph: .3 }, { id: 'mage', dx: -1.7, dz: -1.3, ph: .6 }, { id: 'kimono', dx: -2.7, dz: -2.7, ph: .15 }, { id: 'coat', dx: 2.8, dz: -2.6, ph: .45 }, { id: 'noble', dx: .4, dz: -3.6, ph: .8 }].map(c => ({ ...c, a: mk(c.id) }));
+  const hero = party[0].a; party.forEach(c => c.a.update(c.ph));
+  const closeS: any = Assets.sheets['intro-close']; const close = closeS ? new Actor(closeS, scene, 1.1, { close: (closeS.layout.close || [0]).map((cc: number) => [cc, 300] as [number, number]), blink: (closeS.layout.close_blink || [0]).map((cc: number) => [cc, 999] as [number, number]) }) : null; if (close) { close.mesh.visible = close.shadow.visible = false; close.play('close'); }
+  const wolfS0: any = Assets.sheets['R32_shadowWolf']; const wolfS: any = wolfS0 ? { ...wolfS0, tex: (() => { const t = new THREE.Texture(wolfS0.tex.image); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })() } : null; const wolf = wolfS ? new Actor(wolfS, scene, 2.1) : null; if (wolf) { wolf.play('idle'); wolf.mesh.visible = wolf.shadow.visible = false; }
+  const slashM = new THREE.MeshBasicMaterial({ map: slashTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }); const slash = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), slashM); scene.add(slash);
+  // 魔法の光弾
+  const orbT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!; const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const orbs: { s: THREE.Sprite; t: number; T: number; a: THREE.Vector3; b: THREE.Vector3; col: number; hit: boolean }[] = [];
+  const cast = (from: THREE.Vector3, to: THREE.Vector3, col: number, T = .55) => { for (let k = 0; k < 3; k++) { const s2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbT, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s2.scale.setScalar(.9 - k * .2); scene.add(s2); orbs.push({ s: s2, t: -k * .05, T, a: from.clone(), b: to.clone(), col, hit: k > 0 }); } };
+  const rings: { m: THREE.Mesh; t: number }[] = []; const ring = (x: number, y: number, z: number, col: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(.6, .9, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(cam.position); scene.add(m); rings.push({ m, t: 0 }); };
+  const NP = 600; const pg = new THREE.BufferGeometry(); const pp = new Float32Array(NP * 3); for (let i = 0; i < NP; i++) pp.set([rnd(-30, 30), rnd(0, 18), rnd(-170, 100)], i * 3); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const pm = new THREE.PointsMaterial({ size: .2, color: 0xfff2c8, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }); scene.add(new THREE.Points(pg, pm));
+  // 舞い上がる木の葉
+  const LN = 140; const lg = new THREE.BufferGeometry(); const lp = new Float32Array(LN * 3).fill(-999); const lv = new Float32Array(LN * 4); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); const lm = new THREE.PointsMaterial({ size: .32, color: 0x7ac84a, transparent: true, depthWrite: false }); scene.add(new THREE.Points(lg, lm)); let li2 = 0;
+  const leaves = (x: number, y: number, z: number, n: number) => { for (let k = 0; k < n; k++) { const i = li2++ % LN; lp.set([x + rnd(-1, 1), y + rnd(0, .5), z + rnd(-1, 1)], i * 3); lv.set([rnd(-4, 4), rnd(3, 8), rnd(-4, 4), 2.2], i * 4); } };
+  const SN = 90; const sg = new THREE.BufferGeometry(); const spp = new Float32Array(SN * 3).fill(-999); const sv = new Float32Array(SN * 4); sg.setAttribute('position', new THREE.BufferAttribute(spp, 3)); const smt = new THREE.PointsMaterial({ size: .22, color: 0xfff0b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); scene.add(new THREE.Points(sg, smt)); let si = 0;
   const spark = (x: number, y: number, z: number, n: number) => { for (let k = 0; k < n; k++) { const i = si++ % SN; spp.set([x, y, z], i * 3); sv.set([rnd(-7, 7), rnd(-2, 7), rnd(-7, 7), .5], i * 4); } };
+  // 塔のまわりの雲(塔は25秒まで隠しておく)
+  const tClouds: THREE.Sprite[] = []; { const ct = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const q = c.getContext('2d')!; for (let i = 0; i < 24; i++) { const x = rnd(40, 216), y = rnd(46, 86), r = rnd(18, 40); const gr = q.createRadialGradient(x, y - r * .3, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.6, 'rgba(244,246,255,.6)'); gr.addColorStop(1, 'rgba(240,244,255,0)'); q.fillStyle = gr; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); } return new THREE.CanvasTexture(c); })();
+    for (let i = 0; i < 34; i++) { const s2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, opacity: rnd(.55, .9), fog: false })); const a = rnd(0, 6.28), r = rnd(18, 80); s2.scale.set(rnd(50, 120), rnd(18, 34), 1); s2.position.set(TX + Math.cos(a) * r, i < 12 ? rnd(70, 110) : rnd(140, 230), TZ + Math.sin(a) * r * .5 + 10); scene.add(s2); tClouds.push(s2); } }
+  tower.visible = false; tClouds.forEach(c => c.visible = false);
+  // 扉は閉じたまま(本編で開く)
+  inLamp.intensity = 0;
 
-  const lines: [number, number, string][] = [[1, 5.6, 'はるか遠く、雲の上まで伸びる塔があるという。'], [6.6, 12.4, '何もすることのない午後。ひまつぶしに、森の奥まで歩いてみた。'], [13.4, 18.8, '森のはずれで、大きな獣に出くわした。'], [19.4, 22.8, '足もとが崩れ、斜面を転がり落ちて——'], [23.6, 26.8, '……気がつくと、見知らぬ森の中にいた。'], [27.4, 31.2, '霧の向こうに、あの塔が立っていた。'], [31.8, 35, '扉が、ひとりでに開く。まるで、待っていたかのように。']];
+  const lines: [number, number, string][] = [[1, 5.6, '木漏れ日の森。何もすることのない、静かな午後。'], [6.6, 11.6, 'ひまつぶしの散歩に、仲間たちと森の奥へ。'], [12.6, 17.4, '——鳥たちが、一斉に飛び立った。'], [18.4, 24.4, '森の奥から、魔物が姿を現す！'], [25.8, 30.6, '木々の向こうに、雲を突き抜ける巨大な塔がそびえていた。'], [31.4, 35.6, 'あのてっぺんには、何があるんだろう。']];
   let t0 = performance.now(), done = false, lastLine = -1, raf = 0; const fired = new Set<string>(); const once = (k: string) => fired.has(k) ? false : (fired.add(k), true); Bgm.play('title');
   const end = () => { if (done) return; done = true; wrap.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); R.dispose(); wrap.remove(); removeEventListener('resize', fit); res(); }, 800); };
   (wrap.querySelector('.iskip') as HTMLElement).onclick = (e) => { e.stopPropagation(); Sfx.play('ui'); end(); };
   let last = 0; const camF = new THREE.Vector3(), camR = new THREE.Vector3();
-  // 主人公を置く: 向き(進む方向)とカメラから、前・後ろ・横と左右反転を決める
-  const putHero = (x: number, z: number, y: number, fx: number, fz: number, mode: 'walk' | 'idle' | 'pose', pose = '', roll = 0) => {
+  // 役者を置く: 進む向きとカメラから、前・後ろ・横と左右反転を決める
+  const put = (A: Actor, x: number, z: number, fx: number, fz: number, mode: string, pose = '', roll = 0, y?: number) => {
     cam.getWorldDirection(camF); camR.set(-camF.z, 0, camF.x).normalize(); const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
     const dF = fx * camF.x + fz * camF.z, dR = fx * camR.x + fz * camR.z; let view = 's'; if (Math.abs(dF) > Math.abs(dR) * 1.25) view = dF > 0 ? 'b' : 'f'; const flip = view === 's' ? dR < 0 : false;
-    if (mode === 'pose') hero.play(pose, pose !== 'hurt' && pose !== 'dodge' ? false : true); else hero.play(mode + '_' + view);
-    hero.place(x, y, z, flip); hero.mesh.quaternion.copy(cam.quaternion); hero.mesh.rotateZ(roll); hero.shadow.position.y = H(x, z) + .04; return flip; };
-  const MAP: [number, number, number, number][] = [[13, 19.2, 0, 6.2], [19.2, 23, 6.2, 10.6], [23, 25.6, 10.6, 13.2], [25.6, 27, 15.2, 16.6], [27, 31.5, 16.6, 22], [31.5, 36.5, 22, 27], [36.5, 60, 27, 50.5]];
-  const mapT = (n: number) => { if (n < 13) return n - 13; for (const [a, b, c2, d] of MAP) if (n < b) return c2 + (n - a) / (b - a) * (d - c2); return n - 10; };
-  const frame = (now: number) => { if (done) return; const T = Math.max(0, (now - t0) / 1000); const dt = Math.min(.05, T - last); last = T; skyU.uT.value = T; tm.uniforms.uT.value = T; mistM.uniforms.uT.value = T; wfM.uniforms.uT.value = T; const t = mapT(T);
-    const nk = ease((t - 15.5) / 5) * .85; skyU.uM.value = nk; const mistA = Math.max(ease((t - 9.6) / 1.5) * (1 - ease((t - 15) / 2.5)), 0); mistM.uniforms.uA.value = mistA;
-    for (const r of rays) ((r.material as THREE.MeshBasicMaterial).opacity = .2 * (1 - nk) * (1 - mistA) * (.6 + .4 * Math.sin(t * .7 + r.position.z)));
-    fog.color.lerpColors(new THREE.Color(0x8ab4c8), new THREE.Color(0x5a4070), nk); fog.color.lerp(new THREE.Color(0xd8e0e8), mistA * .8); fog.density = (T < 6 ? .0035 : .0065) - nk * .002 + mistA * .03;
-    sun.intensity = lerp(2.6, .5, nk); hemi.intensity = lerp(.9, .55, nk); hemi.color.lerpColors(new THREE.Color(0xcfe4ff), new THREE.Color(0xb890d8), nk); pm.color.lerpColors(new THREE.Color(0xffe8f0), new THREE.Color(0xffd0a0), nk);
-    for (const l of lanterns) l.intensity = nk * 40; tilt.uniforms.uF.value = .48;
-    let fade = 0; slashM.opacity = Math.max(0, slashM.opacity - dt * 5);
-    const wz0 = 72.5, bz = 66; const bx = pathX(60);
+    if (mode === 'pose') A.play(pose === 'shout' && view === 'f' ? 'shoutf' : pose, !(pose === 'atk0' || pose === 'atk1')); else A.play(mode + '_' + view);
+    const gy = y ?? H(x, z); A.place(x, gy, z, flip); A.mesh.quaternion.copy(cam.quaternion); A.mesh.rotateZ(roll); A.shadow.position.y = H(x, z) + .04; };
+  const PZ = (T: number) => T < 6 ? -8 : T < 12 ? lerp(-8, 2, ease((T - 6) / 6) * .4 + (T - 6) / 6 * .6) : 2;
+  const memb = (c: Ch, T: number) => { const z = PZ(T) + c.dz; return { x: pathX(z) + c.dx, z }; };
+  const wolfX = (T: number) => T < 19 ? lerp(16, 6.5, ease((T - 17.6) / 1.4)) : T < 22 ? 6.5 : T < 22.4 ? lerp(6.5, 3.2, ease((T - 22) / .4)) : lerp(3.2, 6, ease((T - 22.4) / .8));
+  const frame = (now: number) => { if (done) return; const T = Math.max(0, (now - t0) / 1000); const dt = Math.min(.05, T - last); last = T; skyU.uT.value = T; tm.uniforms.uT.value = T; mistM.uniforms.uT.value = T; wfM.uniforms.uT.value = T;
+    const nk = ease((T - 31) / 6) * .35; skyU.uM.value = nk; mistM.uniforms.uA.value = 0; for (const r of rays) ((r.material as THREE.MeshBasicMaterial).opacity = .24 * (.6 + .4 * Math.sin(T * .7 + r.position.z)) * cl((r.position.distanceTo(cam.position) - 8) / 10));
+    fog.color.set(0x8ab4c8); fog.density = T < 25 ? .006 : lerp(.03, .0018, ease((T - 25.6) / 2.6)); sun.intensity = lerp(2.6, 1.6, nk); hemi.intensity = .9; for (const l of lanterns) l.intensity = 0;
+    let fade = 0; slashM.opacity = Math.max(0, slashM.opacity - dt * 4.5); let shake = 0;
+    const show = (v: boolean) => party.forEach(c => c.a.mesh.visible = c.a.shadow.visible = v); show(T >= 6 && !(T >= 31 && T < 33.2)); if (close) close.mesh.visible = close.shadow.visible = false;
+    tower.visible = T >= 26; tClouds.forEach(c => { c.visible = T >= 26; c.position.x += dt * 1.5; });
+    const P0 = memb(party[0], T); const hy0 = H(P0.x, P0.z);
     if (T < 6) {
-      // 序: 森と滝の上を渡り、はるか遠くに雲を突く塔が霞む(上空から)
-      const k = ease(T / 6); if (wolf) wolf.mesh.visible = wolf.shadow.visible = false; hero.mesh.visible = hero.shadow.visible = false;
-      cam.position.set(lerp(-14, 2, k), lerp(40, 28, k), lerp(120, 92, k)); cam.lookAt(lerp(-30, TX, k), lerp(8, 30, k), lerp(-20, TZ, k)); tilt.uniforms.uF.value = .55; fade = 1 - ease(T / 1.2);
-      birds.forEach((b, i) => { const q = (T * .07 + i * .045) % 1; b.position.set(-40 + q * 80 + (i % 3) * 2, 30 + Math.sin(T + i) * 1.5 + (i % 2) * 2, 80 - q * 60 - i); const f = Math.sin(T * 9 + i) * .5; const pp2 = b.geometry.attributes.position as THREE.BufferAttribute; pp2.setY(0, f); pp2.setY(2, f); pp2.needsUpdate = true; b.visible = true; });
-    } else if (T < 13) {
-      // 主人公の登場: 小道を歩いてくる → 足を止め、物音に振り向く
-      birds.forEach(b => b.visible = false); hero.mesh.visible = hero.shadow.visible = true; fade = 1 - ease((T - 6) / .5);
-      const walk = cl((T - 6) / 5.2); const hz = lerp(48, 64, ease(walk) * .3 + walk * .7); const hx = pathX(hz); const hy = H(hx, hz);
-      if (T < 9.6) { const k = ease((T - 6) / 3.6); cam.position.set(hx + lerp(2.6, 3.4, k), hy + lerp(1.2, 1.6, k), hz + lerp(4.6, 5.4, k)); cam.lookAt(hx, hy + 1.2, hz); putHero(hx, hz, hy, 0, 1, 'walk'); }
-      else { const k = ease((T - 9.6) / 3.4); cam.position.set(hx - lerp(4.2, 2.2, k), hy + lerp(1.8, 1.6, k), hz - lerp(3.4, 4.6, k)); cam.lookAt(hx + .5, hy + 1.2, hz + 6);
-        if (T < 11.2) putHero(hx, hz, hy, 0, 1, walk < 1 ? 'walk' : 'idle'); else putHero(hx, hz, hy, 0, 1, 'idle'); }
-      hero.update(dt);
-      if (wolf) { const show = T > 11.2; wolf.mesh.visible = wolf.shadow.visible = show; if (show) { const k = ease((T - 11.2) / 1.8); const wz = lerp(80, 72.5, k); wolf.play(k < 1 ? 'walk' : 'idle'); wolf.update(dt); wolf.place(bx, H(bx, wz), wz, true); wolf.mesh.quaternion.copy(cam.quaternion); wolf.shadow.position.y = H(bx, wz) + .04; wolf.mat.uniforms.uEmerge.value = Math.min(1, (T - 11.2) * 2); if (once('growl')) Sfx.play('slam'); } }
-    } else if (t < 6.2) {
-      // 一: 台地での戦い(横から)
-      hero.mesh.visible = hero.shadow.visible = true; if (wolf) wolf.mesh.visible = wolf.shadow.visible = true;
-      const k = ease(t / 6.2); cam.position.set(bx + lerp(15, 12.5, k), H(bx, bz) + lerp(3.4, 2.6, k), bz + 3 + k * .6); cam.lookAt(bx, H(bx, bz) + 1.3, bz + 3);
-      let hz = bz, hy = H(bx, hz), wz = wz0; let pose = 'idle'; let roll = 0;
-      if (t > 1.1 && t < 1.5) pose = 'atk0'; else if (t >= 1.5 && t < 2.3) pose = 'atk1';
-      if (t > 1.3 && once('s1')) { slash.position.set(bx, hy + 1.2, bz + 1.6); slash.lookAt(cam.position); slash.rotateZ(.4); slashM.opacity = 1; spark(bx, hy + 1.1, wz0 - 1.2, 18); Sfx.play('hit'); }
-      if (t > 1.8 && once('s2')) { slash.position.set(bx, hy + 1.0, bz + 1.6); slash.lookAt(cam.position); slash.rotateZ(-2.2); slashM.opacity = 1; spark(bx, hy + 1, wz0 - 1.2, 24); Sfx.play('crit'); }
-      if (wolf) { let wa = 'idle'; if (t > 1.3 && t < 1.6 || t > 1.8 && t < 2.1) wa = 'rec'; if (t > 2.9 && t < 3.6) wa = 'wind'; if (t >= 3.6 && t < 4.2) { wa = 'atk'; wz = lerp(wz0, bz + 1.8, ease((t - 3.6) / .25)); } if (t >= 4.2) { wa = 'idle'; wz = lerp(bz + 1.8, wz0 - 1, ease((t - 4.2) / 1)); } wolf.play(wa); wolf.update(dt); wolf.place(bx, H(bx, wz), wz, false); wolf.mesh.quaternion.copy(cam.quaternion); wolf.shadow.position.y = H(bx, wz) + .04; wolf.mat.uniforms.uFlash.value = (t > 1.3 && t < 1.45) || (t > 1.8 && t < 1.95) ? .4 : 0; }
-      if (t >= 3.8 && once('hitme')) { spark(bx, hy + 1.2, bz + .5, 30); Sfx.play('hurt'); dust(bx, hy, bz, 14); }
-      if (t >= 3.8) { pose = t < 4.8 ? 'hurt' : 'dodge'; hz = lerp(bz, 60.3, ease((t - 3.8) / 1.1)); hy = H(bx, hz); if (t > 4.9) { hy += Math.sin((t - 4.9) * 9) * .05; } }
-      if (t > 5.3) { if (once('crum')) { Sfx.play('slam'); dust(bx, H(bx, 60), 60, 30, 3); } crumble.forEach((m, i) => { m.position.y -= dt * (4 + i) * ease((t - 5.3) / .4); m.rotation.x += dt * 3; }); hz = lerp(60.3, 58.8, ease((t - 5.3) / .9)); hy = H(bx, hz) + .2; roll = -ease((t - 5.3) / .9) * 1.2; pose = 'hurt'; }
-      putHero(bx, hz, hy, 0, 1, pose === 'idle' ? 'idle' : 'pose', pose, roll); hero.update(dt);
-    } else if (t < 10.6) {
-      // 二: 斜面を転がり落ちる(横から追う)
-      if (wolf) wolf.mesh.visible = wolf.shadow.visible = false; const k = cl((t - 6.2) / 3.6); const e = k * k * (3 - 2 * k) * .4 + k * .6; const hz = lerp(58.8, 31, e); const hx = pathX(hz) + Math.sin(k * 7) * .6; const hy = H(hx, hz) + .25 + Math.abs(Math.sin(k * 14)) * .5;
-      cam.position.set(hx + 8.5, hy + 3.4, hz + 2.5); cam.lookAt(hx, hy + .3, hz - 1.2); putHero(hx, hz, hy, 0, -1, 'pose', k < .85 ? 'hurt' : 'dodge', -k * 18); hero.update(dt); if (Math.random() < .5) dust(hx, H(hx, hz), hz, 2, 1.5); if (t > 9.6) fade = ease((t - 9.6) / .9);
-    } else if (t < 16.6) {
-      // 三: 霧の森で目を覚ます → 歩き出す
-      fade = 1 - ease((t - 10.8) / 1.4); const wake = ease((t - 12.6) / .9); const walk = cl((t - 13.6) / 3); const hz = lerp(27, 12, walk); const hx = pathX(hz); const hy = H(hx, hz) + (1 - wake) * .15;
-      if (t < 13.6) { const k = ease((t - 10.6) / 3); cam.position.set(hx - 5.5 + k * 1.2, hy + lerp(1.8, 2.4, k), hz - 6.5 + k); cam.lookAt(hx, hy + .4 + wake * .5, hz); putHero(hx, hz, hy, 0, -1, wake < .5 ? 'pose' : 'idle', 'hurt', (1 - wake) * Math.PI / 2); }
-      else { const k = ease((t - 13.6) / 3); cam.position.set(hx + lerp(-2.6, -1.6, k), hy + lerp(2.2, 2.6, k), hz + lerp(5.5, 7, k)); cam.lookAt(hx, hy + 1, hz - 2); putHero(hx, hz, hy, pathX(hz - 1) - hx, -1, 'walk'); }
-      hero.update(dt);
-    } else if (t < 22) {
-      // 四: 石橋を渡り、霧が晴れて塔が見える
-      const walk = cl((t - 16.6) / 5.4); const hz = lerp(SZ + 9, SZ - 9, walk); const hx = pathX(hz); const bk = Math.abs(hz - SZ) < 6.6 ? Math.max(0, Math.sin((hz - SZ + 6.5) / 13 * Math.PI) * 1.55 + .45 - H(hx, hz)) : 0; const hy = H(hx, hz) + bk;
-      const k = ease((t - 16.6) / 5.4); if (t < 19.2) { cam.position.set(hx + 9, hy + 2.2, SZ + 3); cam.lookAt(hx, hy + 1, hz); } else { const k2 = ease((t - 19.2) / 2.8); cam.position.set(hx + lerp(-2, -1, k2), hy + lerp(1.4, .8, k2), hz + lerp(8, 6, k2)); cam.lookAt(TX, lerp(30, 120, k2), TZ); } void k;
-      putHero(hx, hz, hy, pathX(hz - 1) - hx, -1, 'walk'); hero.update(dt);
+      // 一: 静かな森(木漏れ日・揺れる草花・光の粒)。カメラは森の奥へゆっくり進む
+      fade = 1 - ease(T / 1.4); const k = ease(T / 6); const cz = lerp(30, 14, k); const cxp = pathX(cz) + Math.sin(T * .3) * .4; cam.position.set(cxp, H(cxp, cz) + lerp(1.4, 2.2, k), cz); cam.lookAt(pathX(cz - 12) + 1.5, H(0, cz - 12) + 1.6, cz - 12); tilt.uniforms.uF.value = .5;
+    } else if (T < 12) {
+      // 二: 主人公と仲間たちの登場(こちらへ歩いてくる・目配せ)
+      for (const c of party) { const m = memb(c, T); let fx = 0, fz = 1, mode = 'walk'; if (T > 9.4 && T < 10.6 && c.id === 'coat') { fx = -1; fz = .3; } if (T > 9.8 && T < 11 && c.id === 'mage') { fx = -1; fz = 0; } if (T > 9.8 && T < 11 && c.id === 'kimono') { fx = 1; fz = 0; } if (T > 10.2 && T < 11.2 && c.id === 'base') { fx = 0; fz = -1; } put(c.a, m.x, m.z, fx, fz, mode); c.a.update(dt); }
+      const k = ease((T - 6) / 6); if (T < 9) { cam.position.set(P0.x + lerp(1.6, 2.2, k), hy0 + 1.3, P0.z + 4.2); cam.lookAt(P0.x, hy0 + 1.1, P0.z - 1); } else { cam.position.set(P0.x - 5.5, hy0 + 2.4, P0.z + 5.5); cam.lookAt(P0.x + .4, hy0 + .9, P0.z - 1.2); }
+    } else if (T < 18) {
+      // 三: 森の異変(鳥が飛び立つ・足を止めて身構える)
+      if (once('birds')) { Sfx.play('slam'); birds.forEach((b, i) => { b.userData.v = new THREE.Vector3(rnd(-3, 3), rnd(6, 10), rnd(-6, -2)); b.position.set(P0.x + rnd(6, 16), hy0 + rnd(8, 12), P0.z + rnd(-10, 2)); b.visible = true; }); }
+      birds.forEach((b, i) => { if (!b.visible) return; b.position.addScaledVector(b.userData.v, dt); const f = Math.sin(T * 14 + i) * .5; const q2 = b.geometry.attributes.position as THREE.BufferAttribute; q2.setY(0, f); q2.setY(2, f); q2.needsUpdate = true; });
+      const alert = T > 13.6; for (const c of party) { const m = memb(c, T); if (!alert) put(c.a, m.x, m.z, 0, 1, 'idle'); else if (c.id === 'base' && T > 15 && T < 16.2) put(c.a, m.x, m.z, 1, .2, 'pose', 'shout'); else put(c.a, m.x, m.z, 1, .15, 'idle'); c.a.update(dt); }
+      const k = ease((T - 12) / 6); cam.position.set(P0.x + lerp(4.5, 3.4, k), hy0 + lerp(1.6, 1.3, k), P0.z + lerp(7, 5.6, k)); cam.lookAt(P0.x + lerp(0, 2.5, k), hy0 + 1.2, P0.z - 1); if (T > 15.5) shake = .04 * (1 - ease((T - 15.5) / 2.5)); if (T > 15.5 && once('rumble')) Sfx.play('slam');
+      if (wolf && T > 17.6) { wolf.mesh.visible = wolf.shadow.visible = true; }
+    } else if (T < 25) {
+      // 四: 魔物との遭遇(剣・魔法・木の葉)
+      birds.forEach(b => b.visible = false); const wx = P0.x + wolfX(T), wz = P0.z - .4;
+      const act = (c: Ch, at: number, pose: 'atk0' | 'atk1', dur = .4) => T > at && T < at + dur ? pose : '';
+      for (const c of party) { const m = memb(c, T); let pose = ''; if (c.id === 'base') pose = act(c, 19.2, 'atk0') || act(c, 20.4, 'atk1') || act(c, 23.1, 'atk1', .5) || (T > 18.4 && T < 19.2 ? 'shout' : '') || (T > 22.2 && T < 22.6 ? 'hurt' : '');
+        if (c.id === 'knight') pose = act(c, 19.6, 'atk0') || act(c, 21, 'atk1'); if (c.id === 'coat') pose = act(c, 20, 'atk0') || act(c, 21.4, 'atk1'); if (c.id === 'noble') pose = act(c, 20.8, 'atk1');
+        if (c.id === 'mage') pose = act(c, 19.8, 'atk0', .5) || act(c, 22.6, 'atk0', .5); if (c.id === 'kimono') pose = act(c, 21.2, 'atk0', .5);
+        let mx = m.x; if (c.id === 'base' && T > 22.2 && T < 23) mx -= Math.sin((T - 22.2) / .8 * Math.PI) * .8; if (c.id === 'base' && T > 23 && T < 23.6) mx += ease((T - 23) / .3) * 1.4;
+        put(c.a, mx, m.z, 1, .1, pose ? 'pose' : 'idle', pose); c.a.update(dt); }
+      const hitAt = (k: string, at: number, x: number, z: number, big = false) => { if (T > at && once(k)) { spark(x, H(x, z) + 1.3, z, big ? 40 : 18); leaves(x, H(x, z), z, big ? 30 : 10); if (wolf) wolf.mat.uniforms.uFlash.value = 1; Sfx.play(big ? 'crit' : 'hit'); ring(x, H(x, z) + 1.3, z, big ? 0xffffff : 0xffe8a0); } };
+      const sl = (k: string, at: number, rot: number) => { if (T > at && once(k)) { slash.position.set(P0.x + 1.6, hy0 + 1.2, P0.z); slash.lookAt(cam.position); slash.rotateZ(rot); slashM.opacity = 1; } };
+      sl('s1', 19.3, .4); hitAt('h1', 19.4, wx - 1, wz); sl('s2', 20.5, -2.2); hitAt('h2', 20.6, wx - 1, wz); hitAt('hk', 19.8, wx - 1, wz); hitAt('hc', 20.2, wx - 1, wz + .5); hitAt('hn', 21, wx - 1, wz - .5);
+      const mg = memb(party[2], T), km = memb(party[3], T);
+      if (T > 20 && once('c1')) cast(new THREE.Vector3(mg.x + .6, H(mg.x, mg.z) + 1.5, mg.z), new THREE.Vector3(wx, H(wx, wz) + 1.4, wz), 0xb88aff);
+      if (T > 21.4 && once('c2')) cast(new THREE.Vector3(km.x + .6, H(km.x, km.z) + 1.5, km.z), new THREE.Vector3(wx, H(wx, wz) + 1.4, wz), 0x6ab0ff);
+      if (T > 22.8 && once('c3')) cast(new THREE.Vector3(mg.x + .6, H(mg.x, mg.z) + 1.5, mg.z), new THREE.Vector3(wx, H(wx, wz) + 1.4, wz), 0xe8d0ff, .4);
+      if (T > 22.25 && once('bite')) { spark(P0.x + .6, hy0 + 1.2, P0.z, 20); Sfx.play('hurt'); shake = .12; }
+      sl('s3', 23.15, 2.6); hitAt('h3', 23.3, wx - .8, wz, true); if (T > 23.3 && T < 23.7) shake = .1;
+      if (wolf) { let wa = 'idle'; if (T < 19) wa = 'walk'; else if (T > 21.6 && T < 22) wa = 'wind'; else if (T >= 22 && T < 22.4) wa = 'atk'; else if (T >= 22.4 && T < 23) wa = 'rec'; wolf.play(wa); wolf.update(dt); wolf.place(wx, H(wx, wz), wz, true); wolf.mesh.quaternion.copy(cam.quaternion); wolf.shadow.position.y = H(wx, wz) + .04; wolf.mat.uniforms.uFlash.value = Math.max(0, wolf.mat.uniforms.uFlash.value - dt * 6); wolf.mat.uniforms.uDissolve.value = ease((T - 23.5) / 1.2); if (T > 24.7) wolf.mesh.visible = wolf.shadow.visible = false; }
+      if (T < 20.2) { cam.position.set(P0.x + 3.6, hy0 + 1.4, P0.z + 6.2); cam.lookAt(P0.x + 3, hy0 + 1.2, P0.z - .5); } else if (T < 22.1) { cam.position.set(P0.x - 5.5, hy0 + 1.6, P0.z + 4.2); cam.lookAt(wx - 1, hy0 + 1.3, wz); } else { const k = ease((T - 22.1) / 2.9); cam.position.set(P0.x + 2.4 + k * .6, hy0 + lerp(1.1, 1.6, k), P0.z + lerp(5.2, 6.4, k)); cam.lookAt(P0.x + 2.4, hy0 + 1.2, P0.z); }
+    } else if (T < 31) {
+      // 五: 塔の初登場(主人公の後ろ姿から上昇し、木々の向こうに巨大な塔が現れる)
+      if (wolf) wolf.mesh.visible = wolf.shadow.visible = false; const k = cl((T - 25) / 6); const walk = cl((T - 25.6) / 2.4);
+      for (const c of party) { const m = memb(c, T); const z = m.z - walk * 2.4; put(c.a, pathX(z) + c.dx, z, 0, -1, walk > 0 && walk < 1 ? 'walk' : 'idle'); c.a.update(dt); }
+      const up = ease((k - .2) / .8); const cz = P0.z + lerp(4.5, -6, up); cam.position.set(P0.x - .4, hy0 + lerp(1.7, 34, up), cz); cam.lookAt(TX, lerp(hy0 + 1.8, 120, ease((k - .25) / .75)), lerp(P0.z - 20, TZ, ease(k * 1.4)));
+      if (T > 27 && once('swell')) Sfx.play('unlock'); tilt.uniforms.uF.value = lerp(.48, .55, up);
+    } else if (T < 36) {
+      // 六: 主人公の表情 → 仲間が並び、塔へ向かう
+      if (T < 33.2 && close) { const hx = P0.x, hz = P0.z - 2.4; close.mesh.visible = true; cam.position.set(hx + 1.25, hy0 + 1.62, hz + .55); cam.lookAt(hx - .2, hy0 + 1.55, hz - .6); close.play(T > 32.1 && T < 32.3 ? 'blink' : 'close'); close.update(dt); close.place(hx, H(hx, hz), hz, true); close.mesh.quaternion.copy(cam.quaternion); close.shadow.visible = false; tilt.uniforms.uF.value = .55; }
+      else { const k = cl((T - 33.2) / 2.8); const LINE = [0, -1.4, 1.4, -2.8, 2.8, -4.2]; party.forEach((c, i) => { const z = P0.z - 2.4 - k * 4; const x = pathX(z) + LINE[[0, 2, 1, 3, 4, 5][i]] * .9; put(c.a, x, z, 0, -1, 'walk'); c.a.update(dt); });
+        cam.position.set(P0.x - .5, hy0 + 2.2, P0.z - 2.4 - k * 4 + 6.5); cam.lookAt(TX, hy0 + 30, TZ); tilt.uniforms.uF.value = .62; }
     } else {
-      // 五: 扉が開き、中の灯りと階段が見える → 入っていく
-      const DZ = TZ + pz1; const walk1 = cl((t - 22) / 2.4), walk2 = cl((t - 25) / 2.6); let hz = lerp(DZ + 12, DZ + 4, ease(walk1)); if (t > 25) hz = lerp(DZ + 4, DZ - 3.5, walk2); const hx = TX; let hy = H(hx, hz); if (hz < DZ - .5) hy = tower.position.y + Math.max(0, (DZ - 1.2 - hz) / .6) * .32;
-      const k = ease((t - 22) / 6); cam.position.set(TX + lerp(-3, -.6, k), tower.position.y + lerp(2.8, 3.4, k), DZ + lerp(20, 12.5, k)); cam.lookAt(TX, tower.position.y + lerp(4.5, 3.8, k), DZ - 2);
-      if (t < 24.4) putHero(hx, hz, hy, 0, -1, t < 22 + 2.3 ? 'walk' : 'idle'); else if (t < 25) putHero(hx, hz, hy, 0, -1, 'idle'); else putHero(hx, hz, hy, 0, -1, 'walk');
-      hero.mat.uniforms.uOpacity.value = 1 - ease((t - 26.6) / 1); hero.update(dt);
-      const op = ease((t - 23) / 2.2); doorL.rotation.y = -op * 1.5; doorR.rotation.y = op * 1.5; (inGlow.material as THREE.ShaderMaterial).uniforms.uA.value = op * 1.3; inLamp.intensity = op * 60; if (t > 23 && once('door')) Sfx.play('door');
+      // 七: 塔を背にタイトル
+      const k = cl((T - 36) / 4.5); party.forEach((c, i) => { const LINE = [0, -1.4, 1.4, -2.8, 2.8, -4.2]; const z = P0.z - 6.4 - k * 3; const x = pathX(z) + LINE[[0, 2, 1, 3, 4, 5][i]] * .9; put(c.a, x, z, 0, -1, 'walk'); c.a.update(dt); });
+      cam.position.set(P0.x - 1, hy0 + lerp(3, 5, k), P0.z + 3 - k * 2); cam.lookAt(TX, lerp(70, 110, k), TZ); tilt.uniforms.uF.value = .7;
+      if (once('title')) { const tt = document.createElement('div'); tt.className = 'ititle sky'; tt.innerHTML = `<span class="jp">ひまつぶしの塔<em>2</em></span>`; wrap.appendChild(tt); Sfx.play('unlock'); }
     }
-    // 粒子
-    for (let i = 0; i < NP; i++) { pp[i * 3] += .02 + Math.sin(t + i) * .01; pp[i * 3 + 1] += Math.sin(t * .7 + i) * .004; if (pp[i * 3] > 30) pp[i * 3] = -30; } pg.attributes.position.needsUpdate = true;
-    for (let i = 0; i < DN; i++) { if (dv[i * 4 + 3] <= 0) { dp[i * 3 + 1] = -999; continue; } dv[i * 4 + 3] -= dt; dp[i * 3] += dv[i * 4] * dt; dp[i * 3 + 1] += dv[i * 4 + 1] * dt; dp[i * 3 + 2] += dv[i * 4 + 2] * dt; dv[i * 4 + 1] -= dt * 2; } dg3.attributes.position.needsUpdate = true;
+    if (shake) { cam.position.x += (Math.random() - .5) * shake * 2; cam.position.y += (Math.random() - .5) * shake * 2; }
+    // 光弾・輪・粒
+    for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; const q = cl(o.t / o.T); o.s.position.lerpVectors(o.a, o.b, q); o.s.position.y += Math.sin(q * Math.PI) * 1.2; if (q >= 1) { if (!o.hit) { ring(o.b.x, o.b.y, o.b.z, o.col); spark(o.b.x, o.b.y, o.b.z, 16); leaves(o.b.x, o.b.y - 1.2, o.b.z, 8); Sfx.play('zap'); if (wolf) wolf.mat.uniforms.uFlash.value = 1; } scene.remove(o.s); orbs.splice(i, 1); } }
+    for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; r.m.scale.setScalar(1 + r.t * 6); (r.m.material as THREE.MeshBasicMaterial).opacity = 1 - r.t / .5; if (r.t > .5) { scene.remove(r.m); rings.splice(i, 1); } }
+    for (let i = 0; i < NP; i++) { pp[i * 3] += .015 + Math.sin(T + i) * .01; pp[i * 3 + 1] += Math.sin(T * .7 + i) * .004; if (pp[i * 3] > 30) pp[i * 3] = -30; } pg.attributes.position.needsUpdate = true;
+    for (let i = 0; i < LN; i++) { if (lv[i * 4 + 3] <= 0) { lp[i * 3 + 1] = -999; continue; } lv[i * 4 + 3] -= dt; lp[i * 3] += lv[i * 4] * dt; lp[i * 3 + 1] += lv[i * 4 + 1] * dt; lp[i * 3 + 2] += lv[i * 4 + 2] * dt; lv[i * 4 + 1] -= dt * 6; lv[i * 4] *= .98; } lg.attributes.position.needsUpdate = true;
     for (let i = 0; i < SN; i++) { if (sv[i * 4 + 3] <= 0) { spp[i * 3 + 1] = -999; continue; } sv[i * 4 + 3] -= dt; spp[i * 3] += sv[i * 4] * dt; spp[i * 3 + 1] += sv[i * 4 + 1] * dt; spp[i * 3 + 2] += sv[i * 4 + 2] * dt; sv[i * 4 + 1] -= dt * 12; } sg.attributes.position.needsUpdate = true;
     fadeEl.style.opacity = String(fade);
     comp.render();
     const li = lines.findIndex(([a, b]) => T >= a && T < b); if (li !== lastLine) { lastLine = li; tx.classList.remove('on'); if (li >= 0) setTimeout(() => { tx.textContent = lines[li][2]; tx.classList.add('on'); }, 120); }
-    if (T > 35.4 && !wrap.querySelector('.ititle')) { const tt = document.createElement('div'); tt.className = 'ititle'; tt.innerHTML = `<span class="jp">ひまつぶしの塔</span><span class="two">2</span>`; wrap.appendChild(tt); wrap.classList.add('white'); Sfx.play('unlock'); }
-    if (T > 40.5) { end(); return; } raf = requestAnimationFrame(frame); };
+    if (T > 40.6) { end(); return; } raf = requestAnimationFrame(frame); };
   raf = requestAnimationFrame(frame); }); }

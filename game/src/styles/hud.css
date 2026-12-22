@@ -389,3 +389,9 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .setx .panel *{max-width:100%;box-sizing:border-box}.setx input[type=range]{min-width:0}
 .intro .ifade{position:absolute;inset:0;background:#000;opacity:0;z-index:1;pointer-events:none}
 .hud .sp .wsp{margin-left:12px;padding-left:12px;border-left:1px solid rgba(255,255,255,.15)}.hud .sp .wsp b{color:#9ae8ff}
+/* オープニングのタイトル(塔を背に) */
+.intro .ititle.sky{align-content:start;padding-top:14vh;animation:ititle2 4.6s cubic-bezier(.2,.8,.2,1) both}
+.intro .ititle.sky .jp{color:#fffaf0;font-size:clamp(40px,7.4vw,92px);letter-spacing:.18em;text-shadow:0 0 30px rgba(120,160,255,.9),0 0 60px rgba(255,220,160,.6),0 4px 0 rgba(20,30,70,.8)}
+.intro .ititle.sky .jp em{font-style:normal;color:#ffd27a;margin-left:.2em;font-size:1.15em;text-shadow:0 0 30px #f90,0 4px 0 #5a2a08}
+@keyframes ititle2{0%{opacity:0;transform:scale(1.25);filter:blur(12px)}35%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:1;transform:scale(1.03)}}
+.intro .ititle.sky .jp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:800}

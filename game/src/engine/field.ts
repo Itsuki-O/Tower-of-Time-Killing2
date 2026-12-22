@@ -170,7 +170,7 @@ export function heavyDoor(room: Room, x: number, z: number, w: number, h: number
     const t2 = ot - .3; let e: number;
     if (t2 < .12) e = Math.sin(t2 / .12 * Math.PI) * .025; else { if (stage === 2) { stage = 3; Sfx.play('creak'); hk?.shake?.(.15); } const k = Math.min(1, (t2 - .12) / .8); e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
     setOpen(e); sL.intensity = Math.max(0, sL.intensity - dt * 20);
-    (leak.material as THREE.MeshBasicMaterial).opacity = Math.min(1, e * 6) * (1 - e * .4); leak.scale.x = 1 + e * (w / .6 - 1) * .9; (fan.material as THREE.MeshBasicMaterial).opacity = e * .32; L.intensity = e * 22;
+    (leak.material as THREE.MeshBasicMaterial).opacity = Math.min(1, e * 6) * (1 - e * .4) * .55; leak.scale.x = 1 + e * (w / .6 - 1) * .9; (fan.material as THREE.MeshBasicMaterial).opacity = e * .32; L.intensity = e * 9;
     if (Math.random() < .5 && e > .02 && e < .9) hk?.dust?.(x + (Math.random() - .5) * w, Math.random() * .6, z + .2);
     if (e >= 1 && stage === 3) { stage = 4; Sfx.play('thud'); hk?.shake?.(.2); state = 'open'; hk?.done?.(); } });
   return { group: g,

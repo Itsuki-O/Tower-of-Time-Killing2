@@ -134,7 +134,7 @@ export class World {
     return { set: (x: number, z: number, flip: boolean, moving: boolean) => { if (sw > 0) sw -= 1 / 60; else A.play(w.id + '|' + (moving ? 'walk_s' : 'idle_s')); A.update(1 / 60); A.place(x, 0, z, flip); }, swing: () => { sw = .3; A.play(w.id + '|' + w.steps[0].anim + '_s', false, true); A.speed = 2; }, dispose: () => A.dispose() }; }
   dmgScale() { return 1 + (this.floor - 1) * .09; }
   collide(ox: number, oz: number, nx: number, nz: number, r: number): [number, number] {
-    const R = this.room; nx = Math.max(R.x0 + r, Math.min(R.x1 - r, nx)); nz = Math.max(R.z0 + r, Math.min(R.z1 - r + (R.door?.open ? 0 : 0), nz));
+    const R = this.room; nx = Math.max(R.x0 + r, Math.min(R.x1 - r, nx)); nz = Math.max(R.z0 + r + .7, Math.min(R.z1 - r, nz)); // 奥の壁ぎわは、後ろへ傾いた絵が壁に埋まらないよう少し手前で止める
     for (const c of R.cols) { if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) { const okx = !(ox > c.x0 - r && ox < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r); const okz = !(nx > c.x0 - r && nx < c.x1 + r && oz > c.z0 - r && oz < c.z1 + r); if (okx) nz = oz; else if (okz) nx = ox; else { // もともと箱の中にいた(突進・ノックバック等)→ いちばん近い辺へ押し出す
         const a = nx - (c.x0 - r), b = (c.x1 + r) - nx, cc = nz - (c.z0 - r), d = (c.z1 + r) - nz; const m = Math.min(a, b, cc, d); if (m === a) nx = c.x0 - r - .001; else if (m === b) nx = c.x1 + r + .001; else if (m === cc) nz = c.z0 - r - .001; else nz = c.z1 + r + .001; } } }
     const C = (R as any).circle; if (C) { const dx = nx - C.cx, dz = nz - C.cz, d = Math.hypot(dx, dz), m = C.r - r - .3; if (d > m) { nx = C.cx + dx / d * m; nz = C.cz + dz / d * m; } }

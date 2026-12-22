@@ -14,6 +14,7 @@ import { Actor } from '../engine/sprite';
 import { dummySheet } from '../engine/paint';
 import { UI } from '../ui/ui';
 import { openPerks } from '../ui/buildui';
+import { roll as rollPick, showPick } from '../ui/pick';
 import { Party } from './companion';
 import { roll, revealPet } from '../ui/gacha';
 import { Tutorial } from './tutorial';
@@ -144,7 +145,7 @@ export class Game {
     const M = Save.d.mem; this.W.memory = { dodges: 0, hits: 0, dodgeRate: M.dodge * .6, ranged: false, far: M.far * .3, near: M.near * .3 };
     this.paused = true; await revealPet(pid); this.paused = false;
     await this.ui.wipe(async () => { this.mode = 'tower'; this.setPet(p); this.party.spawn(Party.ids()); await this.buildTowerRoom(); });
-    this.floorBanner(); }
+    this.floorBanner(); setTimeout(() => this.maybePick(), 1600); }
   floorBanner() { const B = this.biomeOf(this.run.floor); const k = this.run.kind; const t = k === 'basement' ? `地下${this.run.floor}層` : k === 'endless' ? `果てなき${this.run.floor}層` : this.run.floor > 100 ? '屋上' : `第${this.run.floor}層`; this.ui.banner(t, B.name); }
   setPet(p: PetDef | null) { this.pet = p; if (this.petA) { this.petA.dispose(); this.petA = null; } }
   isGuardRoom() { return this.run.room === this.run.rooms - 1; }
@@ -260,12 +261,14 @@ export class Game {
     const L = new THREE.PointLight(0xffe8b0, 0, 12, 1.4); L.position.set(0, 3, -1); g.add(L); g.position.set(x, 0, z); R.group.add(g); this.fx.shock(x, z, 4, 0xffe8b0); this.R.shake = .4; Sfx.play('door');
     let t = 0; R.anim.push((tt, dt) => { t += dt; steps.forEach((st, i) => { const k = Math.min(1, Math.max(0, (t - i * .12) / .5)); st.position.y = -1 - i * .3 + (st.userData.ty + 1 + i * .3) * (1 - Math.pow(1 - k, 3)); }); (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(.25, t * .2) * (.8 + .2 * Math.sin(tt * 3)); L.intensity = Math.min(14, t * 10); if (Math.random() < .4) this.fx.p.emit({ x: (Math.random() - .5) * 2.6, y: .2, z: z - Math.random() * 4, vy: 2, c: new THREE.Color(0xfff0c0), s: .15, life: 1 }); });
     R.cols.push({ x0: -1.4, x1: 1.4, z0: z - 4.8, z1: z - .6 }); this.stairs = { x, z: z + .4, ready: true }; this.ui.toast('上へ続く階段が現れた'); }
+  // 強化をひとつ選ぶ(挑戦の始め・部屋を片付けたあと)
+  maybePick() { if (this.mode !== 'tower' || this.busy || this.paused || this.treeOpen || this.ui.modal || this.W.bossT.on || this.W.hero.state === 'dead' || document.querySelector('.dialog,.dlg,.perks,.tree,.pickm,.summon')) return; const w = this.W.hero.w.id; const list = rollPick(w); if (!list.length) return; this.paused = true; showPick(w, list, { onDone: () => { this.paused = false; }, onTree: () => { this.paused = false; this.openStar(); } }); }
   roomClear() {
     if (this.cleared) return; this.cleared = true; this.party.roomClear(); const H = this.W.hero; if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
     if (this.mode === 'tower' && Build.hasTag(H.w.id, 'roomSp') && Math.random() < .2) { Build.addC(1); this.ui.spGain(1, 0); }
     if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; this.gainXp(bonus, 0); H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `経験 +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
     if (this.pet?.id === 'kogane' && this.petBranch === 1) { H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .1)); this.fx.sparks(H.x, 1.2, H.z, 0x9aff9a, 12, 3); }
-    this.openDoor();
+    this.openDoor(); if (this.mode === 'tower') setTimeout(() => this.maybePick(), 900);
   }
   // 次の部屋へ: 扉の奥へ歩いて消える → 次の部屋の手前から歩いて入る / 次の層へ: 階段をのぼる演出
   async nextRoom(byStairs = false) {

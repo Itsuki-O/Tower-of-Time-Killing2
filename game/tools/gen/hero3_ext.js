@@ -168,4 +168,43 @@ function hero3Model(P){const B=builder();const {e,seg}=B;const w=P.w||'sword';
  return B.S;}
 function lerpv(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
 const _hm3=heroModel;heroModel=function(P){if(!HERO3)return _hm3(P);return hero3Model(P);};
+
+
+// ===== 塔で見つかる武器(15種+英雄剣) =====
+Object.assign(PAL,{h3gold2:[0x6a4808,0xa87818,0xe0aa30,0xffd870,0xfff6c8],h3blue:[0x10204a,0x1c3a7a,0x2c5ab0,0x4a80d8,0x80b0ff],h3jade:[0x0a3a2a,0x145a40,0x208a60,0x40b080,0x80e0b0],h3hero:[0x8a7a40,0xc8b870,0xf0e8b0,0xfffbe0,0xffffff],h3rose:[0x5a0a2a,0x8a1a44,0xc02a5a,0xe85a80,0xffa0b8]});
+const CP=(a)=>JSON.parse(JSON.stringify(a));
+MOT.katana=[CP(MOT.sword[1]),CP(MOT.sword[0]),CP(MOT.sword[2]),[K([-4,24,2],[-.2,-.3,-.9],{tw:-.6,cr:4}),K([-4,24,2],[-.25,-.3,-.9],{tw:-.65,cr:5}),K([8,30,12],[.9,0,.4],{tw:.5,ln:6,st:8,cr:2}),K([10,32,4],[.8,.2,-.4],{tw:.55,ln:5,st:8,cr:1})]];
+MOT.axe=CP(MOT.hammer);MOT.scythe=CP(MOT.hammer).map(s=>s.map(k=>Object.assign(k,{two:9})));MOT.scythe[0]=CP(MOT.spear[2]);MOT.scythe[1]=CP(MOT.spear[2]).reverse();
+MOT.whip=CP(MOT.brush).map(s=>s.map(k=>{delete k.two;return k;}));MOT.fist=CP(MOT.dagger);MOT.fist[3]=[K([3,22,8],[0,1,0],{cr:4,L:[-6,30,6]}),K([3,20,8],[0,1,0],{cr:5,L:[-6,30,6]}),K([3,48,9],[0,1,0],{ln:2,lift:4,L:[-6,32,4]}),K([4,40,6],[0,1,0],{lift:2,L:[-6,30,4]})];
+MOT.chakram=CP(MOT.sword);MOT.boomerang=CP(MOT.sword);MOT.tome=CP(MOT.staff);MOT.bell=CP(MOT.staff);MOT.fan=CP(MOT.brush).map(s=>s.map(k=>{delete k.two;return k;}));
+MOT.gunlance=CP(MOT.spear);MOT.umbrella=CP(MOT.spear);MOT.kusari=CP(MOT.dagger);MOT.shield=CP(MOT.gadget);MOT.harp=CP(MOT.bow);MOT.hero=CP(MOT.sword);
+Object.assign(HOLD,{katana:{R:[-3,25,3],d:[-.2,-.35,-.9]},axe:{R:[7,31,3],d:[.15,.45,-.88]},scythe:{R:[8,24,3],d:[.08,.97,.2]},whip:{R:[8.5,22,4],d:[.2,-.7,.6]},fist:{R:[7,28,6],d:[0,0,1],L:[-7,28,6]},
+ chakram:{R:[8.5,24,4],d:[0,1,0]},boomerang:{R:[8.5,24,4],d:[0,1,0]},tome:{R:[8.5,24,3],d:[0,.98,.15],L:[-6,28,7]},bell:{R:[8.5,24,3],d:[.05,.98,.15]},fan:{R:[8.5,26,5],d:[.1,.8,.5]},gunlance:{R:[8,24,3],d:[.08,.97,.2]},
+ umbrella:{R:[8,24,3],d:[.1,.97,.1]},kusari:{R:[8,22,4],d:[.1,-.2,.97],L:[-8,22,4],dL:[-.1,-.2,.97]},shield:{R:[7.5,25,6],d:[0,.2,1],L:[3,22,7]},harp:{L:[-8.5,25,5],R:[-2,27,6]},hero:{R:[8.5,21,4],d:[.15,-.55,.82]}});
+const _w0=h3weapon;h3weapon=function(B,w,R,d,L,dL,k){const {e,seg}=B;d=d||[0,0,1];const up=Math.abs(d[1])>0.9?[1,0,0]:[0,1,0];const cr=nz(cx3(d,up));
+ if(w==='katana'){seg(ad(R,d,-3.5),ad(R,d,1.5),1.0,1.0,'h3ink','wpn',0,(n,p)=>Math.sin((p?p[1]+p[2]:0)*2.4)>0.4?'h3gold2':null);B.e(ad(R,d,2),[2.2,0.6,2.2],'gold','wpn');seg(ad(R,d,2.6),ad(ad(R,d,25),cr,-1.2),1.3,0.35,'h3steel','wpn',0,(n)=>dt3(n,cr)<-0.4?{s:0.2}:null);return;}
+ if(w==='axe'){seg(ad(R,d,-3),ad(R,d,22),1.2,1.1,'h3wood','wpn');const hd=ad(R,d,20);B.obox(ad(hd,cr,3.2),cr,d,[3.4,4.8,0.9],0.6,'h3steel','wpn',(n)=>Math.abs(dt3(n,d))>0.85?{s:0.25}:null);e(hd,[1.6,1.6,1.6],'gold','wpn');return;}
+ if(w==='scythe'){seg(ad(R,d,-14),ad(R,d,24),1.0,1.0,'h3ink','wpn');const top=ad(R,d,24);const p1=ad(ad(top,cr,-6),d,1.5),p2=ad(ad(top,cr,-12),d,-2.5);seg(top,p1,1.6,1.2,'h3steel','wpn');seg(p1,p2,1.2,0.2,'h3steel','wpn');e(top,1.6,'jewel','wpn');return;}
+ if(w==='whip'){seg(ad(R,d,-2),ad(R,d,3),1.0,1.0,'h3belt','wpn');let p=ad(R,d,3);const ext=(k.ink||P_ATK)?1:0.45;for(let i=0;i<12;i++){const q=ad(ad(p,d,2.4*ext+0.6),[0,-1,0],ext<1?1.2:0.15*i*0.3);seg(p,q,0.7-i*0.04,0.66-i*0.04,'h3belt','wpn');p=q;}return;}
+ if(w==='fist'){for(const h of [R,L]){e(h,[2.9,2.6,2.9],'h3belt','wpn',(n)=>n[2]>0.5?'h3steel':null);e(ad(h,[0,1.6,0]),[2.6,0.7,2.6],'gold','wpn');}return;}
+ if(w==='chakram'||w==='boomerang'){const c=ad(R,d,3);if(w==='chakram'){for(let i=0;i<14;i++){const a=i/14*Math.PI*2,b=(i+1)/14*Math.PI*2;const pa=ad(ad(c,cr,Math.cos(a)*4.5),d,Math.sin(a)*4.5),pb=ad(ad(c,cr,Math.cos(b)*4.5),d,Math.sin(b)*4.5);seg(pa,pb,0.8,0.8,'h3steel','wpn');}e(c,[1.2,1.2,1.2],'h3blue','wpn');}
+   else{seg(ad(c,cr,-5),c,1.3,1.4,'h3wood','wpn');seg(c,ad(ad(c,d,4.5),cr,2),1.4,1.1,'h3wood','wpn');e(c,1.4,'gold','wpn');}return;}
+ if(w==='tome'){const b=L||ad(R,[0,0,0],1);B.obox(ad(b,[0,1,2]),[1,0,0],[0,0.4,-1],[4.5,0.9,5.6],0.4,'h3blue','wpn',(n)=>Math.abs(n[0])>0.9?'gold':null);B.obox(ad(b,[0,1.9,2]),[1,0,0],[0,0.4,-1],[4.1,0.6,5.2],0.2,'h3tunic','wpn');if(k.glow)e(ad(R,d,4),3,'gold','wpn',()=>[0xb0d8ff,0.7]);e(ad(R,[0,0,0]),1.4,'h3blue','wpn',()=>[0x9ad0ff,1]);return;}
+ if(w==='bell'){seg(ad(R,d,-15),ad(R,d,18),1.0,1.0,'h3lacq','wpn');const top=ad(R,d,19);for(const a of [-1,0,1]){const b=ad(ad(top,cr,a*3),d,-Math.abs(a)*1.5);seg(top,b,0.3,0.3,'gold','wpn');e(ad(b,d,-1.5),2.1,'gold','wpn',(n)=>n[1]<-0.5?{s:-0.3}:null);}if(k.glow)e(top,4.6,'gold','wpn',()=>[0xfff0a0,0.5]);return;}
+ if(w==='fan'){seg(ad(R,d,-2),ad(R,d,2),0.9,0.9,'h3ink','wpn');for(let i=0;i<9;i++){const a=-0.9+i*0.225;const dir=nz(ad(sc3(d,Math.cos(a)),cr,Math.sin(a)));seg(ad(R,d,1),ad(R,dir,14),0.5,1.6,i%2?'h3jade':'h3tunic','wpn');}return;}
+ if(w==='gunlance'){seg(ad(R,d,-6),ad(R,d,26),1.6,1.4,'h3steel','wpn',0,(n)=>Math.abs(dt3(n,cr))<0.3?{s:-0.15}:null);B.obox(ad(R,d,-2),cr,d,[2.6,3,5],0.8,'h3belt','wpn');seg(ad(R,d,26),ad(R,d,32),1.8,0.2,'h3steel','wpn');e(ad(R,d,24),[2.1,2.1,1],'gold','wpn');if(k.fire){e(ad(R,d,34),[3.4,3.4,3.4],'gold','wpn',()=>[0xffe0a0,1]);}return;}
+ if(w==='umbrella'){seg(ad(R,d,-6),ad(R,d,22),0.7,0.7,'h3wood','wpn');const open=!!k.glow||(k.spin!==undefined);B.cone(ad(R,d,22),ad(R,d,open?16:10),open?1:1,open?11:3,'h3rose','wpn',(n,p)=>Math.sin(Math.atan2(n[0],n[2])*8)>0.8?{s:-0.2}:null,0.2);return;}
+ if(w==='kusari'){seg(ad(R,d,-2),ad(R,d,4),0.9,0.9,'h3wood','wpn');const t=ad(R,d,4);seg(t,ad(ad(t,cr,-4),d,1),0.9,0.2,'h3steel','wpn');const hL=L||R;for(let i=0;i<6;i++){e(lerpv(R,hL,i/6),0.5,'h3steel','wpn');}e(ad(hL,[0,-3,0]),1.4,'h3steel','wpn');return;}
+ if(w==='shield'){B.obox(ad(R,d,2),cr,[0,1,0],[7,10,1.2],1.2,'h3blue','wpn',(n)=>Math.abs(n[1])>0.8||Math.abs(dt3(n,cr))>0.85?'gold':(Math.abs(n[1])<0.12?'h3steel':null));e(ad(R,d,3.4),[2,2,0.8],'gold','wpn');return;}
+ if(w==='harp'){const g=L;for(let i=0;i<10;i++){const a=i/10*Math.PI*1.2-0.2,b=(i+1)/10*Math.PI*1.2-0.2;seg(ad(g,[Math.cos(a)*-4,8+Math.sin(a)*8,2]),ad(g,[Math.cos(b)*-4,8+Math.sin(b)*8,2]),0.9,0.9,'gold','wpn');}seg(g,ad(g,[0,16,2]),0.9,0.9,'gold','wpn');for(let i=0;i<4;i++)seg(ad(g,[-1-i,2+i,2]),ad(g,[-1-i,13-i,2]),0.2,0.2,'h3tunic','wpn');return;}
+ if(w==='hero'){seg(ad(R,d,-3.5),ad(R,d,1.6),1.2,1.2,'h3blue','wpn');e(ad(R,d,-4.4),1.6,'gold','wpn');seg(ad(ad(R,d,2.2),cr,-5.6),ad(ad(R,d,2.2),cr,5.6),1.3,1.0,'gold','wpn');e(ad(R,d,2.2),1.7,'jewel','wpn',()=>[0x9ae8ff,1]);
+   seg(ad(R,d,3),ad(R,d,27),2.4,0.6,'h3hero','wpn',0,(n)=>Math.abs(dt3(n,cr))<0.2?[0xfff6d0,0.6]:null);e(ad(R,d,15),[3.6,13,3.6],'gold','wpn',()=>[0xfff0a0,0.25]);return;}
+ return _w0(B,w,R,d,L,dL,k);};
+var P_ATK=false;const _m3=hero3Model;hero3Model=function(P){P_ATK=P.t==='atk';return _m3(P);};
 globalThis.MOT3=MOT;
+// 元英雄(屋上のボス): 銀の髪・黒鉄の鎧・破れた外套・ひびの入った額冠
+var EXHERO=false;const _m4=hero3Model;hero3Model=function(P){const S=_m4(P);if(!EXHERO)return S;const B=builder();B.S=S;const {e,seg}=B;const Y=0;
+ for(const s of [-1,1]){e([s*7.4,37,0],[3.6,2.6,3.8],'h3vest','pauldron',(n)=>n[1]>0.6?'gold':{s:0.1});e([s*7.8,35.4,0],[3.4,1.2,3.6],'h3steel','pauldron');}
+ for(let i=0;i<9;i++){const a=(i-4)*0.32;e([Math.sin(a)*8.2,52.6+Math.cos(a)*0.6,1.2+Math.cos(a)*7.4],[1.1,0.9,1.1],'gold','circlet');}e([0,53.2,9],[1.2,1.6,0.8],'jewel','circlet',()=>[0x9ae8ff,1]);
+ return B.S;};
+globalThis.setEx=function(){Object.assign(PAL,{h3hair:[0x6a6e80,0x9aa0b8,0xc8ccdc,0xe8ecf6,0xffffff],h3vest:[0x0a0c16,0x161a2a,0x242a40,0x363e5a,0x4e587a],h3cape:[0x10081e,0x1e1036,0x2e1a52,0x46287a,0x6a40a8],h3tunic:[0x3a3a48,0x5a5a6a,0x7a7a8c,0x9a9aaa,0xc0c0cc],h3pants:[0x08080c,0x12121a,0x1e1e2a,0x2a2a3a,0x3a3a50]});EXHERO=true;};

@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { Sheet } from './assets';
 export const PX = 1 / 24; // 1ドット=1/24m
 const VS = `varying vec2 vUv;varying float vY;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.0);vY=position.y;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const FS = `uniform sampler2D map;uniform vec4 uRect;uniform float uFlip,uFlash,uOpacity,uDissolve,uEmerge,uLight,uH;uniform vec3 uFlashCol,uEdgeCol,uTint;varying vec2 vUv;varying float vY;
+const FS = `uniform sampler2D map;uniform vec4 uRect;uniform float uFlip,uFlash,uOpacity,uDissolve,uEmerge,uLight,uH;uniform vec3 uFlashCol,uEdgeCol,uTint;uniform vec4 uHue;varying vec2 vUv;varying float vY;
+vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}
+vec3 hsv2rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(1.,2./3.,1./3.))*6.-3.);return c.z*mix(vec3(1.),clamp(p-1.,0.,1.),c.y);}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 uv=vUv;if(uFlip>0.5)uv.x=1.0-uv.x;vec4 c=texture2D(map,vec2(uRect.x+uv.x*uRect.z,uRect.y+uv.y*uRect.w));if(c.a<0.5)discard;
- vec3 col=c.rgb*uLight*uTint;col=mix(col,uFlashCol,uFlash);
+ vec3 base=c.rgb;if(uHue.w>0.5){vec3 h=rgb2hsv(base);if(uHue.w>1.5){float keep=smoothstep(0.05,0.25,h.y);h.x=mix(h.x,uHue.x,keep);h.y=min(1.,mix(h.y,max(h.y,0.35),keep)*uHue.y);}else{h.x=fract(h.x+uHue.x);h.y=min(1.,h.y*uHue.y);}h.z*=uHue.z;base=hsv2rgb(h);}
+ vec3 col=base*uLight*uTint;col=mix(col,uFlashCol,uFlash);
  float n=vn(vUv*vec2(18.0,26.0));
  if(uDissolve>0.0){float t=n*0.85+vUv.y*0.15;if(t<uDissolve)discard;float e=smoothstep(uDissolve+0.08,uDissolve,t);col=mix(col,uEdgeCol*2.2,e);}
  if(uEmerge<1.0){float lim=uEmerge*1.15-0.08+n*0.08;if(vUv.y>lim)discard;float e=smoothstep(lim-0.12,lim,vUv.y);col=mix(col,vec3(0.75,0.45,1.0)*1.8,e);col=mix(col,vec3(0.35,0.15,0.6),(1.0-uEmerge)*0.5);}
@@ -18,7 +21,7 @@ export class Actor {
     this.sheet = sheet; this.scale = scale; this.anims = anims || (sheet.anims as any) || {};
     const w = sheet.cw * PX * scale, h = sheet.ch * PX * scale;
     const g = sheet.rects ? new THREE.PlaneGeometry(1, 1) : new THREE.PlaneGeometry(w, h); if (!sheet.rects) g.translate(0, h / 2 - (sheet.ch - sheet.ground) * PX * scale, 0);
-    this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: sheet.tex }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlip: { value: 0 }, uFlash: { value: 0 }, uOpacity: { value: 1 }, uDissolve: { value: 0 }, uEmerge: { value: 1 }, uLight: { value: 1 }, uH: { value: h }, uFlashCol: { value: new THREE.Color(1, 1, 1) }, uEdgeCol: { value: new THREE.Color(1, .6, .2) }, uTint: { value: new THREE.Color(1, 1, 1) } }, vertexShader: VS, fragmentShader: FS, transparent: true });
+    this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: sheet.tex }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlip: { value: 0 }, uFlash: { value: 0 }, uOpacity: { value: 1 }, uDissolve: { value: 0 }, uEmerge: { value: 1 }, uLight: { value: 1 }, uH: { value: h }, uFlashCol: { value: new THREE.Color(1, 1, 1) }, uEdgeCol: { value: new THREE.Color(1, .6, .2) }, uTint: { value: new THREE.Color(1, 1, 1) }, uHue: { value: new THREE.Vector4(0, 1, 1, 0) } }, vertexShader: VS, fragmentShader: FS, transparent: true });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.rotation.x = -0.3; this.mesh.renderOrder = 3;
     const sw = sheet.rects ? .62 * scale : Math.max(.35, sheet.cw * PX * scale * .32);
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false }));

@@ -1,25 +1,29 @@
 import * as THREE from 'three';
+import { setRock } from './solid';
 import { pilaster } from './props';
 import { Assets } from './assets';
 import { VS, PORTAL_FS } from './shaders';
 import { Sfx } from './audio';
 import { rayTex } from './paintkit';
+import { Platform } from '../platform';
 export interface AABB { x0: number; x1: number; z0: number; z1: number; }
 export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; spare?: THREE.PointLight[]; door?: { x: number; z: number; open: boolean; heavy?: HeavyDoor; mesh?: THREE.Object3D; mat?: THREE.ShaderMaterial }; }
 export type FieldSet = string;
 // 焼いた床テクスチャは x:-32..32, z:-22..10 の範囲(1m=32px)
 export function worldUV(g: THREE.BufferGeometry, mx = new THREE.Matrix4()) { const p = g.attributes.position, uv = g.attributes.uv; const v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx); uv.setXY(i, (v.x + 32) / 64, 1 - (v.z + 22) / 32); } uv.needsUpdate = true; }
+// 床の絵の平均の色(砕けた石の色合わせに使う)
+const avgC = new Map<string, THREE.Color>(); function avgOf(set: string) { let c = avgC.get(set); if (c) return c; c = new THREE.Color(.2, .18, .2); try { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const g = cv.getContext('2d')!; g.drawImage(Assets.tex[set + '_fl_col'].image as CanvasImageSource, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < 256; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } c.setRGB(r / 16320, gg / 16320, b / 16320, THREE.SRGBColorSpace); avgC.set(set, c); } catch { /* 絵が未読込なら既定の色 */ } return c; }
 export function floorMat(tint = 0xffffff, set: FieldSet = 'b_dungeon') { return new THREE.MeshStandardMaterial({ map: Assets.tex[set + '_fl_col'], normalMap: Assets.tex[set + '_fl_nor'], normalScale: new THREE.Vector2(1.7, 1.7), roughness: .78, metalness: .05, color: tint }); }
-export function wallMat(tint = 0xffffff, set: FieldSet = 'b_dungeon') { const m = Assets.tex[set + '_wl_col'].clone(), n = Assets.tex[set + '_wl_nor'].clone(); for (const t of [m, n]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; } return new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalScale: new THREE.Vector2(2.4, 2.4), roughness: .9, color: tint }); }
+export function wallMat(tint = 0xffffff, set: FieldSet = 'b_dungeon') { const m = Assets.tex[set + '_wl_col'].clone(), n = Assets.tex[set + '_wl_nor'].clone(); for (const t of [m, n]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalScale: new THREE.Vector2(2.4, 2.4), roughness: .9, color: tint }); }
 // 石ブロック(柱・アーチ・縁石)
 let _stone: THREE.Texture | null = null;
-export function stoneMat(tint = 0xffffff, rep = 1) { if (!_stone) { _stone = Assets.tex.stone.clone(); _stone.wrapS = _stone.wrapT = THREE.RepeatWrapping; _stone.needsUpdate = true; } const t = _stone.clone(); t.repeat.set(rep, rep); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: .85, color: tint, bumpMap: t, bumpScale: 1.2 }); }
+export function stoneMat(tint = 0xffffff, rep = 1) { if (!_stone) { _stone = Assets.tex.stone.clone(); _stone.wrapS = _stone.wrapT = THREE.RepeatWrapping; } const t = _stone.clone(); t.repeat.set(rep, rep); return new THREE.MeshStandardMaterial({ map: t, roughness: .85, color: tint, bumpMap: t, bumpScale: 1.2 }); }
 // 箱のUVを実寸に合わせる(石の目地が伸びない)
 export function boxUV(geo: THREE.BoxGeometry, s = .5) { const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (ax > .5) uv.setXY(i, z * s, y * s); else if (ay > .5) uv.setXY(i, x * s, z * s); else uv.setXY(i, x * s, y * s); } uv.needsUpdate = true; return geo; }
 export function sbox(w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D, s = .5) { const m = new THREE.Mesh(boxUV(new THREE.BoxGeometry(w, h, d), s), mat); m.position.set(x, y, z); parent.add(m); return m; }
 // 炎のドット絵(4コマ)を板で出す
 export function flameSprite(parent: THREE.Object3D, x: number, y: number, z: number, s = .55, anim?: Room['anim']) {
-  const t = Assets.tex.flame.clone(); t.repeat.set(.25, 1); t.needsUpdate = true; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  const t = Assets.tex.flame.clone(); t.repeat.set(.25, 1); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(s * .66, s), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe0b0 })); m.position.set(x, y + s * .4, z); m.renderOrder = 6; parent.add(m);
   const ph = Math.random() * 4; anim?.push((tt) => { t.offset.x = (Math.floor(tt * 10 + ph) % 4) * .25; m.rotation.x = -.3; });
   return m;
@@ -29,7 +33,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   let fl: THREE.BufferGeometry;
   if (opt.holes && opt.holes.length) { const sh = new THREE.Shape(); const fx0 = x0 - 1, fx1 = x1 + 1, fz0 = z0 - 1, fz1 = z1 + 3; sh.moveTo(fx0, -fz0); sh.lineTo(fx1, -fz0); sh.lineTo(fx1, -fz1); sh.lineTo(fx0, -fz1); sh.closePath(); for (const h of opt.holes) { const p = new THREE.Path(); p.moveTo(h.x - h.w / 2, -(h.z - h.d / 2)); p.lineTo(h.x - h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z - h.d / 2)); p.closePath(); sh.holes.push(p); } fl = new THREE.ShapeGeometry(sh); fl.rotateX(-Math.PI / 2); }
   else { fl = new THREE.PlaneGeometry(w + 2, d + 4, 1, 1); fl.rotateX(-Math.PI / 2); fl.translate(0, 0, (z0 + z1) / 2 + 1); }
-  worldUV(fl); const fm = floorMat(opt.tint, set); if (opt.nscale) fm.normalScale.set(opt.nscale, opt.nscale); const floor = new THREE.Mesh(fl, fm); g.add(floor);
+  worldUV(fl); { const c = avgOf(set), q = new THREE.Color(opt.tint ?? 0xffffff); setRock(c.r * q.r, c.g * q.g, c.b * q.b); } const fm = floorMat(opt.tint, set); if (opt.nscale) fm.normalScale.set(opt.nscale, opt.nscale); const floor = new THREE.Mesh(fl, fm); g.add(floor);
   const wm = wallMat(opt.wallTint, set); if (opt.nscale) wm.normalScale.set(opt.nscale * 1.3, opt.nscale * 1.3); const HB = opt.wallH || 4.2, H = HB, HS = opt.sideH || HB;
   const wall = (ax: number, az: number, bx: number, bz: number, H = HB) => { const L = Math.hypot(bx - ax, bz - az); const geo = new THREE.BoxGeometry(L, H, 1.2); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 16, uv.getY(i) * H / 8); const m = new THREE.Mesh(geo, wm); m.position.set((ax + bx) / 2, H / 2, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax); g.add(m); return m; };
   if (opt.noWalls) { /* 頂: 壁は作らず、縁の飾りは decorate 側で */ }
@@ -49,7 +53,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   if (!opt.noWalls) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip); }
   const amb = new THREE.HemisphereLight(0xb8c4ff, 0x2a1c18, opt.amb ?? .75); g.add(amb);
   const sun = new THREE.DirectionalLight(0xfff0d8, opt.shadow ? 1.25 : .9); sun.position.set(-7, 16, 9); g.add(sun);
-  if (opt.shadow) { sun.castShadow = true; const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -w / 2 - 3; sc.right = w / 2 + 3; sc.top = d / 2 + 6; sc.bottom = -d / 2 - 6; sc.near = 1; sc.far = 60; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.target.position.set(0, 0, (z0 + z1) / 2); g.add(sun.target); }
+  if (opt.shadow) { sun.castShadow = true; const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -w / 2 - 3; sc.right = w / 2 + 3; sc.top = d / 2 + 6; sc.bottom = -d / 2 - 6; sc.near = 1; sc.far = 60; { const q = Platform.mobile ? 1024 : 2048; sun.shadow.mapSize.set(q, q); } sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.target.position.set(0, 0, (z0 + z1) / 2); g.add(sun.target); }
   // 壁ぎわの床を暗く(接地の陰)
   if (!opt.noWalls) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d')!; const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c);
     const ao = (cx: number, cz: number, len: number, rot: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(cx, .012, cz); m.renderOrder = 1; g.add(m); };

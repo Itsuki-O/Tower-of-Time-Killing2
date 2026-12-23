@@ -7,6 +7,7 @@ import { Actor } from '../engine/sprite';
 import { VS, NOISE } from '../engine/shaders';
 import { Sfx } from '../engine/audio';
 import { damp } from './damp';
+import { rmObj } from '../engine/dispose';
 import type { World } from './world';
 
 export interface Move { id: string; name?: string; then?: Move; home?: number; kind?: string; shape?: string; len?: number; wid?: number; rad?: number; arc?: number; at?: string; wind: number; range: number; min?: number; cd: number; dmg?: number; kb?: number; rec?: number; dash?: number; dspd?: number; n?: number; spread?: number; spd?: number; life?: number; col?: number; size?: number; multi?: number; ring?: number; step?: number; gap?: number; fan?: number; fanA?: number; behind?: number; push?: number; waves?: number; pat?: string; inner?: number; type?: string; max?: number; buff?: string; amt?: number; hz?: { type: string; r: number; life: number; dmg: number; st?: string }; sig?: string; st?: string; zt?: string; flight?: number; noTele?: number; cols?: number; rows?: number; tcol?: number; }
@@ -208,7 +209,7 @@ export class Enemy {
   land(m: Move) { if ((m as any).hop) { this.W.fx.sparks(this.x, .1, this.z, 0xa89880, 6, 2); return; } enemyGround(this.W, this.x, this.z, Math.max(1.2, (m.rad || 3) * .7), m.col || this.col, this.d.id + 'land'); const W = this.W; this.clearTeles(); W.fx.shock(this.x, this.z, m.rad || 3, m.col || this.col); W.fx.sparks(this.x, .3, this.z, m.col || this.col, 24, 8); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (this.inCircle(this.x, this.z, m.rad || 3)) this.hurtHero(m, this.x, this.z); }
   hit(dmg: number, crit: boolean, kx: number, kz: number) { const me = this as any; if (me.dturn) { if (!me.dtTxt || this.W.time - me.dtTxt > .6) { me.dtTxt = this.W.time; this.W.fx.dmgText(this.x, this.h + 2.6, this.z, '今は避けろ!'); } this.W.fx.sparks(this.x, 1, this.z, 0xffffff, 3, 2); return; } if (me.breakT > 0) dmg = Math.round(dmg * 1.5);
     if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
-    this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);
+    this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = .5; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).setRGB(.62, .62, .68);
     this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : ''); this.W.fx.impact(this.x - kx * .3, this.h * .5 + .7, this.z - kz * .3, kx, kz, crit ? 0xffd35a : this.col, crit); this.squash = .18; if (!this.boss && this.state !== 'act' && this.state !== 'leap') { const wgt = Math.max(.6, (this.d.scale || 1) * (this.d.tier >= 2 ? 1.6 : 1)); const push = (crit ? .3 : .16) / wgt; const [nx, nz] = this.W.collide(this.x, this.z, this.x + kx * push, this.z + kz * push, this.d.r * .8); this.x = nx; this.z = nz; }
     if (this.d.id === 'dummy') { this.hp = 99999; this.a.play('hit', false, true); this.a.mat.uniforms.uFlash.value = .7; return; }
     if (this.hp <= 0) { this.die(); return; }
@@ -229,7 +230,7 @@ export class Enemy {
     if (t > T2 && t < T3) U.uFlash.value = q ? .1 : .12 + .1 * Math.sin(t * 6);
     if (t >= T3) { const p = Math.min(1, (t - T3) / (T4 - T3)); U.uDissolve.value = p; (U.uEdgeCol.value as THREE.Color).set(q ? 0xfff2c8 : this.col); if (Math.random() < .8) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 2.4, y: this.h + .4 + Math.random() * 1.6, z: this.z + (Math.random() - .5) * .8, vy: 1.4 + Math.random() * 2, c: new THREE.Color(q ? 0xfff2c8 : this.col).lerp(new THREE.Color(1, 1, 1), .5), s: .4, s1: .05, life: 1.4, drag: .4 }); if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } } }
   gim: Gimmick | null = null;
-  dispose() { this.gim?.stop(); this.a.dispose(); this.clearTeles(); if (this.orn) { this.orn.parent?.remove(this.orn); this.orn = null; } this.hbBg.parent?.remove(this.hbBg); }
+  dispose() { this.gim?.stop(); this.a.dispose(); this.clearTeles(); if (this.orn) { rmObj(this.orn); this.orn = null; } rmObj(this.hbBg); }
 }
 // 人型の敵(もう一人のあなた・元英雄)は主人公の動きを使う
 function heroAnimsFor(sh: any, w: string) { const L = sh.layout; const A: Record<string, [number, number][]> = {}; const pick = (k: string) => (L[w + '|' + k] || L['sword|' + k] || [0]).map((c: number) => [c, 100] as [number, number]);

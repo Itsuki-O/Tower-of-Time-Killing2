@@ -6,6 +6,7 @@ import type { World, Enemy } from './world';
 import { Sfx } from '../engine/audio';
 import { ground, lightFlash, famOf } from './battlefx';
 import { Build } from './build';
+import { rmObj } from '../engine/dispose';
 import { FieldUlt, ultFor, ULT_NAME } from './fieldult';
 
 type Pat = 'meteor' | 'rings' | 'cross' | 'lanes' | 'checker' | 'safe' | 'spiral' | 'ringshot' | 'laser' | 'wave' | 'chain' | 'half';
@@ -38,7 +39,7 @@ export class BossTurn {
     const rage = (e as any).rage ? 1 : 0; const br = (e as any).breakT > 0; const s = (e.d.r || 1) * 4.2 * (1 + .06 * Math.sin(W.time * 3)); this.ring.scale.set(s, s, 1); this.ring.position.set(e.x, .04, e.z); (this.ring.material as THREE.MeshBasicMaterial).color.set(br ? 0xffffff : rage ? 0xff3a2a : (e.d.col || 0xff6a5a)); (this.ring.material as THREE.MeshBasicMaterial).opacity = br ? .35 + .3 * Math.sin(W.time * 12) : .5 + rage * .3;
     this.auraT -= dt; if (this.auraT <= 0) { this.auraT = rage ? .03 : .07; const a = Math.random() * 6.28, r = (e.d.r || 1) * (1 + Math.random()); W.fx.p.emit({ x: e.x + Math.cos(a) * r, y: .1, z: e.z + Math.sin(a) * r, vy: 1.6 + Math.random() * 1.6, c: new THREE.Color(rage ? 0xff4a2a : (e.d.col || 0xff6a5a)), s: .22, s1: .02, life: .9, drag: .4 }); }
     if (br && Math.random() < .3) W.fx.p.emit({ x: e.x + (Math.random() - .5), y: e.h + 2.4, z: e.z, vy: .4, c: new THREE.Color(0xfff0a0), s: .25, life: .4 }); }
-  clearAura() { if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; } }
+  clearAura() { if (this.ring) { rmObj(this.ring); this.ring = null; } }
   // ---- 毎フレーム ----
   tick(dt: number, inTower: boolean) { const W = this.W;
     if (this.banT > 0) { this.banT -= dt; if (this.banT <= 0) this.ban?.classList.remove('on'); }
@@ -60,7 +61,7 @@ export class BossTurn {
     const SEQ_ = ['laser', 'spiral', 'ringshot', 'meteor', 'chain', 'rings'] as Pat[]; if (['sweep', 'dark', 'tiles', 'walls'].includes(U.kind)) this.seq[0] = SEQ_[hash(e.d.id) % 3 + 1];
     W.R.shake = .6; W.fx.flash(.35); lightFlash(W, e.x, 1.4, e.z, this.col, 3, .6); Sfx.play('bossdown');
     const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${ULT_NAME[U.kind]} ― 約${DUR}秒しのげば隙ができる(無傷なら大きな隙)`, this.col, true, 99); }
-  end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; this.clearLasers(); for (const z of this.haz) z.m.parent?.remove(z.m); this.haz = []; for (const m of this.misc) m.parent?.remove(m); this.misc = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
+  end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; this.clearLasers(); for (const z of this.haz) rmObj(z.m); this.haz = []; for (const m of this.misc) rmObj(m); this.misc = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }
     const perfect = this.hits === 0; e.state = 'stun'; (e as any).breakT = perfect ? 4 : 2; if ((e as any).dtN >= 2) { (e as any).rage = true; (e as any).atkMul = ((e as any).atkMul || 1) * 1.12; }
     W.R.shake = .4; W.fx.shock(e.x, e.z, 3, 0xffffff); for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28; W.fx.p.emit({ x: e.x, y: 1.2, z: e.z, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6, vy: 3, c: new THREE.Color(0xfff0a0), s: .25, life: .7, g: 6 }); }
@@ -75,12 +76,12 @@ export class BossTurn {
   updHaz(dt: number) { const W = this.W, H = W.hero; for (let i = this.haz.length - 1; i >= 0; i--) { const z = this.haz[i]; if (!z) continue; z.t += dt; const fm = z.fill.material as THREE.MeshBasicMaterial;
       if (z.t < z.warn) { const k = z.t / z.warn; fm.opacity = .08 + k * .35 + (k > .7 ? .15 * Math.sin(z.t * 40) : 0); }
       else { if (!z.done) { z.done = true; fm.color.set(new THREE.Color(this.col).lerp(new THREE.Color(0xffffff), .45)); fm.opacity = .55; z.fx(); W.R.shake = Math.max(W.R.shake, .18); if (z.test(H.x, H.z)) H.hurt(this.dmg(1.1), z.m.position.x, z.m.position.z); }
-        fm.opacity *= .75; if (z.t > z.warn + z.life) { z.m.parent?.remove(z.m); this.haz.splice(i, 1); } } } }
+        fm.opacity *= .75; if (z.t > z.warn + z.life) { rmObj(z.m); this.haz.splice(i, 1); } } } }
   circ(x: number, z: number, r: number, warn: number, rock = true) { const R2 = r + .3; this.addHaz(new THREE.CircleGeometry(r, 36), x, z, 0, warn, (hx, hz) => Math.hypot(hx - x, hz - z) < R2, .25, rock ? 'rock' : 'blast'); }
   rect(x: number, z: number, w: number, d: number, rot: number, warn: number) { this.addHaz(new THREE.PlaneGeometry(w, d), x, z, rot, warn, (hx, hz) => { const dx = hx - x, dz = hz - z; const c = Math.cos(rot), s = Math.sin(rot); const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < w / 2 + .3 && Math.abs(lz) < d / 2 + .3; }); }
   ann(x: number, z: number, r0: number, r1: number, warn: number) { this.addHaz(new THREE.RingGeometry(r0, r1, 48), x, z, 0, warn, (hx, hz) => { const d = Math.hypot(hx - x, hz - z); return d > r0 - .3 && d < r1 + .3; }); }
   shot(a: number, spd: number, k = .55) { const e = this.e!; this.W.shoot(e.x + Math.cos(a) * .9, e.z + Math.sin(a) * .9, Math.cos(a), Math.sin(a), spd, this.dmg(k), this.col, false, 1.2, false, undefined, '必殺', e.d.id); }
-  clearLasers() { for (const L of this.lasers) L.m.parent?.remove(L.m); this.lasers = []; }
+  clearLasers() { for (const L of this.lasers) rmObj(L.m); this.lasers = []; }
   updLasers(dt: number, h: number) { if (!this.lasers.length || !this.e) return; const e = this.e, H = this.W.hero; const live = h > 1.2; const sp = (((this.e as any).dtN || 1) > 1 ? .7 : .55) * (hash(e.d.id) % 2 ? 1 : -1);
     for (const L of this.lasers) { if (live) L.a += sp * dt; const c = Math.cos(L.a), s = Math.sin(L.a); L.m.position.set(e.x, .9, e.z); L.m.rotation.y = Math.atan2(-s, c); const wv = live ? L.w : .12; L.m.scale.set(18, 1, wv); (L.m.material as THREE.MeshBasicMaterial).opacity = live ? .85 : .25 + .2 * Math.sin(this.W.time * 20);
       if (live) { const dx = H.x - e.x, dz = H.z - e.z, along = dx * c + dz * s, perp = Math.abs(dx * s - dz * c); if (along > 0 && along < 18 && perp < L.w / 2 + .3) H.hurt(this.dmg(.8), e.x, e.z); } } }

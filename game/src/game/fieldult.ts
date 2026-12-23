@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Enemy } from './world';
 import type { BossTurn } from './bossturn';
 import { ground, lightFlash, famOf } from './battlefx';
+import { rmObj } from '../engine/dispose';
 import { Sfx } from '../engine/audio';
 
 export type UltKind = 'dive' | 'flood' | 'collapse' | 'walls' | 'sweep' | 'clones' | 'gravity' | 'dark' | 'tiles' | 'rampage' | 'tornado' | 'storm';
@@ -39,7 +40,7 @@ export class FieldUlt { objs: THREE.Object3D[] = []; t = 0; k = 0; s: any = {};
         if (s.lock) { s.lock -= dt; if (s.lock <= 0) { s.lock = 0; s.next = 1.9 - hard * .3; e.x = s.x; e.z = s.z; e.a.mesh.visible = true; s.pop = .5; W.R.shake = .5; Sfx.play('slam'); } }
         if (t > 7.6 && !s.fin) { s.fin = 1; B.ann(cx, cz, 0, 6.5, 1); B.ann(cx, cz, 9, 30, 1.4); } break; }
       case 'flood': { const s = this.s; const ov = s.ov as THREE.Mesh; const fm = ov.material as THREE.MeshBasicMaterial;
-        if (s.next <= 0) { s.next = 2.4 - hard * .3; for (const p of s.pads) p.m.parent?.remove(p.m); s.pads = []; const n = 3 + (this.v % 2); for (let i = 0; i < n; i++) { const x = R.x0 + 2 + this.rnd(i + t) * (R.x1 - R.x0 - 4), z = R.z0 + 2 + this.rnd(i * 3 + t) * (R.z1 - R.z0 - 2); const m = this.add(new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0x9fffc8, transparent: true, opacity: .75, depthWrite: false }))); m.rotation.x = -Math.PI / 2; m.position.set(x, .08, z); m.renderOrder = 4; s.pads.push({ m, x, z }); } s.surge = 1.4; Sfx.play('skill'); }
+        if (s.next <= 0) { s.next = 2.4 - hard * .3; for (const p of s.pads) rmObj(p.m); s.pads = []; const n = 3 + (this.v % 2); for (let i = 0; i < n; i++) { const x = R.x0 + 2 + this.rnd(i + t) * (R.x1 - R.x0 - 4), z = R.z0 + 2 + this.rnd(i * 3 + t) * (R.z1 - R.z0 - 2); const m = this.add(new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0x9fffc8, transparent: true, opacity: .75, depthWrite: false }))); m.rotation.x = -Math.PI / 2; m.position.set(x, .08, z); m.renderOrder = 4; s.pads.push({ m, x, z }); } s.surge = 1.4; Sfx.play('skill'); }
         if (s.surge > 0) { s.surge -= dt; fm.opacity = .15 + (1 - s.surge / 1.4) * .35; if (s.surge <= 0) { fm.opacity = .75; W.R.shake = .35; for (let i = 0; i < 30; i++) W.fx.p.emit({ x: R.x0 + Math.random() * (R.x1 - R.x0), y: .2, z: R.z0 + Math.random() * (R.z1 - R.z0), vy: 3, c: new THREE.Color(this.col), s: .3, life: .5, g: 8 }); if (!s.pads.some((p: any) => Math.hypot(H.x - p.x, H.z - p.z) < 1.6)) this.hurt(1.2, H.x, H.z); } } else fm.opacity *= .97; break; }
       case 'collapse': { const s = this.s; if (s.next <= 0 && t < 8) { s.row = (s.row || 0) + 1; s.next = 1 - hard * .15; const rows = 7; const r = s.row % rows; const fromBack = this.v % 2 === 0; const z = fromBack ? R.z0 + 1 + r * (R.z1 - R.z0) / rows : R.z1 - r * (R.z1 - R.z0) / rows; const n = 7, gap = Math.floor(this.rnd(s.row) * n); for (let i = 0; i < n; i++) { if (i === gap) continue; const x = R.x0 + 1 + (i + .5) * (R.x1 - R.x0 - 2) / n; B.circ(x, z, (R.x1 - R.x0 - 2) / n * .55, .85); } W.R.shake = .15; } break; }
       case 'walls': { const s = this.s; const half = (R.x1 - R.x0) / 2; const close = Math.min(1, t / 7) * (half - 1.6 + hard * .3); if (!s.L) { s.L = this.plane(1, R.z1 - R.z0 + 3, this.col, .55); s.Rw = this.plane(1, R.z1 - R.z0 + 3, this.col, .55); }
@@ -64,5 +65,5 @@ export class FieldUlt { objs: THREE.Object3D[] = []; t = 0; k = 0; s: any = {};
           if (Math.random() < .5) W.fx.p.emit({ x: g.position.x, y: Math.random() * 2.5, z: g.position.z, vx: (Math.random() - .5) * 6, vz: (Math.random() - .5) * 6, c: new THREE.Color(0xd8e8ff), s: .15, life: .4 }); if (d < 1.2 && (tw.cd = (tw.cd || 0) - dt) <= 0) { tw.cd = .7; this.hurt(.7, g.position.x, g.position.z); } } break; }
       case 'storm': { const s = this.s; if (s.next <= 0 && t < 8.2) { s.next = 1.8 - hard * .3; s.k = (s.k || 0) + 1; const safe = Math.floor(this.rnd(s.k) * 4); for (let q = 0; q < 4; q++) { if (q === safe) continue; const qx = q % 2, qz = Math.floor(q / 2); const w = (R.x1 - R.x0) / 2, d = (R.z1 - R.z0 + 2) / 2; B.rect(R.x0 + (qx + .5) * w, R.z0 + (qz + .5) * d - .5, w - .1, d - .1, 0, 1.1); } this.W.after(1.1, () => { if (B.on) { W.fx.flash(.35); Sfx.play('crit'); for (let i = 0; i < 6; i++) W.fx.pillar(R.x0 + Math.random() * (R.x1 - R.x0), R.z0 + Math.random() * (R.z1 - R.z0), 0xd8e8ff); } }); } break; }
     } }
-  end() { for (const o of this.objs) o.parent?.remove(o); this.objs = []; this.e.a.mesh.visible = true; this.e.a.mat.uniforms.uOpacity.value = 1; }
+  end() { for (const o of this.objs) rmObj(o); this.objs = []; this.e.a.mesh.visible = true; this.e.a.mat.uniforms.uOpacity.value = 1; }
 }

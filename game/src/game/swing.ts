@@ -41,17 +41,16 @@ export const profOf = (w: string) => SWING[w] || SWING.sword;
 const RIB_VS = `attribute float aU;attribute float aV;varying float vU;varying float vV;void main(){vU=aU;vV=aV;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 // vU: 0=先頭(いま武器がある所)→1=尾。vV: 0=内側→1=外側(刃先)。刃先ほど明るく、尾ほど薄く、筋状にぶれる
 const RIB_FS = `uniform vec3 uCore,uEdge;uniform float uA,uGlow,uT,uInk;varying float vU;varying float vV;
-float h(float n){return fract(sin(n)*43758.5453);}
-void main(){float tail=pow(1.0-vU,1.6);float edge=smoothstep(0.0,0.85,vV)*smoothstep(1.0,0.92,vV);float streak=0.75+0.25*sin(vV*60.0+vU*8.0-uT*30.0)*h(floor(vV*24.0));
- vec3 c=mix(uEdge,uCore,smoothstep(0.55,0.95,vV)*(1.0-vU*0.6));float a=tail*edge*streak*uA;
- if(uInk>0.5){gl_FragColor=vec4(c,a*0.9);}else{gl_FragColor=vec4(c*(1.3+uGlow*0.9)*a,a);}}`;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){if(uA<.02)discard;float q=n(vec2(vU*7.,vV*22.));float q2=n(vec2(vU*16.,vV*34.+3.));float w=1.-vV;float cut=vU*1.02+w*.34+(1.-uA)*.8;if(q*.62+q2*.38<(cut-.42)*1.5)discard;if(w>1.-vU*.55-.02)discard;
+ float r=w/max(.08,1.-vU*.55);vec3 dk=uEdge*.22,md=uEdge*.72,hi=mix(uEdge,uCore,.55);float b=1.-r;b=clamp(b-vU*.42+(q-.5)*.22,0.,1.);b=floor(b*4.+.2)/4.;vec3 c=b<.5?mix(dk,md,b*2.):mix(md,hi,b*2.-1.);c=mix(c,uCore,step(r,.1)*step(vU,.62));c*=.86;gl_FragColor=vec4(c,uInk>.5?.96:.93);}`;
 
 class Ribbon {
   mesh: THREE.Mesh; geo: THREE.BufferGeometry; mat: THREE.ShaderMaterial; N = 28; pos: Float32Array;
   constructor(scene: THREE.Scene, p: SwingProf, layer = 0) { const N = this.N; this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array((N + 1) * 2 * 3); const au = new Float32Array((N + 1) * 2), av = new Float32Array((N + 1) * 2); const idx: number[] = [];
     for (let i = 0; i <= N; i++) { au[i * 2] = au[i * 2 + 1] = i / N; av[i * 2] = 0; av[i * 2 + 1] = 1; if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('aU', new THREE.BufferAttribute(au, 1)); this.geo.setAttribute('aV', new THREE.BufferAttribute(av, 1)); this.geo.setIndex(idx);
-    const ink = p.kind === 'ink'; this.mat = new THREE.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: RIB_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: ink ? THREE.NormalBlending : THREE.AdditiveBlending,
+    const ink = p.kind === 'ink'; this.mat = new THREE.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: RIB_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending,
       uniforms: { uCore: { value: new THREE.Color(layer ? p.edge : p.core) }, uEdge: { value: new THREE.Color(p.edge).multiplyScalar(layer ? .7 : 1) }, uA: { value: 0 }, uGlow: { value: p.glow }, uT: { value: 0 }, uInk: { value: ink ? 1 : 0 } } });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; scene.add(this.mesh); }
   set(i: number, side: 0 | 1, v: THREE.Vector3) { this.pos.set([v.x, v.y, v.z], (i * 2 + side) * 3); }

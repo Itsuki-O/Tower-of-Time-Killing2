@@ -25,11 +25,13 @@ import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
 import { decorate } from './decor';
 import { atmos, grade } from '../engine/atmos';
 import { setFormCtx } from '../engine/forms';
+import { setSolidCtx } from '../engine/solid';
 import { Save } from './save';
 import { Platform } from '../platform';
 import { applySettings } from '../ui/settings';
 import { disposeTree } from '../engine/dispose';
 import { fixLights, spareLight } from '../engine/lights';
+import { castRoom, mergeStatic, batchSprites } from '../engine/merge';
 
 interface Spot { x: number; z: number; r: number; label: string; act: () => void; when?: () => boolean; }
 export class Game {
@@ -39,7 +41,7 @@ export class Game {
     const load = document.createElement('div'); load.className = 'title'; load.innerHTML = `<div class="press" style="animation:none">読み込み中… <span id="ldp">0</span>%</div>`; document.body.appendChild(load);
     await Build.load(import.meta.env.BASE_URL); Build.migrate(); Build.migrate2();
     await Assets.init(p => { (document.getElementById('ldp') as HTMLElement).textContent = String(Math.round(p * 100)); }); load.remove();
-    this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); setFormCtx({ scene: this.R.scene, fx: this.fx, cam: this.R.cam }); this.W = new World(this.R, this.fx, this.ui);
+    this.R = new Renderer(document.getElementById('view') as HTMLCanvasElement); this.fx = new FX(this.R); setFormCtx({ scene: this.R.scene, fx: this.fx, cam: this.R.cam }); setSolidCtx({ scene: this.R.scene, fx: this.fx }); this.W = new World(this.R, this.fx, this.ui);
     const vg = document.createElement('div'); vg.className = 'vignette'; document.body.appendChild(vg);
     this.dummySh = dummySheet();
     this.party = new Party(this.W); (this.W as any).party = this.party;
@@ -182,7 +184,7 @@ export class Game {
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
     if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const hd = heavyDoor(R, 0, R.z0 + .7, 3.4, 4.4, shadow ? 0x9a5aff : 0xa88bff); R.door = { x: 0, z: R.z0 + 1.6, open: false, heavy: hd, mesh: hd.group }; }
     else R.door = undefined as any;
-    fixLights(R, Platform.mobile ? 6 : 9);
+    castRoom(R.group); const q = new URLSearchParams(location.search); if (!q.has('nomerge')) { mergeStatic(R, [R.door?.mesh]); batchSprites(R); } fixLights(R, Platform.mobile ? 6 : 9);
     const H = this.W.hero; H.x = 0; H.z = R.z1 - 1.5; H.state = 'free'; H.mv = null; this.R.follow(H.x, H.z, 1, true); this.petX = H.x - 1; this.petZ = H.z; this.party.place(H.x, H.z); for (const c of this.party.list) c.max = c.maxHp();
     // 階層の強さ(エンドレスは青天井)
     this.W.floor = fl; this.floor = fl; this.W.endless = this.run.kind === 'endless' ? fl : 0;

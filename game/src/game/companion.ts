@@ -7,6 +7,7 @@ import { Sfx } from '../engine/audio';
 import { Save } from './save';
 import { PETS, PetDef } from './data';
 import { Build } from './build';
+import { rmObj } from '../engine/dispose';
 import { arcRibbon, lineRibbon } from './swing';
 import type { World, Enemy } from './world';
 
@@ -41,7 +42,7 @@ export class Comp { swingN = 0;
   get lvNow() { return petInfo(this.d.id).lv; }
   maxHp() { const fl = this.W.floor || 1; return Math.round(70 * aiOf(this.d.id).hp * starMul(this.star) * (1 + .06 * (this.lvNow - 1)) * (1 + fl * .04) * (Build.hasTag(this.W.hero.w.id, 'petDef') ? 1.5 : 1)); }
   power() { const fl = this.W.floor || 1; return 6 * starMul(this.star) * (1 + .08 * (this.lvNow - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
-  dispose() { this.a.dispose(); this.bar.parent?.remove(this.bar); }
+  dispose() { this.a.dispose(); rmObj(this.bar); }
   hurt(dmg: number) { if (!this.alive) return; const d = Math.max(1, Math.round(dmg * (Build.hasTag(this.W.hero.w.id, 'petDef') ? .6 : 1) * (this.d.id === 'gaogao' ? .8 : 1))); this.hp -= d; this.flash = 1; this.W.combat.taken(d, this.key); this.W.fx.dmg(this.x, 1.4, this.z, d, 'hero');
     if (this.hp <= 0) { this.hp = 0; this.downT = 12; if (Build.hasTag(this.W.hero.w.id, 'petDown')) this.W.skills.buffs.push({ k: 'atk', v: 1.3, t: 10 }); this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
   revive(r = .4) { this.downT = 0; this.hp = Math.max(this.hp, Math.round(this.max * r)); this.W.fx.pillar(this.x, this.z, new THREE.Color(this.d.col).getHex()); }

@@ -22,9 +22,9 @@ const glowT = (() => { let t: THREE.Texture | null = null; return () => { if (t)
 // ---- 光の明滅: 実際の光源を増やすと影の計算が重くなり、端末によっては描画が壊れるので、
 // 床を照らす光の広がり(加算の円)と、宙のにじみで表す ----
 export function lightFlash(W: World, x: number, y: number, z: number, col: number, power: number, dur: number) { const sc = W.R.scene; const c = new THREE.Color(col as any); spriteFlash(x, y, z, c, power, dur);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); floor.rotation.x = -Math.PI / 2; floor.position.set(x, .03, z); floor.renderOrder = 2; const R0 = 3 + power * 2.6; floor.scale.setScalar(R0 * 2); sc.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); floor.rotation.x = -Math.PI / 2; floor.position.set(x, .03, z); floor.renderOrder = 2; const R0 = 2 + power * 1.5; floor.scale.setScalar(R0 * 2); sc.add(floor);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); halo.position.set(x, y, z); halo.scale.setScalar(1.6 + power * 1.2); halo.renderOrder = 8; sc.add(halo);
-  W.fx.add({ t: 0, T: dur, objs: [floor, halo], up: (f) => { const k = Math.pow(1 - f.t / f.T, 1.6); (floor.material as THREE.MeshBasicMaterial).opacity = Math.min(1, .35 * power) * k; halo.material.opacity = Math.min(1, .5 * power) * k; } }); }
+  W.fx.add({ t: 0, T: dur, objs: [floor, halo], up: (f) => { const k = Math.pow(1 - f.t / f.T, 1.6); (floor.material as THREE.MeshBasicMaterial).opacity = Math.min(.3, .13 * power) * k; halo.material.opacity = Math.min(.3, .13 * power) * k; } }); }
 
 // ---- 地面を盛り上げて突き破るもの(属性ごとの形) ----
 const coneG = new THREE.ConeGeometry(.5, 1, 6, 1); coneG.translate(0, .5, 0); const crysG = new THREE.OctahedronGeometry(.5, 0); crysG.scale(.55, 1.6, .55); crysG.translate(0, .7, 0);
@@ -48,9 +48,9 @@ export function ground(W: World, x: number, z: number, r: number, fam: Fam, key:
   const spikes: THREE.Mesh[] = []; W.fx.after(.11, () => erupt(fam as FormFam, x, z, r, key, scale)); void h1; void h2; void h3; void famMat; void coneG; void crysG; void bladeG; void pillarG;
   // 3. 時間に沿って: ひび(0〜.12)→光(.05〜)→突き破る(.12〜.3)→とどまる→沈む(.8〜1.2)→余熱(〜1.8)
   let burst = false; const T = 1.8;
-  fx.add({ t: 0, T, objs: [], up: (f) => { const t = f.t; (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, t * 8) * (t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .9)) * (fam === 'lava' ? 1 : .7);
+  fx.add({ t: 0, T, objs: [], up: (f) => { const t = f.t; (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, t * 8) * (t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .9)) * (fam === 'lava' ? .4 : .22);
     for (const m of spikes) { const tt = t - .12 - m.userData.d; const hh = m.userData.h; const k = tt < 0 ? 0 : tt < .14 ? 1 - Math.pow(1 - tt / .14, 3) * 1.08 : tt < .7 ? 1 : Math.max(0, 1 - (tt - .7) / .4); m.position.y = -hh + hh * Math.min(1.06, k) - (fam === 'bolt' || fam === 'wind' ? 0 : .05); if (fam === 'bolt' || fam === 'wind') { (m.material as THREE.MeshBasicMaterial).opacity = .8; m.rotation.y += .3; } }
-    if (!burst && t > .12) { burst = true; fx.shock(x, z, r * 1.2, gc); lightFlash(W, x, 1, z, gc, 1 + scale, .5); W.R.shake = Math.max(W.R.shake, .08 + r * .04 * scale);
+    if (!burst && t > .12) { burst = true; lightFlash(W, x, 1, z, gc, 1 + scale, .5); W.R.shake = Math.max(W.R.shake, .08 + r * .04 * scale);
       // 破片(地面の色の塊と、属性の粒)
       for (let i = 0; i < 12 + r * 6; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 5; fx.p.emit({ x: x + Math.cos(a) * r * .4, y: .2, z: z + Math.sin(a) * r * .4, vx: Math.cos(a) * s, vy: 3 + Math.random() * 5, vz: Math.sin(a) * s, c: new THREE.Color(fam === 'ice' ? 0xd8f4ff : 0x7a6a52), s: .22 + Math.random() * .2, s1: .08, life: .8, g: 14 }); }
       const pcol = new THREE.Color(pc); for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, rr = Math.random() * r; fx.p.emit({ x: x + Math.cos(a) * rr, y: .3, z: z + Math.sin(a) * rr, vx: Math.cos(a) * 1.5, vy: fam === 'lava' ? 4 + Math.random() * 3 : 2 + Math.random() * 3, vz: Math.sin(a) * 1.5, c: pcol, s: fam === 'petal' ? .25 : .2, life: .9, drag: 1, g: fam === 'petal' ? 1 : 3 }); }

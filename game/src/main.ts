@@ -5,6 +5,7 @@ import './styles/hud.css';
 import './styles/tree.css';
 import './styles/pc.css';
 import './styles/mobile.css';
+import './engine/share';
 import { Platform } from './platform';
 import { Game } from './game/game';
 Platform.init();

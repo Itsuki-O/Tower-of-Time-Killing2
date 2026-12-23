@@ -1,5 +1,6 @@
 import { dodgeStats } from './dodge';
 import { damp } from './damp';
+import { rmObj } from '../engine/dispose';
 import { projForm, famOfCol, impactForm } from '../engine/forms';
 import { BossTurn } from './bossturn';
 import * as THREE from 'three';
@@ -231,6 +232,6 @@ export class World {
       if (h.t >= h.life) { h.m.parent?.remove(h.m); h.m.geometry.dispose(); mt.dispose(); this.hazards.splice(i, 1); } }
     for (const f of this.room.anim) f(this.time, dt);
   }
-  clearEntities() { this.fx.clearAll(); this.timers = []; this.freezeT = 0; this.bossT.reset(); this.skills.clear(); for (const e of this.enemies) e.dispose(); this.enemies = []; for (const h of this.hazards) h.m.parent?.remove(h.m); this.hazards = []; for (const p of this.projs) { p.m.parent?.remove(p.m); (p as any).vis?.parent?.remove((p as any).vis); } this.projs = []; }
+  clearEntities() { this.fx.clearAll(); this.timers = []; this.freezeT = 0; this.bossT.reset(); this.skills.clear(); for (const e of this.enemies) e.dispose(); this.enemies = []; for (const h of this.hazards) rmObj(h.m); this.hazards = []; for (const p of this.projs) { p.m.parent?.remove(p.m); (p as any).vis?.parent?.remove((p as any).vis); } this.projs = []; }
 }
 export type { AABB };

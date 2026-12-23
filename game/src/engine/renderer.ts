@@ -8,13 +8,14 @@ import { Platform } from '../platform';
 
 // 自作の描画プログラムは、使う材質がひとつもなくなると three.js の中で番号ごと忘れられ、次に同じ技が出たときに一から作り直しになる(カクつきの原因)。
 // 同じ中身の材質を、最初のひとつだけ手放さずに取っておく
-const kept = new Map<string, Set<string>>(); { const P = THREE.ShaderMaterial.prototype as any, d0 = THREE.Material.prototype.dispose; P.dispose = function () { const v = this.vertexShader, f = this.fragmentShader; let s = kept.get(f); if (!s) kept.set(f, s = new Set()); if (!s.has(v) && !this.__kept) { s.add(v); this.__kept = true; for (const k in this.uniforms) if (this.uniforms[k]?.value?.isTexture) this.uniforms[k].value = null; return; } if (!this.__kept) d0.call(this); }; }
+let _pr: any = null; const kept = new Map<string, Set<string>>(); { const P = THREE.ShaderMaterial.prototype as any, d0 = THREE.Material.prototype.dispose; P.dispose = function () { const v = this.vertexShader, f = this.fragmentShader; let s = kept.get(f); if (!s) kept.set(f, s = new Set()); if (!s.has(v) && !this.__kept && _pr?.has(this) && _pr.get(this).currentProgram) { /* 一度も描かれていない材質を残しても役に立たない(描画準備が毎回作り直しになる) */ s.add(v); this.__kept = true; for (const k in this.uniforms) if (this.uniforms[k]?.value?.isTexture) this.uniforms[k].value = null; return; } if (!this.__kept) d0.call(this); }; }
 export class Renderer {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera; comp: EffectComposer; bloom: UnrealBloomPass; hd: ShaderPass;
   low = new URLSearchParams(location.search).has('lowgfx'); camTarget = new THREE.Vector3(); camOff = new THREE.Vector3(0, 13.8, 22); shake = 0; zoom = 1;
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
     this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
+    _pr = (this.r as any).properties;
     this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = Platform.mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
     this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 950);
     this.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.scene.background = new THREE.Color(0x07061a);

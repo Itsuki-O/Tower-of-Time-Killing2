@@ -157,6 +157,7 @@ export class Game {
     // その層で使う絵を先に読み込む
     const ids = new Set<string>(); for (const r of plan.rooms) for (const w of r.waves) for (const id of w) ids.add(id); if (plan.guard) ids.add(plan.guard);
     const sheets = [...ids].map(id => this.edef(id)?.sheet).filter(Boolean) as string[]; for (const id of ids) for (const m of this.edef(id)?.moves || []) if (m.kind === 'summon' && m.type) { const sd = this.summonDefOf(m.type); if (sd) sheets.push(sd.sheet); }
+    Assets.trim(sheets);
     await Promise.all([Assets.field(roof ? 'b_summit' : B.field), Assets.sheetsFor(sheets), roof ? this.loadExHero() : Promise.resolve()]);
     this.W.clearEntities(); this.R.scene.remove(this.W.room.group); this.spots = []; this.cleared = false; this.trial = null; this.waveIdx = 0;
     const big = !!guardId || roof; const w = roof ? 40 : big ? 34 : 26 + ((Math.random() * 3) | 0) * 2, d = roof ? 36 : big ? 22 : 16 + ((Math.random() * 2) | 0) * 2;

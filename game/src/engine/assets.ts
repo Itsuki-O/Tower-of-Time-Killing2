@@ -14,7 +14,11 @@ export const Assets = {
     return this._fl[set] = Promise.all(['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(async t => { const img = await this.loadImage(base + 'field/' + set + '_' + t + '.webp'); const tx = new THREE.Texture(img); tx.colorSpace = t.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true; this.tex[set + '_' + t] = tx; })).then(() => { }); },
   // 敵の絵も必要になったときに読み込む
   sheet(k: string) { if (!k || k.startsWith('@') || this.sheets[k]) return Promise.resolve(); if (this._sh[k]) return this._sh[k]; const m = this.emeta[k]; if (!m) return Promise.resolve();
-    return this._sh[k] = this.loadImage(base + sp('e/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }); },
+    return this._sh[k] = this.loadImage(base + sp(((m as any).dir || 'e') + '/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }); },
+  // 使い終わった敵の絵を手放す(501体ぶんを抱えこまないように、直近の階のぶんだけ残す)
+  keep: [] as string[],
+  trim(now: string[]) { this.keep = [...now, ...this.keep.filter(k => !now.includes(k))]; while (this.keep.length > Math.max(18, now.length)) { const k = this.keep.pop()!; if (k !== 'exhero' && k !== 'dummy') this.drop(k); } },
+  drop(k: string) { const s = this.sheets[k]; if (!s) return; s.tex.dispose(); delete this.sheets[k]; delete this._sh[k]; },
   async atlas(name: string, key: string) { const A = await (await fetch(base + sp(name + '.atlas.json'))).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + sp(name + '_' + i + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }));
     const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout };
     if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
@@ -23,7 +27,7 @@ export const Assets = {
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
     try { if (!OLD) HDM = new Set((await (await fetch(base + 'sprites_hd/manifest.json', { cache: 'no-cache' })).json()).files); } catch { HDM = new Set(); }
-    this.meta = await (await fetch(base + sp('meta.json'))).json(); this.emeta = await (await fetch(base + sp('e/meta.json'))).json(); this.roster = await (await fetch(base + 'data/roster.json')).json();
+    this.meta = await (await fetch(base + sp('meta.json'))).json(); this.emeta = await (await fetch(base + sp('e/meta.json'))).json(); if (!OLD) { try { Object.assign(this.emeta, await (await fetch(base + 'sprites_hd/n/meta.json')).json()); } catch { } } this.roster = await (await fetch(base + (OLD ? 'data/roster_old.json' : 'data/roster.json'))).json();
     try { this.news = await (await fetch(base + 'data/news.json', { cache: 'no-cache' })).json(); } catch { this.news = []; }
     delete (this.meta as any).hero; const keys = Object.keys(this.meta); const fields = ['b_dungeon', 'lobby', 'train'].flatMap(k => ['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(t => k + '_' + t + '.webp')).concat(['stone.png', 'flame.png']);
     let n = 0; const total = keys.length + fields.length;

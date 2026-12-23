@@ -8,7 +8,7 @@ import { VS, NOISE } from '../engine/shaders';
 import { Sfx } from '../engine/audio';
 import type { World } from './world';
 
-export interface Move { id: string; kind?: string; shape?: string; len?: number; wid?: number; rad?: number; arc?: number; at?: string; wind: number; range: number; min?: number; cd: number; dmg?: number; kb?: number; rec?: number; dash?: number; dspd?: number; n?: number; spread?: number; spd?: number; life?: number; col?: number; size?: number; multi?: number; ring?: number; step?: number; gap?: number; fan?: number; fanA?: number; behind?: number; push?: number; waves?: number; pat?: string; inner?: number; type?: string; max?: number; buff?: string; amt?: number; hz?: { type: string; r: number; life: number; dmg: number; st?: string }; sig?: string; st?: string; zt?: string; flight?: number; noTele?: number; cols?: number; rows?: number; tcol?: number; }
+export interface Move { id: string; name?: string; then?: Move; home?: number; kind?: string; shape?: string; len?: number; wid?: number; rad?: number; arc?: number; at?: string; wind: number; range: number; min?: number; cd: number; dmg?: number; kb?: number; rec?: number; dash?: number; dspd?: number; n?: number; spread?: number; spd?: number; life?: number; col?: number; size?: number; multi?: number; ring?: number; step?: number; gap?: number; fan?: number; fanA?: number; behind?: number; push?: number; waves?: number; pat?: string; inner?: number; type?: string; max?: number; buff?: string; amt?: number; hz?: { type: string; r: number; life: number; dmg: number; st?: string }; sig?: string; st?: string; zt?: string; flight?: number; noTele?: number; cols?: number; rows?: number; tcol?: number; }
 export interface EDef { id: string; base: string; name: string; sheet: string; hue: number; sat: number; bri: number; hueMode?: string; scale: number; hp: number; atk: number; spd: number; r: number; ai: string; role?: string; moves: Move[]; col: number; sp: number; boss: boolean; tier: number; elem: string; floor: number; kbRes?: number; fly?: boolean; desc?: string; basement?: boolean; shadow?: number; phases?: number; stop?: number; sig?: string; orn?: string; }
 
 // 予兆の床: 0円 1長方形 2扇 3輪
@@ -31,7 +31,7 @@ export class Enemy {
   constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
     this.d = d; this.x = x; this.z = z; this.boss = !!d.boss || d.ai === 'boss'; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2; const em = W.endless ? kf(W.endless * 1.4) / kf(d.floor || 1) : 1; const am = W.endless ? (5 + .55 * W.endless * 1.4) / (5 + .55 * (d.floor || 1)) : 1;
     this.max = this.hp = Math.round(d.hp * em); this.atkMul = (d.atk || 8) / 8 * am;
-    const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.slime;
+    const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.dummy;
     const anims = sh.rects ? heroAnimsFor(sh, d.sheet === '@exhero' ? 'exhero' : 'sword') : undefined;
     this.a = new Actor(sh, W.R.scene, d.scale || .82, anims); this.a.play('idle'); this.a.mat.uniforms.uEmerge.value = 0;
     if (d.hue !== undefined && (d.hue || d.sat !== 1 || d.bri !== 1)) (this.a.mat.uniforms.uHue.value as THREE.Vector4).set(d.hueMode === 'abs' ? (d.hue / 360) : (d.hue / 360), d.sat ?? 1, d.bri ?? 1, d.hueMode === 'abs' ? 2 : 1);
@@ -88,14 +88,19 @@ export class Enemy {
       if (this.t >= T) this.release();
     } else if (this.state === 'act') {
       const m = this.mv!; if (m.dash) { const k = Math.max(0, 1 - this.t / m.dash); const s2 = m.dspd || 14; this.vx = this.fx * s2 * k; this.vz = this.fz * s2 * k; W.ghost(this.a, m.col || this.col); if (this.t < m.dash) this.meleeCheck(m); else { this.vx = this.vz = 0; } } else { this.vx = this.vz = 0; }
+      if (m.then && this.t > Math.max(.18, m.dash || 0)) { this.startMove(m.then); return this.settle(dt); }
       if (this.t > Math.max(.3, m.dash || 0)) { this.state = 'rec'; this.t = 0; this.a.play('rec', false, true); }
     } else if (this.state === 'leap') {
       const m = this.mv!; const fl = m.flight || .6; this.leapT = this.t / fl; const k = Math.min(1, this.leapT); this.x = this.leapFrom[0] + (this.tx - this.leapFrom[0]) * k; this.z = this.leapFrom[1] + (this.tz - this.leapFrom[1]) * k; this.vx = this.vz = 0;
-      if (this.leapT >= 1) { this.state = 'rec'; this.t = 0; this.land(m); }
+      if (this.leapT >= 1) { this.state = 'rec'; this.t = 0; this.land(m); if (m.then) this.startMove(m.then); }
     } else if (this.state === 'rec') { this.vx *= .8; this.vz *= .8; if (this.t > (this.mv?.rec ?? .5)) { this.state = 'chase'; this.t = 0; this.gcd = (this.boss ? .4 : .7) + Math.random() * .5; } }
     else if (this.state === 'stun') { this.vx *= .82; this.vz *= .82; if (this.t > .22) { this.state = 'chase'; this.t = 0; } }
     else if (this.state === 'dying' && this.boss) { this.bossFall(dt); return; }
     else if (this.state === 'dying') { const hold = this.a.anims.die ? .28 : 0; const p = Math.min(1, Math.max(0, this.t - hold) / (this.boss ? 1.4 : .6)); this.a.mat.uniforms.uDissolve.value = p; this.a.mat.uniforms.uFlash.value = Math.max(0, .9 - this.t * 3.2); if (this.boss && Math.random() < .5) { W.fx.sparks(this.x + (Math.random() - .5) * 2, 1 + Math.random() * 2, this.z, this.col, 4, 5); } if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } }
+    this.settle(dt);
+  }
+  // 動いた結果を画面に反映する
+  settle(dt: number) { const W = this.W;
     if (this.state !== 'dying' && this.state !== 'spawn' && this.state !== 'leap') { const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, this.d.r * .8); }
     this.a.update(dt); this.a.place(this.x, this.h, this.z, this.fx < 0); if (this.state !== 'dying') { const P = enemyPose(this, dt); this.a.mesh.scale.set(P.sx, P.sy, 1); this.a.mesh.position.x += this.fx * P.off; this.a.mesh.position.z += this.fz * P.off; this.a.mesh.rotation.z = P.tilt * (this.fx < 0 ? 1 : -1); } if (this.ornUp && this.state !== 'dying') this.ornUp(W.time);
     if (this.a.mat.uniforms.uFlash.value > 0 && this.state !== 'dying') this.a.mat.uniforms.uFlash.value = Math.max(0, this.a.mat.uniforms.uFlash.value - dt * 5);
@@ -158,7 +163,7 @@ export class Enemy {
     const W = this.W, H = W.hero; const m = this.mv!; const k = m.kind || 'melee'; const col = m.col || this.col; this.a.play('atk', false, true); this.state = 'act'; this.t = 0; this.lastHitT = 0; enemyRelease(W, this, k, col); enemyKindFx(W, this, k, m, col);
     const teles = [...this.teles]; this.clearTeles(); { const P = (W as any).party; if (P?.list.length) { const dm = this.dmgOf(m); for (const T of teles) P.enemyArea(T.x, T.z, Math.max(.8, (T.w || 2) / 2), dm); if (!teles.length) P.enemyArea(this.x + this.fx * 1.2, this.z + this.fz * 1.2, Math.max(1, (m.len || m.range || 2) * .5), dm); } } const boom = (x: number, z: number, r: number, mul = 1, st?: string) => { W.fx.burst(x, z, r, col); if (this.inCircle(x, z, r)) this.hurtHero(st ? { ...m, st } : m, x, z, mul); };
     if (k === 'melee') { if (m.dash) { Sfx.play('swing'); } else { Sfx.play('swing'); W.fx.slab(this.x + this.fx * .3, this.z + this.fz * .3, this.ang, m.shape === 'cone' ? (m.arc || 1.6) : m.shape === 'rect' ? .7 : Math.PI * 2, (m.len || m.rad || 2) + .3, col); this.meleeCheck(m); } }
-    else if (k === 'shot') { const n = m.n || 1; for (let i = 0; i < n; i++) { const a = this.ang + (i - (n - 1) / 2) * (m.spread || .2); W.shoot(this.x + Math.cos(a) * .6, this.z + Math.sin(a) * .6, Math.cos(a), Math.sin(a), m.spd || 10, this.dmgOf(m), col, false, (m.size || .4) * 2.2, false, m.st); } Sfx.play('shot'); }
+    else if (k === 'shot') { const n = m.n || 1; for (let i = 0; i < n; i++) { const a = this.ang + (i - (n - 1) / 2) * (m.spread || .2); W.shoot(this.x + Math.cos(a) * .6, this.z + Math.sin(a) * .6, Math.cos(a), Math.sin(a), m.spd || 10, this.dmgOf(m), col, false, (m.size || .4) * 2.2, false, m.st); if (m.home) (W.projs[W.projs.length - 1] as any).home = m.home; } Sfx.play('shot'); }
     else if (k === 'beam') { const L = m.len || 12, w = m.wid || 1.4; W.fx.beamVol(this.x, this.z, this.ang, L, w, col); W.R.shake = Math.max(W.R.shake, .3); const dx = H.x - this.x, dz = H.z - this.z; const along = dx * this.fx + dz * this.fz, perp = Math.abs(-dx * this.fz + dz * this.fx); if (along > 0 && along < L && perp < w / 2 + .3) this.hurtHero(m, this.x, this.z); Sfx.play('shot'); }
     else if (k === 'aoe' || k === 'shrink') { teles.forEach((T, i) => setTimeout(() => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '')); boom(T.x, T.z, T.w / 2); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, this.boss ? .35 : .15); }, i * 70)); }
     else if (k === 'place' || k === 'zoneSt') { for (const T of teles) { boom(T.x, T.z, T.w / 2, .6, m.st || m.zt); W.hazard(T.x, T.z, (m.hz?.r || T.w / 2), m.hz?.life || 4, m.hz?.type || m.zt || m.st || 'curse', (m.hz?.dmg || 2) * this.atkMul, m.hz?.st || m.st || m.zt); } }

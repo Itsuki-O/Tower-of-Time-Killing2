@@ -605,3 +605,5 @@ body.mobile .results .rband{height:74px;padding:0 14px 0 150px}body.mobile .resu
 .wprev .wstage canvas{position:absolute;left:50%;bottom:0;width:auto;height:100%;transform:translateX(-50%);background:none}
 body.mobile .wprev{grid-template-columns:42% 1fr}body.mobile .wstage{height:56vh}body.mobile .wprev .wstage canvas{width:auto;height:100%}body.mobile .wprev .wi{padding:6px 8px 6px 0}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+.ddr .mv i em{font-style:normal;opacity:.6;margin-left:6px;font-size:10px}.ddr .mv i.sg{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}

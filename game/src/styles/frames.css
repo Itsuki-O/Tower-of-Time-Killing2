@@ -79,3 +79,4 @@
 .title .logo .jp{color:#fff8e4!important;text-shadow:0 3px 0 #8a4a1c,0 6px 0 #3a1828,0 0 24px rgba(40,10,50,.7)!important}
 .title .logo .en{color:#ffe6c4!important;text-shadow:0 2px 0 #3a1828!important}.title .logo .line{height:4px!important;background:linear-gradient(90deg,#ffe6a0,#c8843a 60%,transparent)!important;box-shadow:0 2px 0 rgba(58,24,40,.8)}
 .title .ver{color:#ffe6d0!important;text-shadow:0 2px 0 #2a1020}
+body.mobile .skbar .key{display:none!important}

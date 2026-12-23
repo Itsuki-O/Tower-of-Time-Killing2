@@ -18,6 +18,7 @@ def basis(y,z=(0,0,1)):
   if np.linalg.norm(x)<1e-4:x=np.cross(y,[1,0,0])
   x/=np.linalg.norm(x);z=np.cross(x,y);return np.array([x,y,z]).T
 class S:
+  DF=1.
   def __init__(s):s.p=[];s.m=[];s.mk={};s.T=[(I3,np.zeros(3),1.0)];s.grp=0;s.gn={};s.d=dict(k=0,disp=0,amp=0,f=.5)
   # ---- 材質
   def mat(s,c,spec=.15,gloss=12,emi=0,pat=0,pf=.2,pa=.6,pc=None,sss=0,metal=0,sh=None,hi=None,con=1.):
@@ -38,7 +39,7 @@ class S:
   def X(s,p):M,o,q=s.T[-1];return o+M@(np.asarray(p,float)*q)
   def g(s,n):s.grp=s.gn.setdefault(n,len(s.gn));return s
   def _add(s,t,m,params,c,R,k,op,disp,amp,f):
-    q=s.T[-1][2];r=np.zeros(40,np.float32);r[0]=t;r[1]=m;r[2]=s.grp;r[3]=k*q;r[4]=op;r[5]=disp;r[6]=amp*q;r[7]=f/q;r[8:8+len(params)]=params;r[36:39]=c;r[39]=R+amp*q*1.2+.3;s.p.append(r)
+    q=s.T[-1][2];r=np.zeros(40,np.float32);r[0]=t;r[1]=m;r[2]=s.grp;r[3]=k*q;r[4]=op;r[5]=disp;r[6]=amp*q/s.DF**.6;r[7]=f/q*s.DF;r[8:8+len(params)]=params;r[36:39]=c;r[39]=R+amp*q*1.2+.3;s.p.append(r)
   def el(s,c,r,m,k=0,disp=0,amp=0,f=.5,R=None,op=0):
     M,o,q=s.T[-1];r=np.broadcast_to(np.asarray(r,float),3)*q;c=s.X(c);B=M@(R if R is not None else I3);s._add(0,m,list(c)+list(r)+list(B.T.flatten()),c,r.max(),k,op,disp,amp,f)
   def cap(s,a,b,r1,r2,m,k=0,disp=0,amp=0,f=.5,op=0):

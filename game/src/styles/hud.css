@@ -368,8 +368,8 @@ body.lefthand .skbar{right:auto!important;left:calc(var(--sl) + 4px)}
 .oc .ocp{position:absolute;left:-15%;right:-15%;overflow:hidden;transform:skewY(-9deg);box-shadow:0 0 0 3px #fff,0 0 30px var(--c);background:linear-gradient(100deg,#07060e 0%,color-mix(in srgb,var(--c) 30%,#05040a) 50%,color-mix(in srgb,var(--c) 70%,#000) 100%)}
 .oc .p1{top:12%;height:14%;animation:ocl .35s .05s cubic-bezier(.15,1,.3,1) both}.oc .p2{top:30%;height:40%;animation:ocr .4s .12s cubic-bezier(.15,1,.3,1) both}.oc .p3{top:74%;height:12%;animation:ocl .35s .2s cubic-bezier(.15,1,.3,1) both}
 @keyframes ocl{from{transform:skewY(-9deg) translateX(-120%)}}@keyframes ocr{from{transform:skewY(-9deg) translateX(120%)}}
-.oc .ocin{position:absolute;left:15%;right:15%;top:-60%;bottom:-60%;background-size:34% auto;background-position:30% 9%;background-repeat:no-repeat;transform:skewY(9deg);filter:contrast(1.15) saturate(1.15) drop-shadow(0 0 10px #fff);animation:ocz 1.5s linear both}
-@keyframes ocz{from{background-position:36% 9%}to{background-position:28% 9%}}
+.oc .ocin{position:absolute;left:15%;right:15%;top:-60%;bottom:-60%;background-size:34% auto;background-position:30% var(--ey,9%);image-rendering:pixelated;background-repeat:no-repeat;transform:skewY(9deg);filter:contrast(1.15) saturate(1.15) drop-shadow(0 0 10px #fff);animation:ocz 1.5s linear both}
+@keyframes ocz{from{background-position:36% var(--ey,9%)}to{background-position:28% var(--ey,9%)}}
 .oc .p1:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.85),transparent 25%,transparent 75%,rgba(0,0,0,.85))}
 .oc .p2 .ocglow{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 30px,rgba(255,255,255,.12) 30px 34px);animation:ocsl .3s linear infinite}@keyframes ocsl{to{background-position:-64px 0}}
 .oc .occh{position:absolute;left:14%;bottom:-18%;height:150%;image-rendering:pixelated;transform:skewY(9deg);filter:drop-shadow(0 0 18px #fff);animation:occ 1.4s cubic-bezier(.1,.9,.2,1) both}
@@ -584,3 +584,24 @@ body.mobile .pickm .card{min-height:0;padding:10px 8px 24px}body.mobile .pickm .
 .perks .panel{background:var(--navy)!important;box-shadow:var(--gframe)!important}
 .build .btabs button{background:linear-gradient(180deg,#141a44,#080a20)!important;color:#c8d0f0!important;box-shadow:inset 0 0 0 1px rgba(200,160,80,.5)}.build .btabs button.on{background:linear-gradient(180deg,#2a3270,#121640)!important;color:#ffe9b8!important;box-shadow:inset 0 0 0 1px #f2c66a,inset 0 -3px 0 #f2c66a}
 .bmeter{background:var(--navy)!important;box-shadow:var(--gframe)!important}
+
+/* ---- 結果画面: 人物の帯+順に現れる数字 ---- */
+.results .rband{position:relative;flex:none;height:128px;overflow:hidden;background:linear-gradient(100deg,#07060e,color-mix(in srgb,var(--c) 26%,#0a0a20) 45%,color-mix(in srgb,var(--c) 55%,#0a0820));box-shadow:inset 0 2px 0 rgba(232,214,170,.7),inset 0 -2px 0 rgba(232,214,170,.7);display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 250px}
+.results .rband .fig{position:absolute;left:6px;top:0;bottom:0;width:240px;background-size:240px auto;background-position:0 var(--ey,40%);background-repeat:no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 12px var(--c));animation:rfig .6s cubic-bezier(.1,.9,.2,1) both}
+.results .rband.lose .fig{filter:grayscale(.65) brightness(.72)}@keyframes rfig{from{transform:translateX(-60%);opacity:0}}
+.results .rband .rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg at 28% 55%,color-mix(in srgb,var(--c) 26%,transparent) 0 5deg,transparent 5deg 14deg);animation:spin 60s linear infinite;opacity:.6}
+.results .rband.lose .rays{display:none}
+.results .rband .rt{position:relative}.results .rband .rt small{color:#c9c4ee;font-size:11px}.results .rband .rt h3{margin:2px 0;font-size:20px}.results .rband .rt .fl{display:block;font:400 30px var(--f-title);color:#fff;letter-spacing:.1em;text-shadow:0 2px 0 #000,0 0 16px var(--c)}
+.results .rband .reason{position:relative;font:400 30px var(--f-title);background:rgba(6,5,18,.55);animation:rstamp .45s .45s cubic-bezier(.2,1.6,.4,1) both;text-shadow:0 0 14px var(--c)}@keyframes rstamp{from{transform:scale(2.2) rotate(-6deg);opacity:0}}
+.results .rtop div{animation:rtile .35s both}.results .rtop div:nth-child(2){animation-delay:.06s}.results .rtop div:nth-child(3){animation-delay:.12s}.results .rtop div:nth-child(4){animation-delay:.18s}.results .rtop div:nth-child(5){animation-delay:.24s}.results .rtop div:nth-child(6){animation-delay:.3s}.results .rtop div:nth-child(7){animation-delay:.36s}.results .rtop div:nth-child(8){animation-delay:.42s}.results .rtop div:nth-child(9){animation-delay:.48s}.results .rtop div:nth-child(n+10){animation-delay:.54s}@keyframes rtile{from{transform:translateY(10px);opacity:0}}
+body.mobile .results .rband{height:74px;padding:0 14px 0 150px}body.mobile .results .rband .fig{width:146px;background-size:146px auto}body.mobile .results .rband .rt .fl{font-size:18px}body.mobile .results .rband .rt h3{font-size:13px}body.mobile .results .rband .reason{font-size:18px;padding:2px 10px}
+/* ---- 武器えらび: 光の差す舞台に立つ主人公と、武器の大きな絵 ---- */
+.wprev{grid-template-columns:minmax(300px,44%) 1fr;align-items:stretch;padding:0;background:none;overflow:hidden}
+.wprev .wi{padding:16px 16px 16px 0;align-self:center}
+.wstage{position:relative;height:clamp(250px,52vh,410px);overflow:hidden;background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--wc,#8af) 34%,#17123a),#0a0820 62%,#060512)}
+.wstage .beam{position:absolute;left:18%;right:18%;top:-10%;bottom:9%;background:linear-gradient(180deg,rgba(255,240,200,.4),rgba(255,230,170,.04));clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);filter:blur(7px)}
+.wstage .flr{position:absolute;left:12%;right:12%;bottom:7%;height:50px;border-radius:50%;background:radial-gradient(ellipse,rgba(255,236,190,.5),color-mix(in srgb,var(--wc,#8af) 35%,transparent) 45%,transparent 70%);box-shadow:0 0 0 2px rgba(232,214,170,.14)}
+.wstage .wart{position:absolute;right:3%;top:5%;height:72%;image-rendering:pixelated;opacity:.32;filter:drop-shadow(0 0 18px var(--wc,#8af))}.wstage .wart.in{animation:wart .5s cubic-bezier(.1,.9,.2,1) both}@keyframes wart{from{transform:translateX(40px) rotate(12deg);opacity:0}}
+.wprev .wstage canvas{position:absolute;left:50%;bottom:0;width:auto;height:100%;transform:translateX(-50%);background:none}
+body.mobile .wprev{grid-template-columns:42% 1fr}body.mobile .wstage{height:56vh}body.mobile .wprev .wstage canvas{width:auto;height:100%}body.mobile .wprev .wi{padding:6px 8px 6px 0}
+@keyframes spin{to{transform:rotate(360deg)}}

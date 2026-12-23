@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildRoom, pillar, Room, stoneMat, sbox, flameSprite, worldUV } from '../engine/field';
 import { VS, NOISE } from '../engine/shaders';
-import { Assets } from '../engine/assets';
+import { Assets, uiArt } from '../engine/assets';
 import { FX } from '../engine/fx';
 import { Actor } from '../engine/sprite';
 
@@ -201,7 +201,7 @@ export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boole
   trophyCase(R, 15.2, 2.4, st.trophies);
   const guide = guideActor(R, -4.4, -1.2);
   // 左の壁: 色あせた肖像画(頂の英雄)
-  { const tx = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'ui/portrait_exhero.png'); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; const fr = new THREE.Group(); const gm = goldMat(0x2a1800);
+  { const tx = new THREE.TextureLoader().load(uiArt('portrait_exhero.png')); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; const fr = new THREE.Group(); const gm = goldMat(0x2a1800);
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshStandardMaterial({ map: tx, roughness: .9 })); fr.add(pic); for (const [w, hh, x, y] of [[1.8, .16, 0, 1.03], [1.8, .16, 0, -1.03], [.16, 2.2, .9, 0], [.16, 2.2, -.9, 0]] as const) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, .12), gm); b.position.set(x, y, .04); fr.add(b); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .26), new THREE.MeshBasicMaterial({ map: textTex('頂に立った者', 256, 48, '#f6e2a8', 'rgba(40,24,12,.9)'), transparent: true })); pl.position.set(0, -1.3, .02); fr.add(pl);
     fr.rotation.y = Math.PI / 2; fr.position.set(-15.95, 1.95, 2.4); R.group.add(fr); const L = new THREE.PointLight(0xffd8a0, 3, 4, 1.6); L.position.set(-14.8, 2.6, 2.4); R.group.add(L); }

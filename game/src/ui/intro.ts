@@ -1,7 +1,7 @@
 // オープニング(約60秒・とばせる): 一人で深い森 → 見回す・鳥に驚く → マントが枝に引っかかる → 崖の縁で足を踏み外して転げ落ちる → 起き上がる → 木々の向こうに塔 → 扉を開けて中へ → タイトル。
 // 主人公は体の各部を個別に動かして描いた専用の絵(5方向の歩き・走り・立ち、引っかかり・転倒・起き上がりの中割り)。回転は腰を中心に、地面との接地は絵の腰の高さから合わせる
 import * as THREE from 'three';
-import { Assets } from '../engine/assets';
+import { Assets, isOldArt } from '../engine/assets';
 import { Actor, PX } from '../engine/sprite';
 import { Bgm, Sfx } from '../engine/audio';
 import { NOISE } from '../engine/shaders';
@@ -23,7 +23,7 @@ const rnd = (a: number, b: number) => a + R01() * (b - a);
 let MT: any = null;
 async function loadSheets() {
   if (!MT) { try { MT = await (await fetch(import.meta.env.BASE_URL + 'sprites/intro-anim.meta.json')).json(); } catch { } }
-  await Promise.all(['anim', 'close'].map(async o => { const k = 'intro-' + o; if (!Assets.sheets[k]) { try { await Assets.atlas(k, k); } catch { } } const S: any = Assets.sheets[k]; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; } }));
+  await Promise.all(['anim', 'close'].map(async o => { const k = 'intro-' + o; if (!Assets.sheets[k]) { try { await Assets.atlas(k, k); } catch { } } const S: any = Assets.sheets[k]; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = isOldArt() ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; } }));
 }
 
 export async function playIntro(): Promise<void> { await loadSheets(); SEED = 20261222; return new Promise(res => {

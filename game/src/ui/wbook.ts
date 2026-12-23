@@ -1,3 +1,5 @@
+import { uiArt } from '../engine/assets';
+const UIA = uiArt('');
 // 武器ごとの強化ツリー: 星図のような枝分かれの図。5つの道(技・受け身・能力・技の強化・要の力・奥義)、中央の「回避の型」の輪、
 // 道のあいだの「流派」「改造」の枝。選ぶと右に説明と「型」の動く見本が出る。
 import { Build, WNode, MODS, modsFor } from '../game/build';
@@ -22,7 +24,7 @@ export function openBook(host: HTMLElement, w: string, onChange: () => void) {
   const colOf = (n: WNode) => n.b === -2 ? '#e8e4f0' : n.b === -3 ? '#ffcf7a' : n.b === -4 ? '#c9a6ff' : n.b < 0 ? T.col : T.br[n.b].col;
   const RAD = (n: WNode) => n.k === 'root' ? 46 : n.k === 'oup' ? 22 : n.k === 'ougi' ? 40 : n.k === 'skill' ? 26 : n.k === 'key' ? 26 : n.k === 'style' ? 22 : n.k === 'up' || n.k === 'mod' ? 18 : n.k === 'dodge' ? 16 : 15;
   const stars = Array.from({ length: 220 }, () => ({ x: (Math.random() - .5) * 2400, y: (Math.random() - .5) * 2400, r: Math.random() * 1.3 + .3, p: Math.random() * 6 }));
-  const icon = new Image(); icon.src = import.meta.env.BASE_URL + 'ui/' + w + '.webp';
+  const icon = new Image(); icon.src = UIA + w + '.webp';
   const glyphs = new Map<string, HTMLImageElement>(); const glyph = (n: WNode) => { let im = glyphs.get(n.id); if (!im) { im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(skillGlyph(n, colOf(n)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); glyphs.set(n.id, im); } return im; };
   const fx: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = []; const rings: { n: WNode; t: number }[] = [];
   function hex(x: number, y: number, r: number) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); }

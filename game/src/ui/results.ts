@@ -2,6 +2,8 @@
 import type { Session } from '../game/combat';
 import { Sfx } from '../engine/audio';
 import { PETS } from '../game/data';
+import { uiArt } from '../engine/assets';
+import { Save } from '../game/save';
 
 export interface RunInfo { kind: string; reason: string; floor: string; room: string; label?: string; prev?: Session | null }
 const fmt = (n: number) => n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n).toLocaleString();
@@ -15,7 +17,8 @@ export function showResults(S: Session, info: RunInfo): Promise<void> { return n
   const whos = Object.entries(S.who).sort((a, b) => b[1].dmg - a[1].dmg); const crit = S.hits ? S.crits / S.hits : 0; const st0 = (S as any).strikes || 0, sh0 = (S as any).strikeHits || 0; const acc = st0 ? Math.min(1, sh0 / st0) : S.attacks ? Math.min(1, S.hits / S.attacks) : 0;
   const reasonCol = info.reason === '敗北' ? '#ff7a8a' : info.reason === '放棄' ? '#c8c8d8' : info.reason === '踏破' || info.reason === 'クリア' ? '#f2c66a' : '#9ad8ff';
   const cmp = (v: number, p?: number) => p === undefined || !info.prev ? '' : `<em class="${v >= p ? 'up' : 'dn'}">${v >= p ? '▲' : '▼'}${fmt(Math.abs(v - p))}</em>`;
-  el.innerHTML = `<div class="panel fade-in"><div class="rhead"><div><h3>${info.label || '挑戦の結果'}</h3><small>${new Date(S.date).toLocaleString('ja-JP')}</small></div><span class="reason" style="--c:${reasonCol}">${info.reason}</span></div>
+  const o = Save.d.outfit || 'base', wp = Save.d.weapon || 'sword', lose = info.reason === '敗北' || info.reason === '放棄';
+  el.innerHTML = `<div class="panel fade-in"><div class="rband ${lose ? 'lose' : ''}" style="--c:${reasonCol};--ey:${({ base: 45, knight: 24, mage: 76, kimono: 43, coat: 40, noble: 36 } as any)[o] ?? 40}%"><i class="rays"></i><i class="fig" style="background-image:url(${uiArt(`cut/${o}_${wp}.webp`)})"></i><div class="rt"><small>${new Date(S.date).toLocaleString('ja-JP')}</small><h3>${info.label || '挑戦の結果'}</h3><b class="fl">${info.floor}${info.room ? ' ' + info.room : ''}</b></div><span class="reason">${info.reason}</span></div>
     <div class="rtop">${[['到達', info.floor + (info.room ? ' ' + info.room : '')], ['時間', tm(T)], ['撃破', S.kills + '体'], ['総与ダメージ', fmt(S.total) + cmp(S.total, info.prev?.total)], ['総被ダメージ', fmt(S.taken)], ['平均DPS', fmt(avg) + cmp(avg, info.prev ? info.prev.total / Math.max(1, info.prev.time) : undefined)], ['最大DPS', fmt(S.maxDps) + cmp(S.maxDps, info.prev?.maxDps)], ['会心率', Math.round(crit * 100) + '%'], ['会心ダメージ', fmt(S.critDmg)], ['命中率', Math.round(acc * 100) + '%'], ['攻撃回数', S.attacks + '回']].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <div class="rgrid"><div class="rbox"><h4>ダメージの内訳</h4><canvas class="pie" width="200" height="200"></canvas><div class="leg"></div></div>
       <div class="rbox"><h4>キャラクター別</h4><div class="bars">${whos.map(([k, v], i) => { const p = S.total ? v.dmg / S.total : 0; return `<div class="br"><span>${whoName(k)}</span><i><b style="width:${p * 100}%;background:${COLS[i % 8]}"></b></i><em>${fmt(v.dmg)} (${Math.round(p * 100)}%)</em><small>攻撃${v.attacks} 命中${v.hits} 被ダメ${fmt(v.taken)}</small></div>`; }).join('') || '<p class="dim">記録なし</p>'}</div>

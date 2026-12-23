@@ -293,7 +293,7 @@ export class Game {
   onDead() { setTimeout(async () => { const k = this.run.kind; this.ui.banner('力尽きた', `${k === 'basement' ? '地下' : k === 'endless' ? '果てなき' : '第'}${this.run.floor}層まで到達`); const M = this.W.memory, S = Save.d.mem; S.dodge = S.dodge * .7 + Math.min(1, M.dodgeRate) * .3; S.far = S.far * .7 + M.far * .3; S.near = S.near * .7 + M.near * .3; S.runs++;
     if (k === 'tower') Save.d.bestFloor = Math.max(Save.d.bestFloor, this.run.floor); if (k === 'basement') Save.d.bestBase = Math.max(Save.d.bestBase, this.run.floor); if (k === 'endless') Save.d.bestEndless = Math.max(Save.d.bestEndless, this.run.floor); Save.write(); setTimeout(() => this.endRun('敗北'), 2200); }, 600); }
   exReady = false;
-  async loadExHero() { if (Assets.sheets.exhero) return; await Assets.atlas('exhero', 'exhero').catch(() => { }); }
+  async loadExHero() { if (Assets.sheets.exhero) return; if (Assets.emeta.exhero) return Assets.sheet('exhero'); await Assets.atlas('exhero', 'exhero').catch(() => { }); }
   // ---------- 毎フレーム ----------
   frame(dt: number) {
     const W = this.W; if (!W) return; let gdt = dt;

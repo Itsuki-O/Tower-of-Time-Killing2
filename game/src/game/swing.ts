@@ -96,10 +96,10 @@ export function startSwing(W: World, h: Hero, s: Step, charged: boolean, dur: nu
 
 // 体の残像: その瞬間の絵を武器の色で薄く残し、すぐ消す
 const ghostPool: THREE.Mesh[] = [];
-function ghost(W: World, h: Hero, p: SwingProf) { const src = h.a.mesh; let m = ghostPool.pop(); const mat = (h.a.mat as THREE.ShaderMaterial).clone(); mat.uniforms.uFlash.value = .65; (mat.uniforms.uFlashCol.value as THREE.Color).setHex(p.edge); mat.uniforms.map.value = (h.a.mat as THREE.ShaderMaterial).uniforms.map.value; (mat.uniforms.uRect.value as THREE.Vector4).copy((h.a.mat as THREE.ShaderMaterial).uniforms.uRect.value); mat.depthWrite = false; mat.blending = p.kind === 'ink' ? THREE.NormalBlending : THREE.AdditiveBlending;
+function ghost(W: World, h: Hero, p: SwingProf) { const src = h.a.mesh; let m = ghostPool.pop(); const mat = (h.a.mat as THREE.ShaderMaterial).clone(); mat.uniforms.uFlash.value = .3; (mat.uniforms.uFlashCol.value as THREE.Color).setHex(p.edge); mat.uniforms.map.value = (h.a.mat as THREE.ShaderMaterial).uniforms.map.value; (mat.uniforms.uRect.value as THREE.Vector4).copy((h.a.mat as THREE.ShaderMaterial).uniforms.uRect.value); mat.depthWrite = false; mat.blending = THREE.NormalBlending;
   if (!m) m = new THREE.Mesh(src.geometry.clone(), mat); else { (m.material as THREE.Material).dispose(); m.geometry.dispose(); m.geometry = src.geometry.clone(); m.material = mat; }
   m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.renderOrder = 2; W.R.scene.add(m); const mm = m;
-  W.fx.add({ t: 0, T: .2 + .05 * p.weight, objs: [], up: (f) => { mat.uniforms.uOpacity.value = .45 * (1 - f.t / f.T); if (f.t + .017 >= f.T) { mm.parent?.remove(mm); if (ghostPool.length < 16) ghostPool.push(mm); else { mm.geometry.dispose(); mat.dispose(); } } } }); }
+  W.fx.add({ t: 0, T: .2 + .05 * p.weight, objs: [], up: (f) => { mat.uniforms.uOpacity.value = .28 * (1 - f.t / f.T); if (f.t + .017 >= f.T) { mm.parent?.remove(mm); if (ghostPool.length < 16) ghostPool.push(mm); else { mm.geometry.dispose(); mat.dispose(); } } } }); }
 
 // 弓・機巧・投擲・魔法の発射: 弦のふるえ、銃口の閃光、回転の風、魔法陣
 function castFlash(W: World, h: Hero, p: SwingProf, a: number) { const x = h.x + Math.cos(a) * .7, z = h.z + Math.sin(a) * .7; const c = new THREE.Color(p.edge);

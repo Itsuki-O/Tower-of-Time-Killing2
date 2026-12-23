@@ -25,7 +25,7 @@ import { decorate } from './decor';
 import { atmos, grade } from '../engine/atmos';
 import { setFormCtx } from '../engine/forms';
 import { setSolidCtx } from '../engine/solid';
-import { dress, frameOf } from './scenery';
+import { dress, frameOf, dressHall } from './scenery';
 import { Stage } from '../ui/stage';
 import { TitleScene } from '../ui/titlescene';
 import { Save } from './save';
@@ -93,7 +93,7 @@ export class Game {
   buildLobby() {
     this.W.clearEntities(); this.dropRoom(); this.spots = [];
     const trophies = [Save.d.runs > 0, Save.d.bestFloor >= 10, Save.d.bestFloor >= 50, Save.d.hasKey, Save.d.roofClear, Save.d.bestBase >= 50, Save.d.bestBase >= 100, Save.d.bestEndless >= 30, Save.d.kills >= 1000];
-    const P = buildLobbyScene(this.fx, { firstClear: Save.d.roofClear || Save.d.bestFloor >= 100, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); atmos(R, 'lobby', this.R, 7.5); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.lobbyDoor = P.door; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 5); this.guideA = P.guide;
+    const P = buildLobbyScene(this.fx, { firstClear: Save.d.roofClear || Save.d.bestFloor >= 100, hasKey: Save.d.hasKey, trophies }); const R = P.R; this.W.room = R; this.R.scene.add(R.group); dressHall(R, 'lobby', [{ x: 0, z: R.z0, r: 3.4 }, { x: 10.6, z: -3.4, r: 2.8 }, { x: -10.5, z: -1.8, r: 2.8 }, { x: 14.6, z: 2.4, r: 2.6 }, { x: -14.6, z: 2.4, r: 1.6 }, { x: -4.4, z: -1.2, r: 1 }]); atmos(R, 'lobby', this.R, 7.5); this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.lobbyDoor = P.door; this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 5); this.guideA = P.guide;
     this.spots.push({ x: 0, z: R.z0 + 3.4, r: 2.8, label: '塔へ挑む', act: async () => { const D = (Save.d as any).suspend; if (D) { const c = await this.ui.dialog('中断した挑戦', [`${this.floorLabelOf(D.run)}で中断した挑戦がある。`, '続きから再開する?'], ['続きから再開', '新しく挑む(中断した挑戦は結果に残して終える)', 'やめる']); if (c === 0) { this.busy = true; Sfx.play('door'); await new Promise<void>(res => this.lobbyDoor ? this.lobbyDoor.open(res) : res()); this.busy = false; this.resumeRun(); return; } if (c === 1) { const H2 = ((Save.d as any).hist ||= []); H2.unshift({ s: D.combat, info: { kind: D.run.kind, reason: '中断のまま終了', floor: this.floorLabelOf(D.run), room: '', label: '塔の挑戦' } }); delete (Save.d as any).suspend; Save.write(); } else return; } this.askEnter(); } });
     this.spots.push({ x: 10.6, z: -2.8, r: 1.9, label: 'エンドレスの門', act: async () => { if (!Save.d.roofClear && Save.d.bestFloor < 100) { this.ui.dialog('封じられた門', ['石の輪は地に落ち、鎖で縛られている。', '塔の頂にたどり着いた者だけが、この門を目覚めさせられるらしい。']); return; } const c = await this.ui.dialog('エンドレスの門', ['石の輪が静かに回り、終わりのない塔へ続く渦が開いている。', `5層ごとにテーマが変わり、敵はどこまでも強くなる。最高記録: ${Save.d.bestEndless}層`, '渦に飛びこむ?'], ['飛びこむ', 'やめておく']); if (c === 0 && await this.chooseWeapon()) this.enterTower('endless'); } });
     this.spots.push({ x: -10.5, z: -1.2, r: 1.9, label: '地下への階段', act: async () => { if (!Save.d.hasKey) { this.ui.dialog('封じられた階段', ['鉄格子の上で、紫の封印がゆっくり回っている。', '錠前がついている。鍵があれば開きそうだ。']); return; } const c = await this.ui.dialog('地下への階段', ['封印は解けている。冷たい風が下から吹き上がってくる。', `地下は塔の影。敵は見慣れた姿でも、ずっと強い。最高記録: 地下${Save.d.bestBase}層`, '地下へ降りる?'], ['降りる', 'やめておく']); if (c === 0 && await this.chooseWeapon()) this.enterTower('basement'); } });
@@ -106,7 +106,7 @@ export class Game {
   buildTraining() {
     this.W.clearEntities(); this.dropRoom(); this.spots = [];
     const names: Record<string, string> = {}; for (const w of WEAPONS) names[w.id] = w.name;
-    const P = buildTrainScene(this.fx, names, ownedWeapons(Save.d.weapons).map(w => w.id)); const R = P.R; this.W.room = R; this.R.scene.add(R.group); atmos(R, 'train', this.R, 5); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
+    const P = buildTrainScene(this.fx, names, ownedWeapons(Save.d.weapons).map(w => w.id)); const R = P.R; this.W.room = R; this.R.scene.add(R.group); dressHall(R, 'train', P.racks.map(r => ({ x: r.x, z: r.z, r: 1 })).concat([{ x: -5.6, z: -1.2, r: 1.2 }])); atmos(R, 'train', this.R, 5); this.guideA = P.guide; R.anim.push((t) => { for (const r of P.racks) { const on = this.W.hero.w.id === r.id; r.light.intensity = on ? 9 + Math.sin(t * 4) * 2 : 2.5; r.light.color.set(on ? 0xfff0b0 : 0xffd8a0); r.g.position.y = .15 + (on ? .08 + Math.sin(t * 2.4) * .05 : 0); } }); this.trainRacks = P.racks; this.R.scene.fog = new THREE.Fog(0x0b0a18, 60, 120); this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4);
     for (const [x, z] of [[-7.6, -1.8], [-4.4, -3.4], [-6.8, -5.0]]) { const d = new Enemy(this.W, { id: 'dummy', name: '訓練の的', sheet: 'dummy', hp: 99999, atk: 0, spd: 0, r: .55, scale: .82, ai: 'static', moves: [], col: 0xffe0a0, sp: 0 } as any, x, z); this.W.enemies.push(d); R.cols.push({ x0: x - .4, x1: x + .4, z0: z - .3, z1: z + .3 }); }
     for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'を持つ', when: () => this.W.hero.w.id !== r.id, act: () => { this.W.hero.setWeapon(r.id); this.fx.pillar(this.W.hero.x, this.W.hero.z, this.W.hero.w.col); Sfx.play('unlock'); this.ui.toast(`${names[r.id]} に持ち替えた`); } });
     for (const r of P.racks) this.spots.push({ x: r.x, z: r.z + .5, r: 1.5, label: (names[r.id] || r.id) + 'のビルドを組む', when: () => this.W.hero.w.id === r.id, act: () => this.openBuildPanel(r.id) });
@@ -328,6 +328,7 @@ export class Game {
     if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if (this.mode === 'tower' && !this.paused) this.W.combat.tick(gdt); else if (this.mode === 'train' && this.dps?.on) this.W.combat.tick(gdt); if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy || this.loading > 0;
     if (this.stage?.on) { this.stage.update(dt, this.stage.shiftX); this.R.hd.uniforms.uFocus.value = .5; this.R.render(); Input.endFrame(); return; }
+    if (this.titleS && this.mode !== 'title') { this.titleS.close(); this.titleS = null; }
     if (this.mode === 'title' && this.titleS) { this.titleS.update(dt); this.R.hd.uniforms.uFocus.value = .42; this.R.render(); Input.endFrame(); return; }
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     Input.tick(dt); if (blocked || this.paused) Input.clearBuf(); W.hero.lock = blocked; if (!blocked) {

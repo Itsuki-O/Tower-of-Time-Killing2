@@ -1,3 +1,4 @@
+import { heroPose } from './battlefx';
 import { dodgeStats } from './dodge';
 import { damp } from './damp';
 import { rmObj } from '../engine/dispose';
@@ -157,8 +158,8 @@ export class World {
     const C = (R as any).circle; if (C) { const dx = nx - C.cx, dz = nz - C.cz, d = Math.hypot(dx, dz), m = C.r - r - .3; if (d > m) { nx = C.cx + dx / d * m; nz = C.cz + dz / d * m; } }
     return [nx, nz];
   }
-  ghost(a: Actor, col: number) { const g = a.sheet.rects ? a.mesh.geometry.clone() : a.mesh.geometry; const m = a.mat.clone(); m.uniforms.uFlash.value = .65; (m.uniforms.uFlashCol.value as THREE.Color).set(col); m.depthWrite = false; const me = new THREE.Mesh(g, m); me.position.copy(a.mesh.position); me.rotation.copy(a.mesh.rotation); me.renderOrder = 2; this.R.scene.add(me);
-    this.fx.add({ t: 0, T: .22, objs: [], up: (f) => { m.uniforms.uOpacity.value = .55 * (1 - f.t / f.T); if (f.t + .02 >= f.T) { me.parent?.remove(me); m.dispose(); if (g !== a.mesh.geometry) g.dispose(); } } }); }
+  ghost(a: Actor, col: number) { const A: any = a; if (this.time - (A.gT ?? -9) < .05 && this.time >= (A.gT ?? 0)) return; A.gT = this.time; const g = a.sheet.rects ? a.mesh.geometry.clone() : a.mesh.geometry; const m = a.mat.clone(); m.uniforms.uFlash.value = .35; (m.uniforms.uFlashCol.value as THREE.Color).set(col); m.depthWrite = false; const me = new THREE.Mesh(g, m); me.position.copy(a.mesh.position); me.rotation.copy(a.mesh.rotation); me.scale.copy(a.mesh.scale); me.renderOrder = 2; this.R.scene.add(me);
+    this.fx.add({ t: 0, T: .22, objs: [], up: (f) => { m.uniforms.uOpacity.value = .34 * (1 - f.t / f.T); if (f.t + .02 >= f.T) { me.parent?.remove(me); m.dispose(); if (g !== a.mesh.geometry) g.dispose(); } } }); }
   shoot(x: number, z: number, dx: number, dz: number, spd: number, dmg: number, col: number, hero: boolean, size = 1, pierce = false, st?: string, src?: string, who?: string, L?: Look) {
     const m = new THREE.Mesh(ballG, new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, 1, z); this.R.scene.add(m);
     const LL = L || lookCol(col); const F = hero ? SO.flyer(LL, size * .8) : foeShot(LL, size); this.R.scene.add(F.o); (m as any).form = F; F.tick(0, 0, x, z, dx, dz);

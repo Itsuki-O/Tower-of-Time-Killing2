@@ -61,7 +61,7 @@ export class FX {
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .75, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
   // 衝撃: 光の輪ではなく、床の砂ぼこりが低く走り、石が跳ねる
-  shock(x: number, z: number, r: number, col: number) { void col; const n = Math.min(12, Math.round((4 + r * 2) * busy())); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5; const q = Math.min(3.4, r); _sc.set(0x8a7f74); this.sm.emit(x + Math.cos(a) * q * .35, .12, z + Math.sin(a) * q * .35, Math.cos(a) * q * 2.4, .35, Math.sin(a) * q * 2.4, .5 + q * .16, .4 + Math.random() * .25, _sc); } if (r > 1) bits(x, .15, z, Math.round(3 + r), 'rock', .12 + r * .03, 2 + r, 'rock', .6); }
+  shock(x: number, z: number, r: number, col: number) { void col; const n = Math.min(9, Math.round((3 + r * 1.5) * busy())); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5; const q = Math.min(3.4, r); _sc.set(0x8a7f74); this.sm.emit(x + Math.cos(a) * q * .35, .12, z + Math.sin(a) * q * .35, Math.cos(a) * q * 2.4, .35, Math.sin(a) * q * 2.4, .3 + q * .1, .28 + Math.random() * .2, _sc); } if (r > 1) bits(x, .15, z, Math.round(3 + r), 'rock', .12 + r * .03, 2 + r, 'rock', .6); }
   // 当たりの手応え: 打たれた方向へ飛ぶ光の筋・小さな衝撃の輪・会心は金の星形と大きな輪
   private ringT: THREE.Texture | null = null; private starT: THREE.Texture | null = null;
   private tex(kind: 'ring' | 'star') { if (kind === 'ring' && this.ringT) return this.ringT; if (kind === 'star' && this.starT) return this.starT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; g.translate(64, 64);

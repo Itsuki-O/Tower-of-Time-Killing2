@@ -17,6 +17,8 @@ export function floorMat(tint = 0xffffff, set: FieldSet = 'b_dungeon') { return 
 export function wallMat(tint = 0xffffff, set: FieldSet = 'b_dungeon') { const m = Assets.tex[set + '_wl_col'].clone(), n = Assets.tex[set + '_wl_nor'].clone(); for (const t of [m, n]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalScale: new THREE.Vector2(2.4, 2.4), roughness: .9, color: tint }); }
 // 石ブロック(柱・アーチ・縁石)
 let _stone: THREE.Texture | null = null;
+// 区域ごとの石の色(柱・笠石・扉の枠に掛ける)
+const FRK = new THREE.Color(1, 1, 1); export function frameCol(hex: number) { const c = new THREE.Color(hex); c.r *= FRK.r; c.g *= FRK.g; c.b *= FRK.b; return c as any as number; }
 export function stoneMat(tint = 0xffffff, rep = 1) { if (!_stone) { _stone = Assets.tex.stone.clone(); _stone.wrapS = _stone.wrapT = THREE.RepeatWrapping; } const t = _stone.clone(); t.repeat.set(rep, rep); return new THREE.MeshStandardMaterial({ map: t, roughness: .85, color: tint, bumpMap: t, bumpScale: 1.2 }); }
 // 箱のUVを実寸に合わせる(石の目地が伸びない)
 export function boxUV(geo: THREE.BoxGeometry, s = .5) { const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (ax > .5) uv.setXY(i, z * s, y * s); else if (ay > .5) uv.setXY(i, x * s, z * s); else uv.setXY(i, x * s, y * s); } uv.needsUpdate = true; return geo; }
@@ -28,11 +30,11 @@ export function flameSprite(parent: THREE.Object3D, x: number, y: number, z: num
   const ph = Math.random() * 4; anim?.push((tt) => { t.offset.x = (Math.floor(tt * 10 + ph) % 4) * .25; m.rotation.x = -.3; });
   return m;
 }
-export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; wallH?: number; sideH?: number; shadow?: boolean; nscale?: number; noWalls?: boolean; gap?: { x0: number; x1: number; y1: number }; corridor?: string; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
-  const g = new THREE.Group(); const x0 = -w / 2, x1 = w / 2, z0 = -d / 2 - 2, z1 = d / 2 - 2; const set = opt.set || 'b_dungeon';
+export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?: number; torches?: [number, number][]; amb?: number; set?: FieldSet; frame?: [number, number, number]; wallH?: number; sideH?: number; shadow?: boolean; nscale?: number; noWalls?: boolean; gap?: { x0: number; x1: number; y1: number }; corridor?: string; holes?: { x: number; z: number; w: number; d: number }[]; sky?: number } = {}): Room {
+  const g = new THREE.Group(); const x0 = -w / 2, x1 = w / 2, z0 = -d / 2 - 2, z1 = d / 2 - 2; const set = opt.set || 'b_dungeon'; FRK.setRGB(...(opt.frame || [1, 1, 1])); if (opt.frame) FRK.multiplyScalar(1.75);
   let fl: THREE.BufferGeometry;
   if (opt.holes && opt.holes.length) { const sh = new THREE.Shape(); const fx0 = x0 - 1, fx1 = x1 + 1, fz0 = z0 - 1, fz1 = z1 + 3; sh.moveTo(fx0, -fz0); sh.lineTo(fx1, -fz0); sh.lineTo(fx1, -fz1); sh.lineTo(fx0, -fz1); sh.closePath(); for (const h of opt.holes) { const p = new THREE.Path(); p.moveTo(h.x - h.w / 2, -(h.z - h.d / 2)); p.lineTo(h.x - h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z + h.d / 2)); p.lineTo(h.x + h.w / 2, -(h.z - h.d / 2)); p.closePath(); sh.holes.push(p); } fl = new THREE.ShapeGeometry(sh); fl.rotateX(-Math.PI / 2); }
-  else { fl = new THREE.PlaneGeometry(w + 2, d + 4, 1, 1); fl.rotateX(-Math.PI / 2); fl.translate(0, 0, (z0 + z1) / 2 + 1); }
+  else { const fd = opt.frame ? d + 2.4 : d + 4; fl = new THREE.PlaneGeometry(w + 2, fd, 1, 1); fl.rotateX(-Math.PI / 2); fl.translate(0, 0, z0 - 1 + fd / 2); }
   worldUV(fl); { const c = avgOf(set), q = new THREE.Color(opt.tint ?? 0xffffff); setRock(c.r * q.r, c.g * q.g, c.b * q.b); } const fm = floorMat(opt.tint, set); if (opt.nscale) fm.normalScale.set(opt.nscale, opt.nscale); const floor = new THREE.Mesh(fl, fm); g.add(floor);
   const wm = wallMat(opt.wallTint, set); if (opt.nscale) wm.normalScale.set(opt.nscale * 1.3, opt.nscale * 1.3); const HB = opt.wallH || 4.2, H = HB, HS = opt.sideH || HB;
   const wall = (ax: number, az: number, bx: number, bz: number, H = HB) => { const L = Math.hypot(bx - ax, bz - az); const geo = new THREE.BoxGeometry(L, H, 1.2); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 16, uv.getY(i) * H / 8); const m = new THREE.Mesh(geo, wm); m.position.set((ax + bx) / 2, H / 2, (az + bz) / 2); m.rotation.y = -Math.atan2(bz - az, bx - ax); g.add(m); return m; };
@@ -42,16 +44,16 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
   if (!opt.noWalls) { wall(x0 - .6, z0 - .6, x0 - .6, z1 + 1, HS); wall(x1 + .6, z0 - .6, x1 + .6, z1 + 1, HS); }
   if (HS < HB && !opt.noWalls) for (const sx of [x0 - .6, x1 + .6]) { const geo = new THREE.BoxGeometry(1.2, HB - HS, 3); const m = new THREE.Mesh(geo, wm); m.position.set(sx, HS + (HB - HS) / 2, z0 + .9); g.add(m); }
   // 壁の上の笠石と腰の帯(のっぺり防止)
-  const cap = stoneMat(0xb8aa98, 1); if (!opt.noWalls) for (const [ax, az, bx, bz] of [[x0 - 1.3, z0 - .6, x1 + 1.3, z0 - .6], [x0 - .6, z0 - .6, x0 - .6, z1 + 1], [x1 + .6, z0 - .6, x1 + .6, z1 + 1]]) { const L = Math.hypot(bx - ax, bz - az) + .2; const along = Math.abs(bx - ax) > .1; const c = sbox(along ? L : 1.6, .35, along ? 1.6 : L, cap, (ax + bx) / 2, (along ? HB : HS) + .17, (az + bz) / 2, g); c.renderOrder = 0; const b2 = sbox(along ? L : 1.36, .4, along ? 1.36 : L, cap, (ax + bx) / 2, .2, (az + bz) / 2, g); }
+  const cap = stoneMat(frameCol(0xb8aa98), 1); if (!opt.noWalls) for (const [ax, az, bx, bz] of [[x0 - 1.3, z0 - .6, x1 + 1.3, z0 - .6], [x0 - .6, z0 - .6, x0 - .6, z1 + 1], [x1 + .6, z0 - .6, x1 + .6, z1 + 1]]) { const L = Math.hypot(bx - ax, bz - az) + .2; const along = Math.abs(bx - ax) > .1; const c = sbox(along ? L : 1.6, .35, along ? 1.6 : L, cap, (ax + bx) / 2, (along ? HB : HS) + .17, (az + bz) / 2, g); c.renderOrder = 0; const b2 = sbox(along ? L : 1.36, .4, along ? 1.36 : L, cap, (ax + bx) / 2, .2, (az + bz) / 2, g); }
   // 付け柱(壁の厚みと構造): 奥の壁と左右の壁に一定の間隔で。扉と燭台の位置はよける。壁の足もとには腰石の帯
   const pcols: { x0: number; x1: number; z0: number; z1: number }[] = [];
-  if (!opt.noWalls) { const pm = stoneMat(0xc2b4a0, 1); const tx = (opt.torches || [[x0 + 1, z0], [x1 - 1, z0], [0, z0]]).map(t => t[0]);
+  if (!opt.noWalls) { const pm = stoneMat(frameCol(0xc2b4a0), 1); const tx = (opt.torches || [[x0 + 1, z0], [x1 - 1, z0], [0, z0]]).map(t => t[0]);
     const nB = Math.max(2, Math.round(w / 5)); for (let i = 1; i < nB; i++) { const x = x0 + i * w / nB; if (Math.abs(x) < 3.2 || tx.some(t => Math.abs(t - x) < 1.1) || (opt.gap && x > opt.gap.x0 - 1 && x < opt.gap.x1 + 1)) continue; const p2 = pilaster(pm, HB); p2.position.set(x, 0, z0); g.add(p2); pcols.push({ x0: x - .6, x1: x + .6, z0: z0, z1: z0 + .7 }); }
     const nS = Math.max(2, Math.round(d / 5)); for (const [sx, rot] of [[x0, Math.PI / 2], [x1, -Math.PI / 2]] as const) for (let i = 1; i < nS; i++) { const z = z0 + i * (z1 - z0 + 1) / nS; const p2 = pilaster(pm, HS); p2.position.set(sx, 0, z); p2.rotation.y = rot; g.add(p2); pcols.push(sx < 0 ? { x0: sx, x1: sx + .7, z0: z - .6, z1: z + .6 } : { x0: sx - .7, x1: sx, z0: z - .6, z1: z + .6 }); }
-    const sk = stoneMat(0x8a8070, 1); for (const [cx, cz, L, along] of [[0, z0 + .09, w + 1.2, true], [x0 + .09, (z0 + z1) / 2 + .5, d + 3, false], [x1 - .09, (z0 + z1) / 2 + .5, d + 3, false]] as const) sbox(along ? L : .18, .42, along ? .18 : L, sk, cx, .21, cz, g); }
+    const sk = stoneMat(frameCol(0x8a8070), 1); for (const [cx, cz, L, along] of [[0, z0 + .09, w + 1.2, true], [x0 + .09, (z0 + z1) / 2 + .5, d + 3, false], [x1 - .09, (z0 + z1) / 2 + .5, d + 3, false]] as const) sbox(along ? L : .18, .42, along ? .18 : L, sk, cx, .21, cz, g); }
   // 手前の低い縁
-  if (!opt.noWalls) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip); }
-  const amb = new THREE.HemisphereLight(0xb8c4ff, 0x2a1c18, opt.amb ?? .75); g.add(amb);
+  if (!opt.noWalls && !opt.frame) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, .5, .8), wm); lip.position.set(0, .25, z1 + 1.6); g.add(lip); }
+  const amb = new THREE.HemisphereLight(opt.frame ? 0xd4d8ff : 0xb8c4ff, opt.frame ? 0x6a5a5c : 0x2a1c18, opt.amb ?? .75); g.add(amb);
   const sun = new THREE.DirectionalLight(0xfff0d8, opt.shadow ? 1.25 : .9); sun.position.set(-7, 16, 9); g.add(sun);
   if (opt.shadow) { sun.castShadow = true; const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -w / 2 - 3; sc.right = w / 2 + 3; sc.top = d / 2 + 6; sc.bottom = -d / 2 - 6; sc.near = 1; sc.far = 60; { const q = Platform.mobile ? 1024 : 2048; sun.shadow.mapSize.set(q, q); } sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.target.position.set(0, 0, (z0 + z1) / 2); g.add(sun.target); }
   // 壁ぎわの床を暗く(接地の陰)
@@ -82,7 +84,7 @@ export function buildRoom(w: number, d: number, opt: { tint?: number; wallTint?:
 }
 // 柱(台座・柱身・柱頭)
 export function pillar(room: Room, x: number, z: number, r = .55, h = 4.2) {
-  const sm = stoneMat(0xd8ccbc, 1); const g = room.group;
+  const sm = stoneMat(frameCol(0xd8ccbc), 1); const g = room.group;
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, h - .9, 16, 1), sm); sh.position.set(x, h / 2, z); g.add(sh);
   // 縦の溝(フルート)を細い影の帯で
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const f = new THREE.Mesh(new THREE.BoxGeometry(.05, h - 1.1, .05), new THREE.MeshStandardMaterial({ color: 0x5a5048, roughness: 1 })); f.position.set(x + Math.cos(a) * r * .98, h / 2, z + Math.sin(a) * r * .98); g.add(f); }
@@ -136,7 +138,7 @@ function sigilTex() { if (_dt.sig) return _dt.sig; const [c, g] = cvs(256, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _dt.sig = t; }
 function leakTex() { if (_dt.leak) return _dt.leak; const [c, g] = cvs(64, 256); const gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256); const v = g.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.15, 'rgba(0,0,0,0)'); v.addColorStop(.9, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 64, 256); const t = new THREE.CanvasTexture(c); return _dt.leak = t; }
 export function heavyDoor(room: Room, x: number, z: number, w: number, h: number, col: number): HeavyDoor {
-  const g = new THREE.Group(); const sm = stoneMat(0xb8a898, 1), dk = stoneMat(0x6a6058, 1); const C = new THREE.Color(col);
+  const g = new THREE.Group(); const sm = stoneMat(frameCol(0xb8a898), 1), dk = stoneMat(frameCol(0x6a6058), 1); const C = new THREE.Color(col);
   // 枠:段のついた柱・台座・まぐさ石・要石
   for (const s of [-1, 1]) { sbox(1.0, h + .2, 1.3, sm, s * (w / 2 + .5), (h + .2) / 2, 0, g); sbox(.3, h, 1.5, dk, s * (w / 2 + .12), h / 2, 0, g); sbox(1.4, .5, 1.7, sm, s * (w / 2 + .5), .25, 0, g); sbox(1.25, .25, 1.55, sm, s * (w / 2 + .5), h + .05, 0, g); }
   sbox(w + 2.6, 1.0, 1.5, sm, 0, h + .7, 0, g); sbox(w + 3.0, .3, 1.75, sm, 0, h + 1.35, 0, g); sbox(w + .4, .25, 1.45, dk, 0, h + .1, 0, g);

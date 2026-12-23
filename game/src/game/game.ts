@@ -18,7 +18,6 @@ import { roll as rollPick, showPick } from '../ui/pick';
 import { Party } from './companion';
 import { roll, revealPet } from '../ui/gacha';
 import { Tutorial } from './tutorial';
-import { openBuild } from '../ui/buildui';
 import { showResults, showHistory, dpsOverlay, RunInfo } from '../ui/results';
 import { World, Hero, Enemy } from './world';
 import { PETS, PetDef, WEAPONS, NEW_WEAPONS, ownedWeapons } from './data';
@@ -26,6 +25,8 @@ import { decorate } from './decor';
 import { atmos, grade } from '../engine/atmos';
 import { setFormCtx } from '../engine/forms';
 import { setSolidCtx } from '../engine/solid';
+import { dress, frameOf } from './scenery';
+import { Stage } from '../ui/stage';
 import { Save } from './save';
 import { Platform } from '../platform';
 import { applySettings } from '../ui/settings';
@@ -113,8 +114,7 @@ export class Game {
     this.spots.push({ x: R.x0 + 2.6, z: -.7, r: 1.75, label: '案内人ミルラ', act: () => this.talkGuideTrain() });
     this.spots.push({ x: R.x0 + .4, z: 1.5, r: 1.7, label: '拠点へ戻る', act: () => this.enterLobby() });
   }
-  openBuildPanel(w: string) { this.paused = true; const el = document.createElement('div'); el.className = 'perks'; el.innerHTML = `<div class="panel fade-in"><div class="phead"><h3>${WEAPONS.find(x => x.id === w)?.name || w}のビルド</h3><button class="btn sm tostar">星脈の回路へ <small>Tab</small></button><button class="x">✕</button></div><div class="bhost"></div></div>`; document.getElementById('ui')!.appendChild(el);
-    openBuild(el.querySelector('.bhost') as HTMLElement, w, () => this.W.hero.refresh()); const close = () => { removeEventListener('keydown', key, true); el.remove(); this.paused = false; this.W.hero.refresh(); }; const toStar = () => { close(); this.openStar(); }; const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.code === Input.K.tree) { e.preventDefault(); e.stopImmediatePropagation(); toStar(); } }; addEventListener('keydown', key, true); (el.querySelector('.x') as HTMLElement).onclick = close; (el.querySelector('.tostar') as HTMLElement).onclick = toStar; }
+  openBuildPanel(w: string) { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }, w); }
   openStar() { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
   async offerTutorial() { if (this.mode !== 'lobby' || Tutorial.cur) return; const c = await this.ui.dialog('案内人ミルラ', ['ようこそ。この塔は初めて?', '訓練場で、戦い方をひととおり練習していかない?'], ['練習する', 'あとで(メニューからいつでもできる)']); if (c === 0) this.startTutorial(0); }
   async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
@@ -175,7 +175,7 @@ export class Game {
     this.W.clearEntities(); this.dropRoom(); this.spots = []; this.cleared = false; this.trial = null; this.waveIdx = 0; this.waveLeft = 0; this.pend = []; this.stairs = null; this.guardGone = false; this.idleT = 0; this.R.focus = null; Assets.trimField(roof ? 'b_summit' : B.field);
     const big = !!guardId || roof; const w = roof ? 40 : big ? 34 : 26 + ((Math.random() * 3) | 0) * 2, d = roof ? 36 : big ? 22 : 16 + ((Math.random() * 2) | 0) * 2;
     const shadow = this.run.kind === 'basement';
-    const R = buildRoom(w, d, { gap: big ? undefined : { x0: -1.7, x1: 1.7, y1: 4.4 }, noWalls: roof, set: roof ? 'b_summit' : B.field, tint: shadow ? 0x9a90c8 : roof ? 0xffffff : B.tint, amb: roof ? 1.1 : (B.amb ?? .7) * (shadow ? .7 : 1), shadow: true, nscale: 2.2, torches: roof ? [] : undefined }); this.W.room = R; this.R.scene.add(R.group);
+    const R = buildRoom(w, d, { gap: big ? undefined : { x0: -1.7, x1: 1.7, y1: 4.4 }, noWalls: roof, frame: roof ? undefined : frameOf(shadow ? 'crumble' : B.id), set: roof ? 'b_summit' : B.field, tint: shadow ? 0x9a90c8 : roof ? 0xffffff : B.tint, amb: roof ? 1.1 : Math.max(1.05, (B.amb ?? .7) * 1.35) * (shadow ? .75 : 1), shadow: true, nscale: 2.2, torches: roof ? [] : undefined }); this.W.room = R; this.R.scene.add(R.group);
     for (const L of R.lights) L.color.set(shadow ? 0x9a7aff : B.torch);
     this.R.fitRoom(R.x0, R.x1, R.z0, R.z1, 4); (this.R as any).bloom0 ??= this.R.bloom.strength; this.R.bloom.strength = roof ? .22 : (this.R as any).bloom0; this.R.bloom.threshold = roof ? .95 : .82; this.R.scene.fog = roof ? new THREE.Fog(0xaac6e6, 200, 1300) : new THREE.Fog(B.fog, 60, 120); this.R.scene.background = new THREE.Color(roof ? 0xbcd8ff : B.fog);
     this.R.cam.far = roof ? 1400 : 950; this.R.cam.updateProjectionMatrix();
@@ -184,6 +184,7 @@ export class Game {
     if (!big && Math.random() < .7) { const n = (Math.random() * 3) | 0; for (let i = 0; i < n; i++) { const s = Math.random() < .5 ? -1 : 1; pillar(R, s * (4 + Math.random() * (w / 2 - 9)), R.z0 + 3 + Math.random() * (d - 9), .55); } }
     if (!big) { corridor(R, B.field, 3.4, 4.4, 8, shadow ? 0x9a5aff : B.torch); const hd = heavyDoor(R, 0, R.z0 + .7, 3.4, 4.4, shadow ? 0x9a5aff : 0xa88bff); R.door = { x: 0, z: R.z0 + 1.6, open: false, heavy: hd, mesh: hd.group }; }
     else R.door = undefined as any;
+    if (!roof) dress(R, shadow ? 'crumble' : B.id, big, fl * 7 + this.run.room * 131 + (this.run.kind === 'basement' ? 5000 : 0) + 1, R.cols.map(c => ({ x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2, r: Math.max(c.x1 - c.x0, c.z1 - c.z0) < 2.4 ? Math.max(c.x1 - c.x0, c.z1 - c.z0) * .55 : 0 })));
     castRoom(R.group); const q = new URLSearchParams(location.search); if (!q.has('nomerge')) { mergeStatic(R, [R.door?.mesh]); batchSprites(R); } fixLights(R, Platform.mobile ? 6 : 9);
     const H = this.W.hero; H.x = 0; H.z = R.z1 - 1.5; H.state = 'free'; H.mv = null; this.R.follow(H.x, H.z, 1, true); this.petX = H.x - 1; this.petZ = H.z; this.party.place(H.x, H.z); for (const c of this.party.list) c.max = c.maxHp();
     // 階層の強さ(エンドレスは青天井)
@@ -316,12 +317,15 @@ export class Game {
     if (k === 'tower') Save.d.bestFloor = Math.max(Save.d.bestFloor, this.run.floor); if (k === 'basement') Save.d.bestBase = Math.max(Save.d.bestBase, this.run.floor); if (k === 'endless') Save.d.bestEndless = Math.max(Save.d.bestEndless, this.run.floor); Save.write(); setTimeout(() => this.endRun('敗北'), 2200); }, 600); }
   exReady = false;
   async loadExHero() { if (Assets.sheets.exhero) return; if (Assets.emeta.exhero) return Assets.sheet('exhero'); await Assets.atlas('exhero', 'exhero').catch(() => { }); }
+  // 星脈の回路の中央の舞台(はじめて開いたときに作り、使い回す)
+  stage: Stage | null = null; getStage() { return this.stage ||= new Stage(this); }
   // ---------- 毎フレーム ----------
   frame(dt: number) {
     const W = this.W; if (!W) return; let gdt = dt;
     if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * .08; }
     if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if (this.mode === 'tower' && !this.paused) this.W.combat.tick(gdt); else if (this.mode === 'train' && this.dps?.on) this.W.combat.tick(gdt); if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy || this.loading > 0;
+    if (this.stage?.on) { this.stage.update(dt, this.stage.shiftX); this.R.hd.uniforms.uFocus.value = .5; this.R.render(); Input.endFrame(); return; }
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     Input.tick(dt); if (blocked || this.paused) Input.clearBuf(); W.hero.lock = blocked; if (!blocked) {
       if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ inRun: this.mode === 'tower' && !this.busy, onSuspend: () => this.suspendRun(), onAbandon: () => this.abandonRun(), onHistory: () => showHistory((Save.d as any).hist || []), onTut: this.mode === 'tower' ? undefined : () => this.askTutorial(), weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }

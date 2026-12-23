@@ -96,7 +96,7 @@ export const Bgm = {
   resume() { if (this.cur && ctx && !this.timer) this.start(); },
   stop() { this.cur = ''; clearInterval(this.timer); this.timer = 0; },
   start() { const s = SONGS[this.cur]; if (!s || !ctx) return; const sp = 60 / s.bpm / 2; let next = ctx.currentTime + .1;
-    this.timer = setInterval(() => { if (!ctx) return; while (next < ctx.currentTime + .25) { this.tick(s, next, sp); next += sp; this.step++; } }, 60); },
+    this.timer = setInterval(() => { if (!ctx) return; if (next < ctx.currentTime - .3) next = ctx.currentTime + .05; /* 画面を閉じていた間の分は鳴らさず、今から続ける */ while (next < ctx.currentTime + .25) { this.tick(s, next, sp); next += sp; this.step++; } }, 60); },
   tick(s: Song, t: number, sp: number) { const c = ctx!; const bar = Math.floor(this.step / 16) % s.prog.length, i = this.step % 16; const ch = s.prog[bar]; const hz = (n: number) => 440 * Math.pow(2, (s.key + n - 69) / 12);
     if (i === 0) for (const n of ch) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = s.pad; o.frequency.value = hz(n); f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .4); g.gain.linearRampToValueAtTime(0, t + sp * 16); o.connect(f); f.connect(g); g.connect(bgmBus); g.connect(rev); o.start(t); o.stop(t + sp * 16 + .1); }
     const L = s.lead.split('.'); const ln = L[(this.step) % L.length]; if (ln !== '' && ln !== undefined && (this.step >> 4) % 2 === 1) { const n = +ln; const o = c.createOscillator(), g = c.createGain(); o.type = s.leadT; o.frequency.value = hz(n + 12); env(g, t, .01, .05, sp * 1.8); o.connect(g); g.connect(bgmBus); g.connect(rev); o.start(t); o.stop(t + sp * 2); }

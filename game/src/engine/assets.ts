@@ -46,4 +46,5 @@ export const Assets = {
 
 export const isOldArt = () => OLD;
 // 画面用の絵(顔・全身・カットイン・武器アイコン)。?oldart で改修前の ui/ に戻せる
-export const uiArt = (f: string) => import.meta.env.BASE_URL + (OLD ? 'ui/' : 'ui_hd/') + f;
+// 顔・全身・肖像は、ゲーム中のキャラと同じ立体から作ったドット絵(ui_px/)で統一
+export const uiArt = (f: string) => { const at = (x: string) => import.meta.env.BASE_URL + (OLD ? 'ui/' : /^(face_|cut|outfit_|guide|portrait_)/.test(x) ? 'ui_px/' : 'ui_hd/') + x; return f ? at(f) : at(''); };

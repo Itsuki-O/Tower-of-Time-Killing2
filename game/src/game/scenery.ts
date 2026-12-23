@@ -68,6 +68,10 @@ const upG = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), dnG = new THREE.P
 interface It { x: number; y: number; z: number; s: number; f?: number; c: number; r?: number; w?: number }
 function inst(g: THREE.Group, geo: THREE.BufferGeometry, m: THREE.Material, L: It[], tilt: number, ord = 0) { if (!L.length) return; const im = new THREE.InstancedMesh(geo, m, L.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(); L.forEach((o, i) => { q.setFromEuler(new THREE.Euler(tilt, o.r || 0, 0, 'YXZ')); im.setMatrixAt(i, M.compose(new THREE.Vector3(o.x, o.y, o.z), q, new THREE.Vector3(o.s * (o.w || 1) * (o.f || 1), o.s, tilt ? 1 : o.s))); im.setColorAt(i, c.setScalar(o.c)); }); im.frustumCulled = false; im.renderOrder = ord; im.receiveShadow = false; im.userData.dyn = true; g.add(im); }
 
+// ほかの画面(タイトルなど)でも同じ草木を使う
+export function foliage(g: THREE.Group, biome: string, i: number, L: It[], tilt = -.3) { const p = (TH[biome] || TH.dungeon).plants[i]; const key = biome + i + p[0]; inst(g, upG, swayMat(tex('pl', key, 48, 48, q => PLANT[p[0]](q, p[1], p[2])), key, /pebble|book|candle|gear|shard/.test(p[0]) ? .0001 : 1), L, tilt); }
+export const sway = (t: number) => { SW.value = t; };
+
 export function dress(R: Room, biome: string, big: boolean, seed: number, keep: { x: number; z: number; r: number }[] = []) { const T = TH[biome] || TH.dungeon; sd = 1 + (seed * 7919) % 2147483640; const g = R.group; const W = R.x1 - R.x0, D = R.z1 - R.z0; R.anim.push(t => { SW.value = t; });
   const free = (x: number, z: number, r = .3) => !keep.some(k => Math.hypot(k.x - x, k.z - z) < k.r + r) && Math.abs(x) > (z < R.z0 + 2.6 ? 2.9 : 0);
   // 角の段(高低差): 2段の石積み。先に置いた樽や壺などは、その上に載せ直す。部屋ごとに位置と形が変わる
@@ -87,6 +91,13 @@ export function dress(R: Room, biome: string, big: boolean, seed: number, keep: 
   // 床の染み・ひび・水たまり
   T.decal.forEach((d, i) => { const key = 'dc' + d[0]; const m = new THREE.MeshLambertMaterial({ map: tex('dc', key, 64, 64, DECAL[d[0]], false), color: d[1], transparent: true, opacity: d[2], depthWrite: false }); if (d[1] > 0xff6000 && biome === 'magma') { m.emissive.setHex(d[1]); m.emissiveIntensity = .9; m.emissiveMap = m.map; } const A: It[] = []; const n = Math.round(W * D * .022) + 2; for (let k = 0; k < n; k++) A.push({ x: rr(R.x0 + 2, R.x1 - 2), y: .018 + i * .004, z: rr(R.z0 + 2.6, R.z1 + .4), s: rr(1.1, 3), r: rr(0, 6), c: rr(.8, 1) }); inst(g, flG, m, A, 0, 1); });
   edge(R, T, biome); setPieces(R, biome, big, W);
+}
+// 拠点と訓練場: 壁を伝う蔦、柱の根元の草花、手前の植えこみ、壁から垂れる旗飾り
+export function dressHall(R: Room, kind: 'lobby' | 'train', keep: { x: number; z: number; r: number }[]) { sd = kind === 'lobby' ? 4321 : 777; const g = R.group, W = R.x1 - R.x0, D = R.z1 - R.z0; R.anim.push(t => { SW.value = t; }); const ok = (x: number, z: number) => !keep.some(k => Math.hypot(k.x - x, k.z - z) < k.r);
+  const L: It[][] = [[], [], [], []]; const spot = (x: number, z: number, n: number, b = 1) => { for (let i = 0; i < n; i++) { const a = x + rr(-.55, .55), c = z + rr(-.3, .35); if (ok(a, c)) L[Math.floor(R_() * 4)].push({ x: a, y: -.02, z: c, s: rr(.6, 1.15) * b, f: R_() > .5 ? 1 : -1, c: rr(.85, 1.15) }); } }; for (let i = 0; i < 9; i++) { const k = (i + .5) / 9; spot(R.x0 + W * k, R.z0 + .35, 4); } for (let i = 0; i < 5; i++) { const z = R.z0 + D * (i + .6) / 5.4; spot(R.x0 + .4, z, 4); spot(R.x1 - .4, z, 4); }
+  const FL: It[] = []; for (let i = 0; i < Math.round(W * 1.3); i++) { const x = R.x0 - 1 + (W + 2) * (i + R_()) / (W * 1.3); const e = Math.pow(Math.abs(x) / (W / 2), 3); FL.push({ x, y: -.8 - rr(0, .25), z: R.z1 + rr(1.6, 2.4), s: rr(1.1, 1.6) + e * rr(1, 2.4), f: R_() > .5 ? 1 : -1, c: rr(.3, .5) }); }
+  const set: [string, number][] = kind === 'lobby' ? [['dungeon', 3], ['throne', 0], ['crumble', 1], ['library', 2]] : [['storm', 0], ['storm', 1], ['dungeon', 3], ['dungeon', 2]]; set.forEach(([b, i], k) => foliage(g, b, i, L[k], -.42)); foliage(g, 'dungeon', 3, FL, -.42);
+  const T = TH[kind === 'lobby' ? 'throne' : 'storm']; T.hang.slice(0, 2).forEach((h, i) => { const key = kind + 'h' + i; const m = swayMat(tex('hg', key, 24, 72, q => HANG[h[0]](q, h[1], h[2])), key, -.35); const A: It[] = []; for (let k = 0; k < W * .3; k++) { const x = rr(R.x0 + .5, R.x1 - .5); if (Math.abs(x) < 3.4) continue; A.push({ x, y: 4.6, z: R.z0 + .2, s: rr(1.6, 3), w: .4, f: 1, c: rr(.8, 1.1) }); } inst(g, dnG, m, A, 0); });
 }
 // 手前: のっぺりした板をやめ、欠けや段差のある石積みの縁と、その下へ落ちる崖
 function edge(R: Room, T: Th, biome: string) { const g = R.group; const W = R.x1 - R.x0; const st = stoneMat(0xffffff, 1); (st.color as THREE.Color).setHex(T.steps).multiplyScalar(2.3); const dk = stoneMat(0xffffff, 1); (dk.color as THREE.Color).setHex(T.steps).multiplyScalar(1); void biome;

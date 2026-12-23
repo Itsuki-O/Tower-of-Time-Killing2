@@ -1,5 +1,5 @@
 import { uiArt } from '../engine/assets';
-const UIA = uiArt('');
+const UIA = uiArt(''), UIP = uiArt('face_').replace('face_', '');
 // 挑戦ごとにランダムで決まるお供の「選ばれ方」の演出。光の色はその子の色。
 import { PETS } from '../game/data';
 import { aiOf } from '../game/companion';
@@ -29,7 +29,7 @@ function summonShow(ids: string[], news: boolean[]) { return new Promise<void>(r
     if (t > 2.6 && phase === 1) { phase = 2; reveal(); }
     if (phase < 3) requestAnimationFrame(frame); };
   const reveal = () => { phase = 3; el.classList.add('show'); (el.querySelector('.scap') as HTMLElement).textContent = 'この挑戦のお供が決まった'; const box = el.querySelector('.cards') as HTMLElement; box.classList.toggle('one', ids.length === 1);
-    ids.forEach((id, i) => { const p = PETS.find(x => x.id === id)!; const st = 3; const c = document.createElement('div'); c.className = 'card'; c.style.setProperty('--pc', p.col); c.innerHTML = `<div class="in"><div class="bk"></div><div class="fr"><img src="${UIA}face_pet_${id}.webp" alt=""><b>${p.name}</b><i>${p.role}</i><small>得意技「${aiOf(id).skill}」</small>${news[i] ? '<em>はじめまして!</em>' : '<em class="up">また会えたね</em>'}</div></div>`; box.appendChild(c);
+    ids.forEach((id, i) => { const p = PETS.find(x => x.id === id)!; const st = 3; const c = document.createElement('div'); c.className = 'card'; c.style.setProperty('--pc', p.col); c.innerHTML = `<div class="in"><div class="bk"></div><div class="fr"><img src="${UIP}face_pet_${id}.webp" alt=""><b>${p.name}</b><i>${p.role}</i><small>得意技「${aiOf(id).skill}」</small>${news[i] ? '<em>はじめまして!</em>' : '<em class="up">また会えたね</em>'}</div></div>`; box.appendChild(c);
       setTimeout(() => { c.classList.add('flip'); Sfx.play(st >= 5 ? 'unlock' : st >= 4 ? 'just' : 'ok'); }, (ids.length === 1 ? 300 : 200 + i * 170) / fast); });
     const ok = document.createElement('button'); ok.className = 'btn gold ok'; ok.textContent = 'OK'; ok.onclick = finish; setTimeout(() => el.appendChild(ok), (400 + ids.length * 170) / fast); };
   const finish = () => { done = true; el.remove(); res(); };

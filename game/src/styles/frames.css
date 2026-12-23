@@ -1,0 +1,81 @@
+/* ===== 画面の部品(全面刷新): 金属の枠・石の地・革・宝石のドット絵。すべての画面がこの部品を使う ===== */
+:root{--b-panel:22px}
+/* 板 */
+.panel,.petsel .ps-card,.cir .cside{border:var(--b-panel) solid transparent!important;border-image:var(--fr-panel) 13 / 26px / 4px stretch!important;background:linear-gradient(180deg,rgba(60,80,170,.16),rgba(0,0,14,.42)) padding-box,var(--fr-stone) 0 0/128px 128px padding-box #141836!important;clip-path:none!important;box-shadow:0 10px 0 -4px rgba(0,0,8,.45),0 18px 40px rgba(0,0,8,.6)!important;image-rendering:pixelated}
+.panel::before{display:none!important}
+.panel{background-origin:padding-box!important;background-clip:padding-box!important}
+.cir .cside{--b-panel:18px;right:4px;padding:4px 6px}
+.panel h3,.pause h3{border:0}
+/* 会話: 羊皮紙+革と金具 */
+.dialog.panel,.dialog{border:20px solid transparent!important;border-image:var(--fr-parch) 12 / 24px / 4px stretch!important;background:var(--fr-paper) 0 0/128px 128px padding-box #eadcb8!important;clip-path:none!important;box-shadow:0 12px 26px rgba(0,0,0,.55)!important;padding:8px 14px!important;image-rendering:pixelated}
+.dialog::after{display:none!important}.dialog.has-por{padding-left:176px!important}
+.dialog .por{left:-6px!important;bottom:-10px!important}
+.dialog .who{top:-34px!important;left:0;padding:3px 16px!important;border:6px solid transparent!important;border-image:var(--fr-gold) 4 fill / 8px stretch!important;background:none!important;box-shadow:none!important}.dialog.has-por .who{left:176px!important}
+.dialog .who span{color:#2a1604!important;-webkit-text-fill-color:#2a1604!important;text-shadow:0 1px 0 rgba(255,244,210,.6)!important}
+/* ボタン: ふつう・乗せたとき・押したとき・選択中・使えない を、板の出っぱりとへこみで見分ける */
+.btn,.stabs button,.wtabs button,.btabs button,.seg button,.cir .cseg button,.cir .czm button,.weplist button,.x,.pickm .bts button,.dtabs .btn,.tpanel button{appearance:none;border:8px solid transparent!important;border-image:var(--fr-btn) 4 fill / 8px stretch!important;background:none!important;clip-path:none!important;box-shadow:none!important;border-radius:0!important;color:#eef2ff!important;text-shadow:0 2px 0 #0a0c20!important;cursor:pointer;image-rendering:pixelated;transition:filter .1s!important;touch-action:manipulation}
+.btn{padding:6px 16px;letter-spacing:.06em}
+.btn::before,.btn::after,.stabs button.on::after{display:none!important}
+.btn:hover,.btn.sel,.stabs button:hover,.wtabs button:hover,.btabs button:hover,.seg button:hover,.cir .cseg button:hover,.cir .czm button:hover,.x:hover,.pickm .bts button:hover,.weplist button:hover{border-image-source:var(--fr-btnh)!important;background:none!important;transform:none!important;filter:none!important;text-shadow:0 2px 0 #0a1038!important}
+.btn:active,.stabs button:active,.wtabs button:active,.btabs button:active,.seg button:active,.cir .cseg button:active,.cir .czm button:active,.x:active,.pickm .bts button:active,.weplist button:active{border-image-source:var(--fr-btnp)!important;transform:translateY(2px)!important;filter:brightness(1.1)!important}
+.btn.gold,.stabs button.on,.wtabs button.on,.btabs button.on,.seg button.on,.cir .cseg button.on,.weplist button.on{border-image-source:var(--fr-gold)!important;background:none!important;color:#2a1604!important;text-shadow:0 1px 0 rgba(255,246,214,.75)!important}
+.btn.gold small{color:#5a3a10!important}
+.btn.gold:hover,.btn.gold.sel{border-image-source:var(--fr-goldh)!important;background:none!important}.btn.gold:active{border-image-source:var(--fr-goldp)!important}
+.btn.red{border-image-source:var(--fr-red)!important;background:none!important}.btn.red:hover{border-image-source:var(--fr-redh)!important}
+.btn:disabled,.btn[disabled]{border-image-source:var(--fr-dis)!important;color:#8e93a8!important;cursor:not-allowed;transform:none!important}
+.btn:focus-visible,.stabs button:focus-visible,.cir button:focus-visible{outline:2px solid #fff6c8;outline-offset:1px}
+.btn.sm{padding:1px 8px;border-width:6px!important;border-image-width:6px!important}
+.x{width:36px!important;height:34px!important;padding:0!important;line-height:1;font-size:14px!important;display:grid;place-items:center}
+.stabs{border-bottom:0!important;gap:4px}.stabs button{padding:3px 14px!important}.wtabs button{padding:1px 12px!important}.btabs button{padding:1px 0!important}.seg button{padding:0 8px!important}
+.cir .cseg button{padding:1px 8px}.cir .czm button{padding:0;width:40px;height:38px}
+/* 小さな枠(武器・技・お供・道具) */
+.wgrid button,.cir .cws button,.bc,.pgrid .pc,.dlist .de,.sgrid>*,.ogrid>*,.gacha .pc{border:6px solid transparent!important;border-image:var(--fr-slot) 4 fill / 8px stretch!important;background:none!important;box-shadow:none!important;clip-path:none!important;border-radius:0!important;image-rendering:pixelated}
+.wgrid button.on,.cir .cws button.on,.bc.on,.sgrid>.on,.ogrid>.on{border-image-source:var(--fr-slotg)!important;filter:brightness(1.12)}
+.wgrid button:hover:not(.lk),.cir .cws button:hover,.bc:hover,.dlist .de.known:hover{border-image-source:var(--fr-slotg)!important}
+.cir .cws button{padding:0!important}.wgrid button{padding:2px 0!important}
+.wsel .wgrid button.lk{opacity:.55}
+/* 強化の3択: 石板 */
+.pickm .card{border:22px solid transparent!important;border-image:var(--fr-panel) 13 / 26px / 2px stretch!important;background:linear-gradient(180deg,color-mix(in srgb,var(--c,#6a8aff) 26%,transparent),rgba(0,0,14,.4)) padding-box,var(--fr-stone) 0 0/128px 128px padding-box #141836!important;clip-path:none!important;box-shadow:0 10px 24px rgba(0,0,8,.6)!important;image-rendering:pixelated}
+.pickm .card::before,.pickm .card::after{display:none!important}
+.pickm .card.sel,.pickm .card:hover{filter:brightness(1.18);transform:translateY(-8px)!important}
+/* 知らせ・案内の札 */
+.prompt{border:6px solid transparent!important;border-image:var(--fr-slotg) 4 fill / 8px stretch!important;background:none!important;clip-path:none!important;box-shadow:none!important;padding:1px 10px 1px 4px!important;text-shadow:0 2px 0 #000}
+.toast{border:8px solid transparent;border-image:var(--fr-slotg) 4 fill / 8px stretch;background:none!important;padding:4px 26px!important;text-shadow:0 2px 0 #000}.toast::before,.toast::after{display:none!important}
+.achT,.tut,.hud .spup{image-rendering:pixelated}
+.tut:not(.pop){border:10px solid transparent!important;border-image:var(--fr-parch) 12 / 20px / 3px stretch!important;background:var(--fr-paper) 0 0/128px 128px padding-box #eadcb8!important;clip-path:none!important;box-shadow:0 8px 18px rgba(0,0,0,.45)!important}
+/* 進み具合・切り替え */
+.srow input[type=range]{appearance:none;height:14px;border:6px solid transparent;border-image:var(--fr-bar) 4 fill / 8px stretch;background:none;padding:0 2px}
+.srow input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:24px;border:6px solid transparent;border-image:var(--fr-gold) 4 fill / 6px stretch;cursor:grab;margin-top:0}
+.srow input[type=range]::-moz-range-thumb{width:8px;height:14px;border:6px solid transparent;border-image:var(--fr-gold) 4 fill / 6px stretch;background:none;border-radius:0}
+.tog{border-radius:0!important;width:58px!important;height:28px!important;border:6px solid transparent!important;border-image:var(--fr-slot) 4 fill / 8px stretch!important;background:none!important;box-shadow:none!important}
+.tog i{border-radius:0!important;width:22px!important;height:24px!important;top:-4px!important;left:-3px!important;background:none!important;border:6px solid transparent;border-image:var(--fr-dis) 4 fill / 6px stretch}
+.tog.on{border-image-source:var(--fr-slotg)!important}.tog.on i{left:27px!important;border-image-source:var(--fr-gold)}
+.news article{border:8px solid transparent!important;border-image:var(--fr-slot) 4 fill / 8px stretch!important;background:none!important;padding:8px 10px!important}.news article.new{border-image-source:var(--fr-slotg)!important}
+.badge{border-radius:0!important;border:2px solid #ffd8c8;box-shadow:0 2px 0 #4a0814!important;height:20px!important;line-height:16px!important}
+/* ===== 戦闘中の表示 ===== */
+.hud .floor{border:8px solid transparent!important;border-image:var(--fr-slotg) 4 fill / 8px stretch!important;background:none!important;clip-path:none!important;padding:0 18px 2px 12px!important;image-rendering:pixelated}
+.hud .floor::before,.hud .floor::after{display:none!important}
+.hud .sp{border:8px solid transparent!important;border-image:var(--fr-slotg) 4 fill / 8px stretch!important;background:none!important;clip-path:none!important;box-shadow:none!important;padding:0 8px!important;image-rendering:pixelated}
+.hud .wep .ic,.hud .pet i{border-radius:0!important;border:6px solid transparent;border-image:var(--fr-slotg) 4 fill / 8px stretch;background:none!important;box-shadow:none!important;image-rendering:pixelated}
+.hud .wep .ic{width:50px;height:50px}.hud .pet i{width:46px;height:46px}.hud .pet i img{width:36px!important;height:36px!important}
+.hud .hp .por{clip-path:none!important;width:70px!important;height:70px!important;border:8px solid transparent;border-image:var(--fr-panel) 13 fill / 18px / 3px stretch;background:none!important;image-rendering:pixelated}
+.hud .hp .por::before{display:none}.hud .hp .por img{left:50%!important;top:auto!important;bottom:-1px!important;width:56px!important;height:56px!important;margin-left:-28px!important}
+.hud .hp .frame{height:30px!important;padding:0 2px 0 34px!important;border:8px solid transparent;border-image:var(--fr-bar) 4 fill / 8px stretch;background:none!important;clip-path:none!important;box-shadow:none!important;image-rendering:pixelated}
+.hud .hp .frame::before{display:none!important}.hud .hp .lab{left:-2px!important;clip-path:none!important;background:none!important}
+.hud .boss .frame{border:8px solid transparent!important;border-image:var(--fr-bar) 4 fill / 8px stretch!important;background:none!important;clip-path:none!important;box-shadow:none!important;image-rendering:pixelated}
+.skbar .sk{border:0;filter:none!important}
+.skbar .sk::before{content:'';position:absolute;inset:-3px;border:8px solid transparent;border-image:var(--fr-slot) 4 fill / 8px stretch;image-rendering:pixelated}
+.skbar .sk.ready::before{border-image-source:var(--fr-slotg)}
+.skbar .sk .g{inset:4px!important;width:auto!important;height:auto!important}.skbar .sk.empty .g::before{display:none}
+.skbar .sk .cdm{inset:3px!important;clip-path:none!important}
+.skbar .sk .key{border:4px solid transparent;border-image:var(--fr-btn) 4 fill / 4px stretch;background:none!important;box-shadow:none!important;padding:0 2px!important;right:-5px!important;bottom:-7px!important}
+.kbd{border:5px solid transparent!important;border-image:var(--fr-btn) 4 fill / 6px stretch!important;background:none!important;border-radius:0!important;padding:0 4px!important;image-rendering:pixelated;box-shadow:none!important}
+/* タッチの操作 */
+.touch .tb{border-radius:0!important;border:10px solid transparent!important;border-image:var(--fr-btn) 4 fill / 10px stretch!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;image-rendering:pixelated;opacity:.92}
+.touch .tb.on,.touch .tb:active{border-image-source:var(--fr-goldh)!important;transform:translateY(2px) scale(.97)}
+.touch .atk{border-image-source:var(--fr-gold)!important}.touch .atk.on{border-image-source:var(--fr-goldh)!important}
+@media (max-height:480px){.panel{--b-panel:14px;border-image-width:18px!important}.btn{padding:3px 12px}.dialog.panel,.dialog{border-width:14px!important;border-image-width:18px!important;padding:4px 10px!important}.dialog.has-por{padding-left:126px!important}.dialog.has-por .who{left:122px!important}.pickm .card{border-width:14px!important;border-image-width:18px!important}.cir .cside{--b-panel:12px}}
+/* タイトルの文字: 金の縁と影で、景色の上でも読める */
+.title .logo .jp{color:#fff8e4!important;text-shadow:0 3px 0 #8a4a1c,0 6px 0 #3a1828,0 0 24px rgba(40,10,50,.7)!important}
+.title .logo .en{color:#ffe6c4!important;text-shadow:0 2px 0 #3a1828!important}.title .logo .line{height:4px!important;background:linear-gradient(90deg,#ffe6a0,#c8843a 60%,transparent)!important;box-shadow:0 2px 0 rgba(58,24,40,.8)}
+.title .ver{color:#ffe6d0!important;text-shadow:0 2px 0 #2a1020}

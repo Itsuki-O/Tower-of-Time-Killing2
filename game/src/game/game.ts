@@ -27,6 +27,7 @@ import { setFormCtx } from '../engine/forms';
 import { setSolidCtx } from '../engine/solid';
 import { dress, frameOf } from './scenery';
 import { Stage } from '../ui/stage';
+import { TitleScene } from '../ui/titlescene';
 import { Save } from './save';
 import { Platform } from '../platform';
 import { applySettings } from '../ui/settings';
@@ -48,7 +49,8 @@ export class Game {
     this.party = new Party(this.W); (this.W as any).party = this.party;
     this.W.onKillCb = (e) => this.onKill(e); this.W.onHeroDeadCb = () => this.onDead();
     this.buildLobby(); this.W.hero = new Hero(this.W); this.W.hero.x = 0; this.W.hero.z = 4; this.W.hero.lock = true; this.W.hero.a.place(0, 0, 4, false);
-    this.mode = 'title'; this.ui.title(async () => { const first = !Save.d.seenIntro; if (first) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); if (first || !Tutorial.sv().fin && !Tutorial.sv().done.length) setTimeout(() => this.offerTutorial(), 1600); });
+    this.titleS = new TitleScene(this); this.titleS.open();
+    this.mode = 'title'; this.ui.title(async () => { this.titleS?.close(); this.titleS = null; const first = !Save.d.seenIntro; if (first) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); if (first || !Tutorial.sv().fin && !Tutorial.sv().done.length) setTimeout(() => this.offerTutorial(), 1600); });
     let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; requestAnimationFrame(loop); /* 次のコマを先に予約する: 途中で何か失敗しても、ゲーム全体は止まらない */ try { this.frame(sm); } catch (e) { if (this.errN++ < 20) console.error('[frame]', e); Input.endFrame(); } }; requestAnimationFrame(loop);
   }
   // 経験: 共通(キャラ)と武器。レベルが上がるとSPの上限が増える
@@ -318,7 +320,7 @@ export class Game {
   exReady = false;
   async loadExHero() { if (Assets.sheets.exhero) return; if (Assets.emeta.exhero) return Assets.sheet('exhero'); await Assets.atlas('exhero', 'exhero').catch(() => { }); }
   // 星脈の回路の中央の舞台(はじめて開いたときに作り、使い回す)
-  stage: Stage | null = null; getStage() { return this.stage ||= new Stage(this); }
+  titleS: TitleScene | null = null; stage: Stage | null = null; getStage() { return this.stage ||= new Stage(this); }
   // ---------- 毎フレーム ----------
   frame(dt: number) {
     const W = this.W; if (!W) return; let gdt = dt;
@@ -326,6 +328,7 @@ export class Game {
     if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if (this.mode === 'tower' && !this.paused) this.W.combat.tick(gdt); else if (this.mode === 'train' && this.dps?.on) this.W.combat.tick(gdt); if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy || this.loading > 0;
     if (this.stage?.on) { this.stage.update(dt, this.stage.shiftX); this.R.hd.uniforms.uFocus.value = .5; this.R.render(); Input.endFrame(); return; }
+    if (this.mode === 'title' && this.titleS) { this.titleS.update(dt); this.R.hd.uniforms.uFocus.value = .42; this.R.render(); Input.endFrame(); return; }
     if (this.mode === 'title') { this.titleT += dt; const a = this.titleT * .12; this.R.camTarget.set(Math.sin(a) * 3, 0, -6); this.R.cam.position.set(Math.sin(a) * 8, 4.6, 1 + Math.cos(a) * 2); this.R.cam.lookAt(0, 3.4, -12); for (const f of W.room.anim) f(this.titleT, dt); W.time += dt; for (const e of W.enemies) e.update(dt); this.fx.update(dt); this.R.render(); Input.endFrame(); return; }
     Input.tick(dt); if (blocked || this.paused) Input.clearBuf(); W.hero.lock = blocked; if (!blocked) {
       if (Input.hit('Escape', Input.K.menu, 'menu')) { this.ui.settings({ inRun: this.mode === 'tower' && !this.busy, onSuspend: () => this.suspendRun(), onAbandon: () => this.abandonRun(), onHistory: () => showHistory((Save.d as any).hist || []), onTut: this.mode === 'tower' ? undefined : () => this.askTutorial(), weapons: this.mode === 'lobby' || this.mode === 'train', onWeapon: id => this.W.hero.setWeapon(id), owned: ownedWeapons(Save.d.weapons).map(w => w.id), onTitle: () => location.reload(), onPets: () => this.ui.petList(Save.d.petsMet), onDex: () => this.ui.dex(Assets.roster) }); }

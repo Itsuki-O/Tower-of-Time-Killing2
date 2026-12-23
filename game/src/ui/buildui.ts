@@ -28,7 +28,7 @@ export function openBuild(host: HTMLElement, w: string, onChange: () => void, on
       <h5 class="bh">改造(付けている技に1つずつ)</h5>${mods.length ? o.sk.filter(Boolean).map((id: string) => { const s = L.skills.find(x => x.id === id)!; const cur = o.mods[id]; const ok = modsFor(s.t).filter(m => mods.some(x => x.id === m.id)); return `<div class="bmodrow"><div class="bmh" style="--c:${s.col}"><span class="gl">${skillGlyph(s, s.col)}</span><b>${s.n}</b></div><div class="bgrid sm">${ok.length ? ok.map(m => card({ id: id + ':' + m.id, n: m.n, d: m.d, cost: 0, st: cur === m.id ? 'eq' : 'have', attr: 'data-mod', col: '#c9a6ff' })).join('') : '<p class="dim">この技に付けられる改造をまだ覚えていない。</p>'}</div></div>`; }).join('') : '<p class="dim">ツリーの「改造」の枝で覚えると、技の動きそのものを変えられる。</p>'}
       <h5 class="bh">奥義</h5><div class="bgrid">${ous.length ? ous.map(u => card({ id: u.id, n: u.name, d: u.d, cost: 0, st: o.ou === u.id ? 'eq' : 'have', attr: 'data-ou', glyph: skillGlyph({ ...u, k: 'ougi' }, u.col), col: u.col })).join('') : '<p class="dim">奥義はツリーの各道の奥(要の力の先)で覚える。</p>'}</div>
       <h5 class="bh">回避</h5><div class="bdg" style="--c:#${D.col.toString(16).padStart(6, '0')}"><b>${D.name}</b><span>${'◆'.repeat(D.n)} 連続${D.n}回・1回分の回復 ${D.rech}秒・無敵 ${D.inv}秒・反撃 ×${D.cmul}</span><small>${D.desc} 回避の型はツリー中央の輪で覚える。</small></div>`;
-    const ok = () => { Sfx.play('ok'); changed(); lo(); };
+    const ok = () => { Sfx.play('equip'); changed(); lo(); };
     bb.querySelectorAll('[data-sty]').forEach(b => (b as HTMLElement).onclick = () => { Build.setStyle(w, (b as HTMLElement).dataset.sty!) ? ok() : ng(); });
     bb.querySelectorAll('[data-slot]').forEach(b => (b as HTMLElement).onclick = (e) => { const rm = (e.target as HTMLElement).dataset.rm; if (rm !== undefined) { Build.setSkill(w, +rm, null); ok(); return; } pick = +(b as HTMLElement).dataset.slot!; Sfx.play('ui'); lo(); });
     bb.querySelectorAll('[data-sk]').forEach(b => (b as HTMLElement).onclick = () => { Build.setSkill(w, pick, (b as HTMLElement).dataset.sk!); pick = (pick + 1) % 4; ok(); });
@@ -36,7 +36,7 @@ export function openBuild(host: HTMLElement, w: string, onChange: () => void, on
     bb.querySelectorAll('[data-ou]').forEach(b => (b as HTMLElement).onclick = () => { Build.setOugi(w, (b as HTMLElement).dataset.ou!) ? ok() : ng(); }); };
   const show = () => { host.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.tab === tab)); closeBook(); closeBook = () => { }; bb.classList.toggle('treeb', tab === 'tree'); head();
     if (tab === 'tree') { bb.innerHTML = ''; closeBook = openBook(bb, w, changed); } else lo(); };
-  host.querySelectorAll('[data-tab]').forEach(b => (b as HTMLElement).onclick = () => { tab = (b as HTMLElement).dataset.tab!; Sfx.play('ui'); show(); });
+  host.querySelectorAll('[data-tab]').forEach(b => (b as HTMLElement).onclick = () => { tab = (b as HTMLElement).dataset.tab!; Sfx.play('tab'); show(); });
   show(); return () => closeBook();
 }
 

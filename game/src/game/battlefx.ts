@@ -1,3 +1,4 @@
+import { Sfx, stepSe } from '../engine/audio';
 // 戦闘の空間演出: 技の構え、地面から噴き出す攻撃(ひび→光→盛り上がり→突き破る→破片→余熱)、属性ごとの当たり、
 // 敵の体の動き(ため→振り抜き→戻り)、光源の明滅。どの技も「名前」から形・数・並びを決めるので、同じ系統でも見た目が分かれる。
 import * as THREE from 'three';
@@ -93,7 +94,7 @@ export function heroPose(h: any, dt: number) { const A = h.a, st = h.state, sx0 
   if (h.pst !== st) { if (h.pst === 'dodge' && st !== 'dodge') { h.landT = .2; for (let i = 0; i < 5; i++) h.W.fx.p.emit({ x: h.x + (Math.random() - .5) * .6, y: .1, z: h.z + (Math.random() - .5) * .3, vx: (Math.random() - .5) * 2.6, vy: .6 + Math.random() * .6, c: DUST_C, s: .22, s1: .4, life: .35, drag: 2.5 }); } h.pst = st; }
   if (h.landT > 0) { h.landT -= dt; const k = Math.max(0, h.landT / .2); sy *= 1 - .14 * k; sx *= 1 + .11 * k; }
   // 走り出しと急停止の砂ぼこり、足のはこびに合わせた上下
-  const v = Math.hypot(h.vx, h.vz), pv = h.pv || 0; h.pv = pv + (v - pv) * Math.min(1, dt * 14); if (st === 'free') { if (v > 3) { h.runT = (h.runT || 0) + dt; if ((h.stepT = (h.stepT || 0) - dt) <= 0) { h.stepT = .25; h.W.fx.p.emit({ x: h.x - h.vx * .03, y: .08, z: h.z - h.vz * .03, vx: -h.vx * .1, vy: .5, c: DUST_C, s: .14, s1: .26, life: .3, drag: 2 }); } } else { if ((h.runT || 0) > .18) { h.landT = Math.max(h.landT || 0, .1); for (let i = 0; i < 3; i++) h.W.fx.p.emit({ x: h.x + sx0 * .3, y: .08, z: h.z, vx: sx0 * (1 + Math.random() * 1.5), vy: .4 + Math.random() * .4, c: DUST_C, s: .16, s1: .3, life: .3, drag: 3 }); } h.runT = 0; } }
+  const v = Math.hypot(h.vx, h.vz), pv = h.pv || 0; h.pv = pv + (v - pv) * Math.min(1, dt * 14); if (st === 'free') { if (v > 3) { h.runT = (h.runT || 0) + dt; if ((h.stepT = (h.stepT || 0) - dt) <= 0) { h.stepT = .25; Sfx.play(stepSe(h.W.stepKind || ''), .8); h.W.fx.p.emit({ x: h.x - h.vx * .03, y: .08, z: h.z - h.vz * .03, vx: -h.vx * .1, vy: .5, c: DUST_C, s: .14, s1: .26, life: .3, drag: 2 }); } } else { if ((h.runT || 0) > .18) { h.landT = Math.max(h.landT || 0, .1); for (let i = 0; i < 3; i++) h.W.fx.p.emit({ x: h.x + sx0 * .3, y: .08, z: h.z, vx: sx0 * (1 + Math.random() * 1.5), vy: .4 + Math.random() * .4, c: DUST_C, s: .16, s1: .3, life: .3, drag: 3 }); } h.runT = 0; } }
   const tw = A.turn; sx *= 1 - .3 * Math.sin(Math.min(1, tw) * Math.PI); A.lean = lean * sx0; A.bulge = bulge * sx0; A.mesh.scale.set(sx, sy, 1); if (off) { A.mesh.position.x += h.fx * off; A.mesh.position.z += h.fz * off; } A.mesh.rotation.x = -.3 + (up ? -lean * .5 * Math.sign(up) : 0); }
 const DUST_C = new THREE.Color(.72, .66, .6);
 export function enemyPose(e: any, dt: number) { const st = e.state, t = e.t; const heavy = Math.min(2.2, (e.d.scale || 1) * (e.boss ? 1.4 : 1)); let sx = 1, sy = 1, off = 0, tilt = 0;

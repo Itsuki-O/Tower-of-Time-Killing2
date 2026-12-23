@@ -122,7 +122,7 @@ export class Hero {
     if ((this.inv > 0 && !dot) || this.state === 'dead' || (this.W as any).test?.god) return false;
     if (!dot) this.W.fx.hurtFlash(Math.min(1, dmg / Math.max(1, this.maxHp) * 4));
     if (st && ST_NAME[st]) { const T: Record<string, number> = { burn: 3, poison: 4, bleed: 3, slow: 2.5, root: .8, shock: .6, curse: 5, silence: 4, freeze: .9 }; if (!this.sts[st]) this.W.fx.dmgText(this.x, 2.6, this.z, ST_NAME[st]); this.sts[st] = Math.max(this.sts[st] || 0, T[st] || 2); }
-    if (this.guardT > 0 && !dot) { this.W.fx.sparks(this.x, 1.2, this.z, 0xfff2a8, 14, 6); Sfx.play('crit'); return false; }
+    if (this.guardT > 0 && !dot) { this.W.fx.sparks(this.x, 1.2, this.z, 0xfff2a8, 14, 6); Sfx.play('guard'); return false; }
     { const w = this.w.id, HT = (t: string) => Build.hasTag(w, t); if (HT('fullDef') && this.hp >= this.maxHp) dmg *= .88; if (HT('lowHpDef') && this.hp < this.maxHp * .3) dmg *= .75; if (HT('stillDef') && Math.hypot(this.vx, this.vz) < .5) dmg *= .85; if (HT('petGuard') && (this.W as any).party?.list?.some((c: any) => c.alive && Math.hypot(c.x - this.x, c.z - this.z) < 3.5)) dmg *= .9; if (HT('capDmg')) dmg = Math.min(dmg, this.maxHp * .2 / Math.max(.3, 1 - this.st.def)); }
     dmg *= Math.max(.2, 1 - this.W.skills.buf('df')); if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
     if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) this.fall(); return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
@@ -136,7 +136,7 @@ interface Proj { style?: string; m: THREE.Mesh; x: number; z: number; vx: number
 interface Hazard { x: number; z: number; r: number; life: number; t: number; type: string; dmg: number; st?: string; m: THREE.Mesh; tick: number; }
 const HF: Record<string, any> = { fire: 'lava', burn: 'lava', poison: 'toxic', curse: 'shadow', silence: 'ink', root: 'thorn', slow: 'water', ice: 'ice', freeze: 'ice', shock: 'bolt', bleed: 'lava' };
 const ballG = new THREE.SphereGeometry(.16, 6, 4);
-export class World {
+export class World { stepKind = ''; /* 床の材質(足音) */
   bossT = new BossTurn(this); combat = new Combat(); R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
   // ゲーム内の時計で動く予約。一時停止・メニュー中は進まず、部屋を移ると消える(実時間の待ちだと、止めている間に攻撃が当たる)
   timers: { t: number; fn: () => void }[] = []; errN = 0;

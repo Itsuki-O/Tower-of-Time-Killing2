@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as SO from '../engine/solid';
 import * as BG from '../engine/big';
 import type { Fam, Look } from '../engine/solid';
-import { Sfx } from '../engine/audio';
+import { Sfx, matSe } from '../engine/audio';
 import type { Skills } from './skills';
 import type { Enemy } from './world';
 
@@ -47,7 +47,7 @@ export async function playOugi(S: Skills, name: string, col: number, D: number, 
   const shake = (k: number) => { W.R.shake = Math.max(W.R.shake, k); };
   const [mx, mz] = mid(); if (W.R.focus) { W.R.focus.x = cx * .6 + mx * .4; W.R.focus.z = cz * .6 + mz * .4; W.R.focus.zoom = (W.R.fixed?.zoom || 1) * .94; }
   const aim = Math.atan2(mz - H.z, mx - H.x);
-  const finish = async (x: number, z: number, heavy = true) => { for (const e of S.alive()) S.deal(e, D * Math.max(.5, TOTAL - (got.get(e) || 0)), { ougi: true, elem, kb: 10, stun: .8 }, x, z); if (heavy) { BG.heave(x, z, 4.5, .8, L.f === 'ice' ? 'ice' : 'rock'); shake(.75); } fx.hitstop = .1; };
+  Sfx.play(matSe(L)); const finish = async (x: number, z: number, heavy = true) => { Sfx.play(matSe(L)); Sfx.play('el_rock'); for (const e of S.alive()) S.deal(e, D * Math.max(.5, TOTAL - (got.get(e) || 0)), { ougi: true, elem, kb: 10, stun: .8 }, x, z); if (heavy) { BG.heave(x, z, 4.5, .8, L.f === 'ice' ? 'ice' : 'rock'); shake(.75); } fx.hitstop = .1; };
 
   switch (kind) {
     case 'rain': { // 頭上に並んだ物が狙いを定め、次々に突き刺さる。最後に桁違いの一つ

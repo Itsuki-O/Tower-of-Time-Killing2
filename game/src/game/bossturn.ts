@@ -35,7 +35,7 @@ export class BossTurn {
   intro(e: Enemy, title: string) { const W = this.W, R = W.R as any, H = W.hero; const sig = e.d.sig || '';
     R.focus = { x: e.x, z: e.z, zoom: (R.fixed?.zoom || 1) * .58, k: 0, tk: 1 }; H.lock = true; W.freezeT = 1.6;
     const el = document.createElement('div'); el.className = 'bossintro'; el.style.setProperty('--c', this.hex(e.d.col || 0xff6a5a)); el.innerHTML = `<i class="lb t"></i><i class="lb b"></i><div class="ti"><small>${title}</small><b>${e.d.name}</b>${sig ? `<em>必殺 ―【${sig}】</em>` : ''}</div>`; document.body.appendChild(el);
-    this.W.after(.45, () => { Sfx.play('bossdown'); W.R.shake = .9; W.fx.shock(e.x, e.z, 5, e.d.col || 0xff6a5a); BG.heave(e.x, e.z, 4.5, .9); this.lk = this.lookOf(e); SO.ring(this.lk, e.x, e.z, 3.4, 9, .9); });
+    this.W.after(.45, () => { Sfx.play('phase'); W.R.shake = .9; W.fx.shock(e.x, e.z, 5, e.d.col || 0xff6a5a); BG.heave(e.x, e.z, 4.5, .9); this.lk = this.lookOf(e); SO.ring(this.lk, e.x, e.z, 3.4, 9, .9); });
     this.W.after(1.7, () => { if (R.focus) R.focus.tk = 0; H.lock = false; el.classList.add('out'); setTimeout(() => el.remove(), 500); }); }
   // ---- 足もとの気配(主のあいだずっと): 重みを出す濃い影と、ときどき舞う砂ぼこり ----
   shadeM: THREE.Mesh | null = null;
@@ -60,7 +60,7 @@ export class BossTurn {
     const k = hash(e.d.id + 'sig'); const pool = ALL.slice(); this.seq = []; let h = k; for (let i = 0; i < 3; i++) { this.seq.push(pool.splice(h % pool.length, 1)[0]); h = Math.floor(h / 7) + 13 * i; }
     if ((e as any).dtN > 1) this.seq.reverse();
     const n = (e as any).dtN; const U = ultFor(e, n); const fk = (window as any).__forceUlt; if (fk) U.kind = fk; this.lk = this.lookOf(e); this.ult = new FieldUlt(this, e, U, n > 1 ? 1 : 0); this.ult.start(); this.lk = this.ult.L;
-    W.R.shake = .6; Sfx.play('bossdown');
+    W.R.shake = .6; Sfx.play('boss');
     const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${U.text}(約${DUR}秒しのげば隙)`, this.col, true, 99); }
   end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; for (const z of this.haz) { z.m.parent?.remove(z.m); z.mat.dispose(); } this.haz = []; for (const m of this.misc) rmObj(m); this.misc = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }

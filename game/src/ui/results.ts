@@ -35,7 +35,7 @@ export function showResults(S: Session, info: RunInfo): Promise<void> { return n
     g.strokeStyle = 'rgba(255,255,255,.08)'; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, H * i / 4); g.lineTo(W, H * i / 4); g.stroke(); }
     if (sm.length > 1) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(242,198,106,.45)'); gr.addColorStop(1, 'rgba(242,198,106,0)'); g.beginPath(); g.moveTo(0, H); sm.forEach((v, i) => g.lineTo(i / (sm.length - 1) * W, H - v / mx * (H - 14))); g.lineTo(W, H); g.fillStyle = gr; g.fill(); g.beginPath(); sm.forEach((v, i) => g.lineTo(i / (sm.length - 1) * W, H - v / mx * (H - 14))); g.strokeStyle = '#f2c66a'; g.lineWidth = 2; g.stroke(); }
     g.fillStyle = '#aab'; g.font = '11px sans-serif'; g.fillText(`最大 ${fmt(mx)}/秒`, 6, 12); g.textAlign = 'right'; g.fillText(tm(T), W - 4, H - 4); }
-  Sfx.play(info.reason === '敗北' ? 'bossdown' : 'unlock');
+  Sfx.play(info.reason === '敗北' ? 'dead' : 'clear');
   (el.querySelector('.rfoot button') as HTMLElement).onclick = () => { Sfx.play('ok'); el.remove(); res(); };
 }); }
 

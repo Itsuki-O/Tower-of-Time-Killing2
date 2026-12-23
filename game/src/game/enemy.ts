@@ -209,7 +209,7 @@ export class Enemy {
     if (this.d.id === 'dummy') { this.hp = 99999; this.a.play('hit', false, true); this.a.mat.uniforms.uFlash.value = .7; return; }
     if (this.hp <= 0) { this.die(); return; }
     // ボスは体力に応じて形態が変わる
-    if (this.boss) { const r = this.hp / this.max; const ph = r < .33 ? 2 : r < .66 ? 1 : 0; if (ph > this.phase) { this.phase = ph; this.spdMul = 1 + ph * .12; this.W.fx.flash(.5); this.W.fx.pillar(this.x, this.z, this.col); this.W.R.shake = .5; this.W.ui.toast(ph === 1 ? `${this.d.name}の動きが変わった！` : `${this.d.name}が本気になった！`); Sfx.play('bossdown'); } return; }
+    if (this.boss) { const r = this.hp / this.max; const ph = r < .33 ? 2 : r < .66 ? 1 : 0; if (ph > this.phase) { this.phase = ph; this.spdMul = 1 + ph * .12; this.W.fx.flash(.5); this.W.fx.pillar(this.x, this.z, this.col); this.W.R.shake = .5; this.W.ui.toast(ph === 1 ? `${this.d.name}の動きが変わった！` : `${this.d.name}が本気になった！`); Sfx.play('phase'); } return; }
     if (this.state !== 'act' && this.state !== 'leap' && (this.d.kbRes || 0) < .9) { if (this.state === 'wind' && this.d.tier >= 2 && Math.random() < .6) return; this.clearTeles(); this.state = 'stun'; this.t = 0; this.a.play('stun', false, true); this.vx = 0; this.vz = 0; }
   }
   squash = 0;

@@ -6,7 +6,7 @@ import * as SO from '../engine/solid';
 import { teleMesh } from '../engine/tele';
 import { playOugi, chargeOugi } from './ougi';
 import { Build } from './build';
-import { Sfx } from '../engine/audio';
+import { Sfx, matSe } from '../engine/audio';
 import { Save } from './save';
 import type { World, Enemy, Hero } from './world';
 
@@ -82,7 +82,7 @@ export class Skills {
   run(t: any, c: { src: string; name?: string; x?: number; z?: number; small?: boolean; mul?: number; col?: number; ougi?: boolean }) { if (!t) return; const H = this.H, W = this.W, fx = W.fx; const col = c.col ?? (t.elem ? ELC[t.elem] || this.col() : this.col()); const mul = c.mul ?? 1; const ang = Math.atan2(H.fz, H.fx);
     const o = { stun: t.stun, kb: t.kb, elem: t.elem, small: c.small, ougi: c.ougi, src: W.combat.cur.src };
     let px = c.x ?? H.x, pz = c.z ?? H.z; if (t.at === 'aim') { const p = this.aimPt(); px = p.x; pz = p.z; } else if (t.at === 'ahead') { px = H.x + H.fx * 2.6; pz = H.z + H.fz * 2.6; } else if (t.at === 'ctx') { px = c.x ?? H.x; pz = c.z ?? H.z; }
-    const dm = (t.dmg ?? 1) * mul; const m = t.m; const nm = c.name || W.combat.cur.src.replace(/^[^:]*:/, '') || m; const L = SO.lookOf(nm, this.wid(), t.elem); const key = nm; const fam = L.f as any; const elemental = !!t.elem || ['rock', 'ice', 'lava', 'shadow', 'thorn', 'water', 'toxic', 'bolt'].includes(L.f); const hpos = (): [number, number] => [H.x, H.z]; if (this.wid() === 'brush' && !c.small) this.inkArt(m, t, px, pz, ang);
+    const dm = (t.dmg ?? 1) * mul; const m = t.m; const nm = c.name || W.combat.cur.src.replace(/^[^:]*:/, '') || m; const L = SO.lookOf(nm, this.wid(), t.elem); if (!c.small) Sfx.play(matSe(L)); const key = nm; const fam = L.f as any; const elemental = !!t.elem || ['rock', 'ice', 'lava', 'shadow', 'thorn', 'water', 'toxic', 'bolt'].includes(L.f); const hpos = (): [number, number] => [H.x, H.z]; if (this.wid() === 'brush' && !c.small) this.inkArt(m, t, px, pz, ang);
     const later = (s: number, f: () => void) => { if (s <= 0) f(); else this.objs.push({ t: 0, life: s, up: (ob) => { if (ob.t >= ob.life) { f(); return false; } } }); };
     const motif = MOTIF[this.wid()];
     const puff = (x: number, z: number, n: number, cc = col) => { const c3 = new THREE.Color(cc); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * 3; fx.p.emit({ x, y: .3 + Math.random(), z, vx: Math.cos(a) * s, vy: 1 + Math.random() * 3, vz: Math.sin(a) * s, c: motif && Math.random() < .5 ? new THREE.Color(motif[i % 2]) : c3, s: .3 + Math.random() * .25, life: .5 + Math.random() * .4, drag: 2 }); } };

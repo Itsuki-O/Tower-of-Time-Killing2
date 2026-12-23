@@ -1,4 +1,5 @@
 // 拠点ロビーと訓練場の組み立て(HD-2D風: 焼いた床壁+石の造形+灯り+粒子)
+import { hallBase, hallProps, yardBase } from './hall';
 import * as THREE from 'three';
 import { buildRoom, pillar, Room, stoneMat, sbox, flameSprite, worldUV } from '../engine/field';
 import { VS, NOISE } from '../engine/shaders';
@@ -187,15 +188,8 @@ function castAll(R: Room) { R.group.traverse(o => { const m = o as THREE.Mesh; i
 export interface LobbyParts { R: Room; door: TowerDoor; guide: Actor; }
 export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boolean; trophies: boolean[] }): LobbyParts {
   const bx = -10.5, bz = -3.6, bw = 3.2, bd = 4.4;
-  const R = buildRoom(32, 22, { set: 'lobby', tint: 0xfff2e4, wallTint: 0xf2e6d8, amb: .5, wallH: 7.5, sideH: 3.2, shadow: true, nscale: 2.6, gap: { x0: -2.7, x1: 2.7, y1: 5.1 }, torches: [[-14.6, -13], [14.6, -13], [-9.3, -13], [9.3, -13]], holes: [{ x: bx, z: bz, w: bw, d: bd }] });
-  // 側面の柱列と壁のアーチ窓
-  for (const s of [-1, 1]) for (const z of [-9.5, -2.2]) pillar(R, s * 14.4, z, .55, 7.5);
-  for (const s of [-1, 1]) { const wx = s * 11.9; const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), new THREE.MeshBasicMaterial({ color: 0xbfd8ff })); win.position.set(wx, 5.6, R.z0 + .02); R.group.add(win); const arch = new THREE.Mesh(new THREE.CircleGeometry(.7, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xd8e8ff })); arch.position.set(wx, 6.9, R.z0 + .02); R.group.add(arch);
-    for (const dx of [-.78, .78]) sbox(.22, 3.4, .3, stoneMat(0xd8ccb8, 1), wx + dx, 5.8, R.z0 + .1, R.group); sbox(1.9, .25, .4, stoneMat(0xd8ccb8, 1), wx, 4.25, R.z0 + .15, R.group); sbox(.08, 2.6, .06, ironMat(), wx, 5.6, R.z0 + .06, R.group);
-    shaft(R, new THREE.Vector3(wx, 6.2, R.z0 + .2), new THREE.Vector3(wx - s * 2.2, 0, R.z0 + 6.5), 1.6, 0xcfe0ff); }
+  const R = hallBase({ x: bx, z: bz, w: bw, d: bd });
   const door = towerGate(R, fx);
-  brazier(R, fx, -6.6, R.z0 + 3.4); brazier(R, fx, 6.6, R.z0 + 3.4);
-  banner(R, -7.6, 6.6, R.z0 + .34, '#4a2a7a', 'tower'); banner(R, 7.6, 6.6, R.z0 + .34, '#4a2a7a', 'tower');
   basement(R, fx, bx, bz, bw, bd, !st.hasKey);
   endlessGate(R, fx, 10.6, -5.2, st.firstClear);
   trophyCase(R, 15.2, 2.4, st.trophies);
@@ -204,12 +198,8 @@ export function buildLobbyScene(fx: FX, st: { firstClear: boolean; hasKey: boole
   { const tx = new THREE.TextureLoader().load(uiArt('portrait_exhero.png')); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; const fr = new THREE.Group(); const gm = goldMat(0x2a1800);
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshStandardMaterial({ map: tx, roughness: .9 })); fr.add(pic); for (const [w, hh, x, y] of [[1.8, .16, 0, 1.03], [1.8, .16, 0, -1.03], [.16, 2.2, .9, 0], [.16, 2.2, -.9, 0]] as const) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, .12), gm); b.position.set(x, y, .04); fr.add(b); }
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .26), new THREE.MeshBasicMaterial({ map: textTex('頂に立った者', 256, 48, '#f6e2a8', 'rgba(40,24,12,.9)'), transparent: true })); pl.position.set(0, -1.3, .02); fr.add(pl);
-    fr.rotation.y = Math.PI / 2; fr.position.set(-15.95, 1.95, 2.4); R.group.add(fr); const L = new THREE.PointLight(0xffd8a0, 3, 4, 1.6); L.position.set(-14.8, 2.6, 2.4); R.group.add(L); }
-  // 樽と木箱(生活感)
-  const wm = woodMat(0x9a6a40); for (const [x, z, s] of [[-14.8, 6.4, .9], [-13.7, 6.9, .7], [14.6, 6.6, .8]] as const) sbox(s, s, s, wm, x, s / 2, z, R.group, 1.2);
-  for (const [x, z] of [[-14.9, 4.9], [13.6, 7.2]] as const) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .38, 1.0, 14), wm); b.position.set(x, .5, z); R.group.add(b); for (const y of [.22, .78]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.42, .03, 4, 16), ironMat()); h.rotation.x = Math.PI / 2; h.position.set(x, y, z); R.group.add(h); } R.cols.push({ x0: x - .45, x1: x + .45, z0: z - .45, z1: z + .45 }); }
-  R.cols.push({ x0: -15.4, x1: -13.2, z0: 5.8, z1: 7.4 }, { x0: 14.1, x1: 15.1, z0: 6.1, z1: 7.1 });
-  dust(R, fx, [-15, 15, -12, 8]); castAll(R);
+    fr.rotation.y = Math.PI / 2; fr.position.set(-15.55, 2.3, 2.4); R.group.add(fr); const L = new THREE.PointLight(0xffd8a0, 3, 4, 1.6); L.position.set(-14.8, 2.6, 2.4); R.group.add(L); }
+  hallProps(R); castAll(R);
   return { R, door, guide };
 }
 
@@ -245,7 +235,7 @@ export function weaponModel(id: string) { const g = new THREE.Group(); const ste
   return g; }
 export interface TrainParts { R: Room; racks: { id: string; x: number; z: number; light: THREE.PointLight; g: THREE.Group }[]; guide: Actor; }
 export function buildTrainScene(fx: FX, names: Record<string, string>, owned: string[] = WEAPON_ORDER): TrainParts {
-  const R = buildRoom(26, 16, { set: 'train', tint: 0xfff0e0, wallTint: 0xfff4ea, amb: .75, wallH: 5, sideH: 2.6, shadow: true, nscale: 2.4, torches: [[-10, -10], [-4, -10], [-.2 + 1.75 * 3.5, -10.6 + .6]] });
+  const R = yardBase();
   const g = R.group; const wm = woodMat(0x9a6a40);
   // 武器棚(奥の壁ぞい)
   const racks: TrainParts['racks'] = [];
@@ -254,17 +244,10 @@ export function buildTrainScene(fx: FX, names: Record<string, string>, owned: st
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .34), new THREE.MeshBasicMaterial({ map: textTex(names[id] || id, 256, 64), transparent: true })); pl.position.set(x, .45, z + .4); pl.rotation.x = -.5; g.add(pl);
     const L = new THREE.PointLight(0xffe0a0, 2.5, 3.2, 1.6); L.position.set(x, 2.0, z + 1.0); g.add(L); racks.push({ id, x, z, light: L, g: wpn }); });
   R.cols.push({ x0: -2.1, x1: 13, z0: R.z0, z1: R.z0 + 1.6 }); if (list.length > 8) R.cols.push({ x0: -2.1, x1: 13, z0: R.z0 + 2.6, z1: R.z0 + 4.2 });
-  // 人形エリアの砂の円
-  const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.6, 48), new THREE.MeshBasicMaterial({ color: 0xe8d0a0, transparent: true, opacity: .55 })); ring.rotation.x = -Math.PI / 2; ring.position.set(-6, .02, -3); g.add(ring);
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48), new THREE.MeshStandardMaterial({ color: 0xb89a6a, roughness: 1, transparent: true, opacity: .55 })); sand.rotation.x = -Math.PI / 2; sand.position.set(-6, .015, -3); g.add(sand);
-  // 看板・わら束・樽
-  const sign = new THREE.Group(); sbox(.12, 1.8, .12, wm, 0, .9, 0, sign); const bd = new THREE.Mesh(new THREE.BoxGeometry(2.0, .7, .1), wm); bd.position.y = 1.7; sign.add(bd); const tx = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .55), new THREE.MeshBasicMaterial({ map: textTex('訓練場', 256, 64, '#fff0c8'), transparent: true })); tx.position.set(0, 1.7, .06); sign.add(tx); sign.position.set(-10.5, 0, -8.6); g.add(sign);
-  for (const [x, z] of [[-11.8, 4.2], [-10.6, 4.6], [11.9, 4.4]] as const) { const h = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .7, 14), new THREE.MeshStandardMaterial({ color: 0xd8b860, roughness: 1 })); h.rotation.z = Math.PI / 2; h.position.set(x, .5, z); g.add(h); R.cols.push({ x0: x - .4, x1: x + .4, z0: z - .5, z1: z + .5 }); }
-  for (const [x, z] of [[12, -2.5], [12, -1.4]] as const) sbox(.9, .9, .9, wm, x, .45, z, g, 1.2); R.cols.push({ x0: 11.5, x1: 12.5, z0: -3, z1: -.9 });
   // 出口(左の壁の扉)
   const ex = R.x0 + .1, ez = 1.5; const fr = stoneMat(0xc8b8a0, 1); sbox(.6, 3.2, .4, fr, ex, 1.6, ez - 1.3, g); sbox(.6, 3.2, .4, fr, ex, 1.6, ez + 1.3, g); sbox(.6, .5, 3.0, fr, ex, 3.3, ez, g);
   const dr = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.0), new THREE.MeshStandardMaterial({ map: doorTex(), roughness: .7 })); dr.rotation.y = Math.PI / 2; dr.position.set(ex + .05, 1.5, ez); g.add(dr);
   const guide = guideActor(R, R.x0 + 2.6, ez - 2.2);
-  dust(R, fx, [-12, 12, -9, 5], 0xffe8c0, 12); castAll(R);
+  castAll(R);
   return { R, racks, guide };
 }

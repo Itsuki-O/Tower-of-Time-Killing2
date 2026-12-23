@@ -1,5 +1,6 @@
 // 敵の攻撃の見た目: 技の名前から「何が飛んでくるか・何が起きるか」を決め、当たり判定と同じ大きさ・同じ瞬間に実体を出す。
 import * as THREE from 'three';
+import { Sfx, matSe } from '../engine/audio';
 import * as SO from '../engine/solid';
 import * as BG from '../engine/big';
 import type { Look, Fam } from '../engine/solid';
@@ -11,7 +12,7 @@ export const lookFoe = (e: Enemy, m: any): Look => { if (m._lk) return m._lk; co
 const sizeOf = (e: Enemy) => (e.d.scale || .82) / .82 * (e.boss ? 1.25 : 1);
 
 // 範囲に落ちた一撃: 系統ごとに、地面そのものが変わる
-export function areaHit(W: World, L: Look, x: number, z: number, r: number, i = 0) { const f = L.f; const o = L.o; const w = Math.min(1.9, r);
+export function areaHit(W: World, L: Look, x: number, z: number, r: number, i = 0) { Sfx.play(matSe(L), .9, (x - W.hero.x) * .06); const f = L.f; const o = L.o; const w = Math.min(1.9, r);
   if (f === 'lava') { SO.blast(x, z, r * .95, .95); }
   else if (f === 'water' || f === 'ink' || f === 'toxic') { SO.crown(x, z, r * .95, f); if (r > 1.7) BG.geyser(x, z, r * .34, 2.2 + r * .5, .7, f, { quiet: true }); }
   else if (f === 'bolt') { SO.zap(x + SO.rnd(-1.2, 1.2), z - 2, x, z, 1.7, 9, .1, .24); SO.zap(x - r * .8, z, x + r * .8, z + .2, .8, .25, .25, .24); SO.bits(x, .3, z, 6, 'rock', .22, 4, 'rock', .8); }
@@ -49,7 +50,7 @@ export function foeRelease(W: World, e: Enemy, m: Move, teles: { x: number; z: n
   else if (k === 'buff' || k === 'fog') { SO.wreath(() => [e.x, e.z], m.buff === 'shield' ? { ...L, o: 'shield', f: 'blade' } : L, 8, 1.1, 1 + (e.d.r || .5)); }
   else if (k === 'boom') SO.blast(x, z, m.rad || 1.8); }
 // 広がる波: 半径rの所の床が、輪の形に突き上がる
-export function ringWall(W: World, e: Enemy, m: Move, r: number, i: number) { const L = lookFoe(e, m); const n = Math.min(22, Math.round(4 + r * 2.4)); const R = W.room; const o = L.f === 'rock' || L.f === 'blade' ? 'spire' : L.f === 'ice' ? 'icicle' : L.f === 'thorn' ? 'thornvine' : L.f === 'shadow' ? 'spire' : L.f === 'light' || L.f === 'rune' ? 'crystal' : ''; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + i * .4; const x = e.x + Math.cos(a) * r * .94, z = e.z + Math.sin(a) * r * .94; if (x < R.x0 || x > R.x1 || z < R.z0 || z > R.z1 + .5) continue; if (o) SO.rise({ ...L, o, f: L.f === 'blade' ? 'rock' : L.f }, x, z, .55 + r * .03, .55, k); else if (L.f === 'lava') { if (k % 2 === 0) SO.blast(x, z, .75, .9); } else if (L.f === 'bolt') { const b = a + 6.283 / n; SO.zap(x, z, e.x + Math.cos(b) * r * .94, e.z + Math.sin(b) * r * .94, 1.1, .4, .4, .3); } else if (k % 2 === 0) SO.crown(x, z, .8, L.f === 'wind' || L.f === 'petal' ? 'wind' : L.f); } if (i === 0) BG.heave(e.x, e.z, Math.min(2.2, r), .5); }
+export function ringWall(W: World, e: Enemy, m: Move, r: number, i: number) { const L = lookFoe(e, m); Sfx.play(matSe(L), .85, (e.x - W.hero.x) * .06); const n = Math.min(22, Math.round(4 + r * 2.4)); const R = W.room; const o = L.f === 'rock' || L.f === 'blade' ? 'spire' : L.f === 'ice' ? 'icicle' : L.f === 'thorn' ? 'thornvine' : L.f === 'shadow' ? 'spire' : L.f === 'light' || L.f === 'rune' ? 'crystal' : ''; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + i * .4; const x = e.x + Math.cos(a) * r * .94, z = e.z + Math.sin(a) * r * .94; if (x < R.x0 || x > R.x1 || z < R.z0 || z > R.z1 + .5) continue; if (o) SO.rise({ ...L, o, f: L.f === 'blade' ? 'rock' : L.f }, x, z, .55 + r * .03, .55, k); else if (L.f === 'lava') { if (k % 2 === 0) SO.blast(x, z, .75, .9); } else if (L.f === 'bolt') { const b = a + 6.283 / n; SO.zap(x, z, e.x + Math.cos(b) * r * .94, e.z + Math.sin(b) * r * .94, 1.1, .4, .4, .3); } else if (k % 2 === 0) SO.crown(x, z, .8, L.f === 'wind' || L.f === 'petal' ? 'wind' : L.f); } if (i === 0) BG.heave(e.x, e.z, Math.min(2.2, r), .5); }
 // 弾: 技の物そのものに、当たると痛いことが一目で分かる赤い縁をつける
 const rimM = new THREE.MeshBasicMaterial({ color: 0xff2a1e, side: THREE.BackSide });
 export function foeShot(L: Look, size: number) { const F = SO.flyer(L, size * .72); const g = F.o; const body = g.children[0] as THREE.Mesh; const rim = new THREE.Mesh(body.geometry, rimM); rim.scale.setScalar(1.22); rim.renderOrder = 5; body.add(rim); return F; }

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { bits, wreath, flow, lance, slash as solidSlash, famCol, FOBJ } from './solid';
+import { busy } from './forms';
 import { VS, MIST_FS, MISTCOL_FS, SLASH_FS, SHOCK_FS, INK_FS } from './shaders';
 import { Renderer } from './renderer';
 import { spriteLightTick } from './sprite';
@@ -37,6 +39,7 @@ class Smoke { n = 0; P = new Float32Array(MAXS * 3); C = new Float32Array(MAXS *
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, T: number, c: THREE.Color, delay = 0) { if (this.n >= MAXS) return; const i = this.n++; this.P.set([x, y, z], i * 3); this.C.set([c.r, c.g, c.b], i * 3); this.o[i] = { vx, vy, vz, t: -delay, T, s: size, r: Math.random() * 6.28, w: (Math.random() - .5) * 2 }; }
   update(dt: number) { for (let i = 0; i < this.n; i++) { const q = this.o[i]; q.t += dt; const k = Math.max(0, q.t) / q.T; if (k >= 1) { const j = --this.n; if (j !== i) { this.o[i] = this.o[j]; for (let c = 0; c < 3; c++) { this.P[i * 3 + c] = this.P[j * 3 + c]; this.C[i * 3 + c] = this.C[j * 3 + c]; } i--; } continue; } this.P[i * 3] += q.vx * dt * (1 - k); this.P[i * 3 + 1] += q.vy * dt; this.P[i * 3 + 2] += q.vz * dt * (1 - k); q.r += q.w * dt; this.D[i * 3] = q.s * (.6 + k * 1.6); this.D[i * 3 + 1] = Math.min(1, k * 6) * (1 - k) * .9; this.D[i * 3 + 2] = q.r; } this.geo.setDrawRange(0, this.n); if (this.n) for (const a of ['position', 'color', 'dat']) (this.geo.attributes[a] as THREE.BufferAttribute).needsUpdate = true; } }
 interface Fx { later?: boolean; t: number; T: number; up: (f: Fx, dt: number) => void; objs: THREE.Object3D[]; }
+const _sc = new THREE.Color();
 export class FX {
   sm: Smoke; p: Particles; list: Fx[] = []; time = 0; hitstop = 0; R: Renderer; flashEl: HTMLDivElement;
   constructor(R: Renderer) { this.R = R; this.p = new Particles(R.scene); this.sm = new Smoke(R.scene, puffT); this.flashEl = document.createElement('div'); this.flashEl.className = 'flash'; document.body.appendChild(this.flashEl); }
@@ -51,17 +54,14 @@ export class FX {
   }
   // 斬撃
   muteSlash = false;
-  slash(x: number, y: number, z: number, ang: number, arc: number, r: number, col: number, w = 1) { if (this.muteSlash) return;
-    const geo = new THREE.RingGeometry(r * .35, r, 40, 1); const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uCol: { value: new THREE.Color(col) }, uA0: { value: -ang - arc / 2 }, uAL: { value: arc }, uR0: { value: r * .35 }, uR1: { value: r }, uW: { value: w } }, vertexShader: VS, fragmentShader: SLASH_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
-    this.add({ t: 0, T: .2, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } });
-  }
+  slash(x: number, y: number, z: number, ang: number, arc: number, r: number, col: number, w = 1) { if (this.muteSlash) return; const f = famCol(col); solidSlash(x, z, ang, Math.min(6.28, arc), r, f === 'rock' ? 'blade' : f, { y, w: .3 * w, col, dur: .12, hold: .12 }); }
   // 墨の筆跡(普通の合成で暗く残る)
   ink(x: number, y: number, z: number, ang: number, arc: number, r: number, col = 0x0c0c16) { if (this.muteSlash) return;
     const geo = new THREE.RingGeometry(r * .3, r, 48, 1); const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uP: { value: 0 }, uCol: { value: new THREE.Color(col) }, uA0: { value: -ang - arc / 2 }, uAL: { value: arc }, uR0: { value: r * .3 }, uR1: { value: r }, uW: { value: 1 } }, vertexShader: VS, fragmentShader: INK_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     const me = new THREE.Mesh(geo, m); me.rotation.x = -Math.PI / 2; me.position.set(x, y, z); me.renderOrder = 7; this.R.scene.add(me);
     this.add({ t: 0, T: .75, objs: [me], up: (f) => { m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
-  shock(x: number, z: number, r: number, col: number) { const me = this.plane(SHOCK_FS, { uCol: { value: new THREE.Color(col) } }); me.rotation.x = -Math.PI / 2; me.position.set(x, .07, z); me.scale.setScalar(r * 2.4); this.add({ t: 0, T: .45, objs: [me], up: (f) => { const m = me.material as THREE.ShaderMaterial; m.uniforms.uP.value = f.t / f.T; m.uniforms.uT.value = this.time; } }); }
+  // 衝撃: 光の輪ではなく、床の砂ぼこりが低く走り、石が跳ねる
+  shock(x: number, z: number, r: number, col: number) { void col; const n = Math.min(12, Math.round((4 + r * 2) * busy())); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5; const q = Math.min(3.4, r); _sc.set(0x8a7f74); this.sm.emit(x + Math.cos(a) * q * .35, .12, z + Math.sin(a) * q * .35, Math.cos(a) * q * 2.4, .35, Math.sin(a) * q * 2.4, .5 + q * .16, .4 + Math.random() * .25, _sc); } if (r > 1) bits(x, .15, z, Math.round(3 + r), 'rock', .12 + r * .03, 2 + r, 'rock', .6); }
   // 当たりの手応え: 打たれた方向へ飛ぶ光の筋・小さな衝撃の輪・会心は金の星形と大きな輪
   private ringT: THREE.Texture | null = null; private starT: THREE.Texture | null = null;
   private tex(kind: 'ring' | 'star') { if (kind === 'ring' && this.ringT) return this.ringT; if (kind === 'star' && this.starT) return this.starT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; g.translate(64, 64);
@@ -83,35 +83,25 @@ export class FX {
     if (big) { this.flash(.5); this.R.shake = .6; this.hitstop = .18; } else { this.R.shake = Math.max(this.R.shake, .12); this.hitstop = Math.max(this.hitstop, .05); }
   }
   // 強化・取得などの光の柱
-  pillar(x: number, z: number, col: number) { const c = new THREE.Color(col); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = Math.random() * .7; this.p.emit({ x: x + Math.cos(a) * r, y: .1, z: z + Math.sin(a) * r, vy: 3 + Math.random() * 5, c, s: .35, s1: .05, life: 1.1, drag: .3 }); } this.shock(x, z, 2.2, col); }
+  pillar(x: number, z: number, col: number) { const f = famCol(col); wreath(() => [x, z], { o: f === 'rock' ? 'star' : FOBJ[f], f, k: 'p' + col, h: .5, h2: .5, h3: .5, w: '' }, 9, 1.2, 1); this.after(.15, () => wreath(() => [x, z], { o: 'star', f: f === 'rock' ? 'light' : f, k: 'q' + col, h: .5, h2: .5, h3: .5, w: '' }, 6, 1, .6)); }
   private hurtEl: HTMLDivElement | null = null;
   hurtFlash(k = .5) { if (!this.hurtEl) { const e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(200,10,20,.85) 100%);opacity:0'; document.body.appendChild(e); this.hurtEl = e; } this.hurtEl.animate([{ opacity: .25 + k * .55 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }); }
   flash(a = .6) { this.flashEl.animate([{ opacity: a }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }); }
   dmgText(x: number, y: number, z: number, t: string) { const s = this.R.toScreen(new THREE.Vector3(x, y, z)); if (!s.vis) return; this.pop('dmg st', t, s.x, s.y, 900); }
   // 光線: 長い帯が一瞬太く光って消える
-  beam(x: number, z: number, ang: number, L: number, w: number, col: number) { const c = new THREE.Color(col); const mk = (ww: number, cc: THREE.Color, op: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(L, ww), new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })); m.geometry.translate(L / 2, 0, 0); m.rotation.set(-Math.PI / 2, 0, -ang); m.position.set(x, .9, z); m.renderOrder = 7; this.R.scene.add(m); return m; };
-    const a = mk(w, c, .9), b = mk(w * .35, new THREE.Color(1, 1, 1), 1); for (let i = 0; i < 30; i++) { const k = Math.random() * L; this.p.emit({ x: x + Math.cos(ang) * k, y: .9, z: z + Math.sin(ang) * k, vx: (Math.random() - .5) * 2, vy: Math.random() * 2, vz: (Math.random() - .5) * 2, c, s: .35, life: .5 }); }
-    this.add({ t: 0, T: .45, objs: [], up: (f) => { const k = f.t / f.T; for (const m of [a, b]) { m.scale.y = 1 + k * .4 - (k > .6 ? (k - .6) * 2.4 : 0); (m.material as THREE.MeshBasicMaterial).opacity = (m === a ? .9 : 1) * (1 - k); } if (f.t + .02 >= f.T) for (const m of [a, b]) { m.parent?.remove(m); m.geometry.dispose(); } } }); }
+  beam(x: number, z: number, ang: number, L: number, w: number, col: number) { const f = famCol(col); flow(x, z, ang, L, w, f === 'rock' ? 'light' : f, .45); }
   // ---- 敵の攻撃: 薄い光ではなく、重さのある形で ----
   // 光の柱(光線): 太さのある筒、芯は白、外側は色、床に焦げ跡
-  beamVol(x: number, z: number, ang: number, L: number, w: number, col: number) { const c = new THREE.Color(col); const mk = (r: number, cc: THREE.Color, op: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 16, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uC: { value: cc }, uA: { value: op } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform float uT,uA;uniform vec3 uC;varying vec2 vUv;void main(){float s=0.6+0.4*sin(vUv.y*40.0-uT*40.0+vUv.x*6.28*3.0);gl_FragColor=vec4(uC*(1.2+s*0.5),uA*s);}' })); m.rotation.set(0, -ang, Math.PI / 2); m.position.set(x + Math.cos(ang) * L / 2, .95, z + Math.sin(ang) * L / 2); m.renderOrder = 7; this.R.scene.add(m); return m; };
-    const o = mk(w * .55, c, .55), i = mk(w * .22, new THREE.Color(1, 1, 1), .9); const sc = this.scorch(x + Math.cos(ang) * L / 2, z + Math.sin(ang) * L / 2, L, w * 1.1, ang);
-    for (let k = 0; k < 40; k++) { const t = Math.random() * L; this.p.emit({ x: x + Math.cos(ang) * t, y: .95 + (Math.random() - .5) * w * .5, z: z + Math.sin(ang) * t, vx: (Math.random() - .5) * 4, vy: Math.random() * 3, vz: (Math.random() - .5) * 4, c, s: .4, life: .5, g: 4 }); }
-    this.sparks(x + Math.cos(ang) * L, 1, z + Math.sin(ang) * L, col, 20, 8); { const f = famOfCol(col); const n = Math.min(3, Math.max(1, Math.round(L / 4))); for (let k = 1; k <= n; k++) { const d = L * k / (n + .3); this.after((k * 70) / 1000, () => erupt(f, x + Math.cos(ang) * d, z + Math.sin(ang) * d, Math.max(.7, w * .8), 'beam' + k, .55)); } }
-    this.add({ t: 0, T: .55, objs: [o, i], up: (f) => { const k = f.t / f.T; const sw = k < .2 ? k / .2 : 1 - (k - .2) / .8; for (const m of [o, i]) { m.scale.set(1, Math.max(.05, sw), 1); m.scale.z = Math.max(.05, sw); ((m.material as THREE.ShaderMaterial).uniforms.uT.value as any) = this.time; } } }); void sc; }
+  beamVol(x: number, z: number, ang: number, L: number, w: number, col: number) { const f = famCol(col); lance(x, z, ang, L, w, { o: FOBJ[f], f, k: 'b' + col, h: .3, h2: .5, h3: .5, w: '' }, .5); }
   // 床の焦げ跡(しばらく残る)
   scorch(x: number, z: number, lx: number, lz: number, ang = 0, col = 0x100808) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: .7 }, uC: { value: new THREE.Color(col) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'uniform float uA;uniform vec3 uC;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 p=vUv-0.5;float r=length(p*vec2(1.0,1.0))*2.0;float n=h(floor(vUv*24.0));float a=smoothstep(1.0,0.4,r+n*0.25);gl_FragColor=vec4(uC,a*uA);}' }));
     m.rotation.set(-Math.PI / 2, 0, -ang); m.scale.set(lx, lz, 1); m.position.set(x, .04, z); m.renderOrder = 2; this.R.scene.add(m); this.add({ t: 0, T: 2.5, objs: [m], up: (f) => { ((m.material as THREE.ShaderMaterial).uniforms.uA.value as any) = .7 * (1 - f.t / f.T); } }); return m; }
   // 炸裂: ふくらむ光の半球・飛び散る石・焦げ跡
-  burst(x: number, z: number, r: number, col: number) { const c = new THREE.Color(col); this.shock(x, z, r, col); this.scorch(x, z, r * 2.1, r * 2.1); erupt(famOfCol(col), x, z, r * .8, 'burst' + col, Math.min(1.4, .7 + r * .15));
-    for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, s = Math.random() * r * 2; this.p.emit({ x: x + Math.cos(a) * r * .3, y: .3, z: z + Math.sin(a) * r * .3, vx: Math.cos(a) * s, vy: 1 + Math.random() * 3, vz: Math.sin(a) * s, c: c.clone().lerp(new THREE.Color(1, 1, 1), .3), s: .35, s1: .08, life: .5, drag: 2 }); } }
+  burst(x: number, z: number, r: number, col: number) { this.shock(x, z, r, col); erupt(famOfCol(col), x, z, r * .8, 'burst' + col, Math.min(1.4, .7 + r * .15)); }
   // 床から突き出る岩(連鎖・帯・柱の攻撃)
   spikes(x: number, z: number, r: number, col: number) { const f = famOfCol(col); if (f === 'ice') iceForm(x, z, r, 'sp' + col, 1, 1.2); else { const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color(col).getHSL(hsl); rockSpears(x, z, r, 'sp' + col, 1, 1.2, hsl.s > .35 ? col : undefined); } this.shock(x, z, r, col); this.scorch(x, z, r * 1.8, r * 1.8); }
   // 敵の斬撃: 厚みのある刃の弧
-  slab(x: number, z: number, ang: number, arc: number, r: number, col: number) { const c = new THREE.Color(col); const g = new THREE.TorusGeometry(r * .82, r * .12, 6, 28, Math.min(6.28, arc)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.4), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.set(-Math.PI / 2, 0, -ang - arc / 2); m.position.set(x, .8, z); m.scale.z = .35; this.R.scene.add(m);
-    const e2 = new THREE.Mesh(new THREE.TorusGeometry(r * .82, r * .04, 4, 28, Math.min(6.28, arc)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); e2.rotation.copy(m.rotation); e2.position.copy(m.position); e2.position.y += .05; this.R.scene.add(e2);
-    for (let i = 0; i < 16; i++) { const t = ang + (Math.random() - .5) * arc; this.p.emit({ x: x + Math.cos(t) * r * .85, y: .8, z: z + Math.sin(t) * r * .85, vx: Math.cos(t) * 3, vy: .5, vz: Math.sin(t) * 3, c, s: .35, life: .35 }); }
-    this.add({ t: 0, T: .3, objs: [m, e2], up: (f) => { const k = f.t / f.T; (m.material as THREE.MeshBasicMaterial).opacity = .9 * (1 - k); (e2.material as THREE.MeshBasicMaterial).opacity = 1 - k; m.scale.set(1 + k * .15, 1 + k * .15, .35); } }); }
+  slab(x: number, z: number, ang: number, arc: number, r: number, col: number) { solidSlash(x, z, ang, Math.min(6.28, arc), r, famCol(col), { col, w: .42 }); }
   // 地面から突き上げる一撃(連鎖・輪の攻撃)
   pillarHit(x: number, z: number, r: number, col: number) { this.shock(x, z, r, col); const c = new THREE.Color(col); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; this.p.emit({ x: x + Math.cos(a) * r * .5, y: .1, z: z + Math.sin(a) * r * .5, vy: 5 + Math.random() * 4, c, s: .3 + Math.random() * .2, life: .45, drag: .5 }); } }
   // ダメージ数字は同時に36個まで(多すぎると読めないうえに重い)。古いものから使い回す

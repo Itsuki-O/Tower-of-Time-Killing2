@@ -1,6 +1,6 @@
 // 技・受け身・要の力・奥義を実際に動かす。効果は「型」(斬撃の連続・回転・雨・衝撃・光線・突進・領域・連鎖…)の組み合わせ。
 import * as THREE from 'three';
-import { famOf, cast as bfCast, ground as bfGround, hitFam, lightFlash, flourish } from './battlefx';
+import { famOf, ground as bfGround, hitFam } from './battlefx';
 import { startSwing, profOf } from './swing';
 import * as SO from '../engine/solid';
 import { playOugi, chargeOugi } from './ougi';

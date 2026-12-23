@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-export interface SheetMeta { cw: number; ch: number; ground: number; cols: number; rows: number; d: number; anims?: Record<string, [number, number][]>; layout?: Record<string, number[]>; wing?: number; bh?: number; bw?: number; }
+export interface SheetMeta { cw: number; ch: number; ground: number; cols: number; rows: number; d: number; anims?: Record<string, [number, number][]>; layout?: Record<string, number[]>; wing?: number; bh?: number; bw?: number; hue0?: number; }
 export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img: ImageBitmap | HTMLImageElement; rects?: number[][]; pages?: THREE.Texture[]; pw?: number[][]; }
 const base = import.meta.env.BASE_URL;
 // HD-2D版のドット絵(sprites_hd/)。?oldart で改修前の絵(sprites/)に戻せる。HD版に無いものは元の絵を使う

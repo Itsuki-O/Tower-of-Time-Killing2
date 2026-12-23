@@ -1,0 +1,20 @@
+# 中断・再開・画面を閉じて戻る・操作の反応と取りこぼし
+from lib import *
+async def main():
+  u=sys.argv[1] if len(sys.argv)>1 else 'pc'
+  async with async_playwright() as p:
+    b,pg=await open_(p,f'http://localhost:4173/?device={u}&lowgfx',vp=(852,393) if u=='mobile' else (480,270));E=pg.evaluate
+    await E("("+START+")({god:true,atk:1,floor:12})")
+    print('反応',await E("""async()=>{__auto=false;GAME.maybePick=()=>{};for(let i=0;i<100&&(GAME.loading||GAME.busy);i++){await __slp(100);await __run(.1)}document.querySelectorAll('.pickm').forEach(e=>e.remove());GAME.paused=false;const W=GAME.W,H=W.hero;for(const e of [...W.enemies])e.dispose();W.enemies.length=0;W.timers=[];GAME.cleared=true;W.test.stay=true;
+      const K=(c,d)=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c,key:c,bubbles:true}));const o={};const lat=async(c,f)=>{let mx=0,miss=0,dbl=0;for(let i=0;i<30;i++){H.state='free';H.dg.lag=0;H.dg.cur=9;H.charging=false;H.x=0;H.z=1;W.skills.cds=[0,0,0,0];W.skills.clear();await __run(.25+Math.random()*.1);let n=0;const e=f();K(c,1);let hit=-1;for(let k=0;k<20;k++){__step(1000/60);if(k===1)K(c,0);if(hit<0&&f()!==e)hit=k+1}if(hit<0)miss++;else mx=Math.max(mx,hit)}return {最大コマ:mx,取りこぼし:miss}};
+      let at=0,dg=0;const s0=H.startStep.bind(H);H.startStep=i=>{at++;s0(i)};const d0=H.startDodge.bind(H);H.startDodge=(...a)=>{dg++;return d0(...a)};let ca=0;const r0=W.skills.tryCast.bind(W.skills);W.skills.tryCast=i=>{const r=r0(i);if(r)ca++;return r};
+      o.攻撃=await lat('KeyJ',()=>at);o.回避=await lat('Space',()=>dg);o.技=await lat('KeyU',()=>ca);
+      // 1回押して2回出ないか
+      at=0;for(let i=0;i<20;i++){H.state='free';H.charging=false;await __run(.6);K('KeyJ',1);__step(17);K('KeyJ',0);await __run(.6)}o['20回押した攻撃の回数']=at;
+      // 攻撃中に押した回避・技の先行入力
+      let ok=0;for(let i=0;i<20;i++){H.state='free';H.dg.lag=0;H.dg.cur=9;await __run(.4);dg=0;H.startStep(0);await __run(.05+i*.01);K('Space',1);__step(17);K('Space',0);await __run(.6);if(dg)ok++}o['攻撃中の回避が出た']=ok+'/20';return o}"""))
+    print('中断',await E("""async()=>{const G=GAME,W=G.W;W.test.stay=false;const out=[];for(let i=0;i<8;i++){const f=G.run.floor,r=G.run.room;const id=Object.keys(ASSETS.roster.enemies).filter(x=>!ASSETS.roster.enemies[x].boss)[i*7];W.hero.hp=70+i;const sp=BUILD.cearn();const p=G.suspendRun();await __run(1);for(let k=0;k<6;k++){document.querySelector('.dialog .choices .btn')?.click();document.querySelector('.dialog')?.click();await __run(.5)}await __run(4);const m1=G.mode;const has=!!SAVE.d.run||!!SAVE.d.suspend||!!SAVE.d.sus;
+      for(let i=0;i<60&&G.mode!=='lobby';i++)await __run(.2);await __run(1.5);const sc=G.R.scene.children.length;G.resumeRun();await __run(1);for(let k=0;k<8;k++){const c=document.querySelector('.wsel [data-a=ok]')||document.querySelector('.dialog .choices .btn');if(c)c.click();else document.querySelector('.dialog')?.click();await __run(.5)}for(let i=0;i<100&&(GAME.mode!=='tower'||GAME.loading||GAME.busy);i++){await __slp(60);await __run(.2)}await __run(1);out.push([m1,has,sc,G.mode,G.run?.floor===f,G.run?.room===r,W.hero.hp,BUILD.cearn()===sp,G.busy,G.paused,W.hero.lock])}return out}"""))
+    print('閉じて戻る',await E("""async()=>{const G=GAME,W=G.W;const V=(h)=>{Object.defineProperty(document,'hidden',{value:h,configurable:true});Object.defineProperty(document,'visibilityState',{value:h?'hidden':'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event(h?'blur':'focus'))};const o=[];for(let i=0;i<10;i++){const K=c=>window.dispatchEvent(new KeyboardEvent('keydown',{code:c,key:c}));K('KeyD');await __run(.1);V(true);await __run(20);V(false);await __run(.5);document.querySelectorAll('.setx [data-a=close],.setx .btn.gold').forEach(e=>e.click());window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD',key:'d'}));await __run(.1);W.hero.x=0;W.hero.z=1;const x=0;K('KeyD');await __run(.5);window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD',key:'d'}));o.push([G.paused,G.ui.modal,+(W.hero.x-x).toFixed(2)])}return [o,__errs.slice(0,3)]}"""))
+    print(pg.perr[:3]);await b.close()
+asyncio.run(main())

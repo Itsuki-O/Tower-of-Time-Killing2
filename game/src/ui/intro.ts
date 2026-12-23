@@ -23,7 +23,7 @@ const rnd = (a: number, b: number) => a + R01() * (b - a);
 let MT: any = null;
 async function loadSheets() {
   if (!MT) { try { MT = await (await fetch(import.meta.env.BASE_URL + 'sprites/intro-anim.meta.json')).json(); } catch { } }
-  await Promise.all(['anim', 'close'].map(async o => { const k = 'intro-' + o; if (!Assets.sheets[k]) { try { await Assets.atlas(k, k); } catch { } } const S: any = Assets.sheets[k]; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = isOldArt() ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; } }));
+  await Promise.all(['anim', 'close'].map(async o => { const k = 'intro-' + o; if (!Assets.sheets[k]) { try { await Assets.atlas(k === 'intro-close' && !isOldArt() ? 'intro-close2' : k, k); } catch { } } const S: any = Assets.sheets[k]; if (S?.pages) for (const t of S.pages as THREE.Texture[]) { t.magFilter = isOldArt() ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; } }));
 }
 
 export async function playIntro(): Promise<void> { await loadSheets(); SEED = 20261222; return new Promise(res => {

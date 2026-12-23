@@ -6,6 +6,7 @@ import { Assets } from '../engine/assets';
 import { Actor } from '../engine/sprite';
 import { VS, NOISE } from '../engine/shaders';
 import { Sfx } from '../engine/audio';
+import { damp } from './damp';
 import type { World } from './world';
 
 export interface Move { id: string; name?: string; then?: Move; home?: number; kind?: string; shape?: string; len?: number; wid?: number; rad?: number; arc?: number; at?: string; wind: number; range: number; min?: number; cd: number; dmg?: number; kb?: number; rec?: number; dash?: number; dspd?: number; n?: number; spread?: number; spd?: number; life?: number; col?: number; size?: number; multi?: number; ring?: number; step?: number; gap?: number; fan?: number; fanA?: number; behind?: number; push?: number; waves?: number; pat?: string; inner?: number; type?: string; max?: number; buff?: string; amt?: number; hz?: { type: string; r: number; life: number; dmg: number; st?: string }; sig?: string; st?: string; zt?: string; flight?: number; noTele?: number; cols?: number; rows?: number; tcol?: number; }
@@ -68,16 +69,22 @@ export class Enemy {
     else if (this.state === 'spawn') { const p = Math.min(1, this.t / (this.boss ? 1.1 : .65)); this.a.mat.uniforms.uEmerge.value = Math.max(0, (p - .25) / .75); if (p >= 1) { this.state = 'chase'; this.t = 0; this.gcd = .3 + Math.random() * .6; } }
     else if (this.state === 'chase') {
       this.fx = dx / dist; this.fz = dz / dist; const ai = this.d.ai; const M = W.memory;
-      let want = ai === 'ranged' ? 6 : ai === 'static' ? 99 : (this.d.stop || 1.4) + this.d.r;
+      this.hunger += dt; if (this.reach < 0) this.reach = Math.max(1, ...(this.d.moves || []).filter(m => !['buff', 'fog', 'summon'].includes(m.kind || '')).map(m => m.range || 3));
+      // 立ち止まる距離は、必ず自分の技が届く内側にする(届かない所で止まって何もしない敵をなくす)
+      let want = Math.min(ai === 'ranged' ? 6 : ai === 'static' ? 99 : (this.d.stop || 1.4) + this.d.r, Math.max(.7, this.reach * .85));
       if (M.far > M.near * 1.5 && ai !== 'ranged') want *= .8; // 遠くから戦う相手には詰める
-      if (M.near > M.far * 1.5 && ai === 'ranged') want *= 1.25; // 近づく相手からは距離をとる
-      let mvx = 0, mvz = 0; if (ai !== 'static') { if (dist > want) { mvx = this.fx; mvz = this.fz; } else if (ai === 'ranged' && dist < want * .6) { mvx = -this.fx; mvz = -this.fz; } }
+      if (M.near > M.far * 1.5 && ai === 'ranged') want = Math.min(want * 1.25, Math.max(.7, this.reach * .9)); // 近づく相手からは距離をとる
+      let back = 0; if (this.hunger > 1.8) { // しばらく技を出せていない: いちばん早く使える技に合わせて間合いを取り直す
+        let b: Move | null = null, bc = 1e9; for (const m of this.d.moves || []) { const c = Math.max(0, this.cds.get(m.id) ?? 0) + (dist > (m.range || 3) ? .4 : 0); if (c < bc) { bc = c; b = m; } } if (b) { want = Math.max(.7, (b.range || 3) * .8); if (b.min && dist < b.min * 1.1) back = 1; } }
+      let mvx = 0, mvz = 0; if (back) { mvx = -this.fx; mvz = -this.fz; } else if (ai !== 'static') { if (dist > want) { mvx = this.fx; mvz = this.fz; } else if (ai === 'ranged' && dist < want * .6) { mvx = -this.fx; mvz = -this.fz; } }
       if (ai === 'flyer' || this.d.fly) { const s = Math.sin(this.t * 3 + this.x) * .9; mvx += -this.fz * s; mvz += this.fx * s; }
       if (W.formMode && !this.boss && dist > 3) { const sd = this.W.enemies.indexOf(this) % 2 ? 1 : -1; mvx += -this.fz * sd * .45; mvz += this.fx * sd * .45; } // 挟みこむように回りこむ
       for (const o of W.enemies) if (o !== this && o.d.id !== 'dummy') { const ox = this.x - o.x, oz = this.z - o.z, od = Math.hypot(ox, oz); if (od < (this.d.r + o.d.r) * 1.2 && od > .01) { mvx += ox / od * .8; mvz += oz / od * .8; } }
-      const l = Math.hypot(mvx, mvz); if (l > 1) { mvx /= l; mvz /= l; }
+      // 柱や段差に引っかかったら、壁ぞいに回りこむ
+      if (this.side > 0) { this.side -= dt; const c = Math.cos(1.25 * this.sideD), s = Math.sin(1.25 * this.sideD); const ax = this.fx * c - this.fz * s, az = this.fx * s + this.fz * c; mvx = ax; mvz = az; }
+      const l = Math.hypot(mvx, mvz); if (l > 1) { mvx /= l; mvz /= l; } this.wish = Math.min(1, l) * sp;
       this.vx = mvx * sp; this.vz = mvz * sp; this.a.play(l > .1 ? 'walk' : 'idle');
-      if (this.gcd <= 0) { const m = this.pick(dist); if (m) this.startMove(m); }
+      if (this.gcd <= 0) { const m = this.pick(dist); if (m) this.startMove(m); else if (this.hunger > 5 && dist > this.reach && !(this.rootT > 0)) this.hopTo(H.x - this.fx * this.reach * .6, H.z - this.fz * this.reach * .6); }
     } else if (this.state === 'wind') {
       this.vx = this.vz = 0; const m = this.mv!; const T = m.wind * (W.memory.dodgeRate > .55 ? 1.2 : 1) * (this.phase >= 2 ? .85 : 1);
       const p = Math.min(1, this.t / T); for (const te of this.teles) te.mat.uniforms.uP.value = Math.min(1, Math.max(0, (this.t - te.delay) / Math.max(.05, T - te.delay)));
@@ -93,12 +100,27 @@ export class Enemy {
     } else if (this.state === 'leap') {
       const m = this.mv!; const fl = m.flight || .6; this.leapT = this.t / fl; const k = Math.min(1, this.leapT); this.x = this.leapFrom[0] + (this.tx - this.leapFrom[0]) * k; this.z = this.leapFrom[1] + (this.tz - this.leapFrom[1]) * k; this.vx = this.vz = 0;
       if (this.leapT >= 1) { this.state = 'rec'; this.t = 0; this.land(m); if (m.then) this.startMove(m.then); }
-    } else if (this.state === 'rec') { this.vx *= .8; this.vz *= .8; if (this.t > (this.mv?.rec ?? .5)) { this.state = 'chase'; this.t = 0; this.gcd = (this.boss ? .4 : .7) + Math.random() * .5; } }
-    else if (this.state === 'stun') { this.vx *= .82; this.vz *= .82; if (this.t > .22) { this.state = 'chase'; this.t = 0; } }
+    } else if (this.state === 'rec') { this.vx *= damp(.8, dt); this.vz *= damp(.8, dt); if (this.t > (this.mv?.rec ?? .5)) { this.state = 'chase'; this.t = 0; this.gcd = (this.boss ? .4 : .7) + Math.random() * .5; } }
+    else if (this.state === 'stun') { this.vx *= damp(.82, dt); this.vz *= damp(.82, dt); if (this.t > .22) { this.state = 'chase'; this.t = 0; } }
     else if (this.state === 'dying' && this.boss) { this.bossFall(dt); return; }
     else if (this.state === 'dying') { const hold = this.a.anims.die ? .28 : 0; const p = Math.min(1, Math.max(0, this.t - hold) / (this.boss ? 1.4 : .6)); this.a.mat.uniforms.uDissolve.value = p; this.a.mat.uniforms.uFlash.value = Math.max(0, .9 - this.t * 3.2); if (this.boss && Math.random() < .5) { W.fx.sparks(this.x + (Math.random() - .5) * 2, 1 + Math.random() * 2, this.z, this.col, 4, 5); } if (p >= 1) { this.dispose(); W.enemies.splice(W.enemies.indexOf(this), 1); } }
     this.settle(dt);
   }
+  // ---- 止まらないための見張り ----
+  hunger = 0; reach = -1; wish = 0; side = 0; sideD = 1; jam = 0; ox = 0; oz = 0; stT = 0; stS = ''; fixes = 0;
+  // どの状態も、終わるはずの時間を大きく過ぎたら通常の行動へ戻す。引っかかりも見つけて回りこませる
+  watch(dt: number) { if (this.d.id === 'dummy' || this.state === 'dying') return; const W = this.W; const me = this as any;
+    if (!isFinite(this.x) || !isFinite(this.z)) { this.x = W.room ? (W.room.x0 + W.room.x1) / 2 : 0; this.z = W.room ? (W.room.z0 + W.room.z1) / 2 : 0; this.recover(); return; }
+    if (this.stS !== this.state || this.t < this.stT) { this.stS = this.state; } this.stT = this.t;
+    const lim: Record<string, number> = { spawn: 3, wind: (this.mv?.wind || 1) * 1.3 + 1.5, act: (this.mv?.dash || 0) + 2, leap: (this.mv?.flight || .6) + 1.5, rec: (this.mv?.rec ?? .5) + 2, stun: 1.5 }; const L = lim[this.state];
+    if (L !== undefined && this.t > L && !(me.breakT > 0) && !this.gim?.active) { this.recover(); return; }
+    if (this.state === 'rest' && this.boss && !this.seat && !W.bossT.on) { this.recover(); return; }
+    if (me.dturn && !W.bossT.on) me.dturn = false;
+    if (this.gim?.active && this.gim.t > 45) { this.gim.stop(); this.recover(); return; }
+    if (this.state === 'chase' && this.wish > .4) { const mv = Math.hypot(this.x - this.ox, this.z - this.oz) / Math.max(dt, 1e-4); if (mv < this.wish * .25 && this.rootT <= 0) { this.jam += dt; if (this.jam > .3 && this.side <= 0) { this.jam = 0; this.sideD = Math.random() < .5 ? 1 : -1; this.side = .55 + Math.random() * .4; } } else this.jam = Math.max(0, this.jam - dt); } this.ox = this.x; this.oz = this.z; }
+  recover() { if (this.state === 'dying') return; this.fixes++; (window as any).__fix = ((window as any).__fix || 0) + 1; this.clearTeles(); this.state = 'chase'; this.t = 0; this.gcd = .4; this.vx = this.vz = 0; this.mv = null; this.a.mesh.visible = true; this.a.mat.uniforms.uEmerge.value = 1; this.a.play('idle'); }
+  // 届く所まで跳んで間合いを詰める(攻撃ではない)
+  hopTo(x: number, z: number) { [x, z] = this.W.collide(x, z, x, z, this.d.r * .8); this.hunger = 3; this.mv = { id: 'hop', wind: 0, cd: 0, range: 0, flight: .45, rec: .15, hop: 1 } as any; this.leapFrom = [this.x, this.z]; this.tx = x; this.tz = z; this.state = 'leap'; this.t = 0; this.leapT = 0; this.a.play('walk'); }
   // 動いた結果を画面に反映する
   settle(dt: number) { const W = this.W;
     if (this.state !== 'dying' && this.state !== 'spawn' && this.state !== 'leap') { const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, this.d.r * .8); }
@@ -108,7 +130,7 @@ export class Enemy {
   }
   // ---- 技えらび: 間合い・冷却・相手の癖で重みづけ ----
   pick(dist: number): Move | null {
-    const M = this.W.memory; const ok = (this.d.moves || []).filter(m => (this.cds.get(m.id) ?? 0) <= 0 && dist <= (m.range || 3) * 1.05 && dist >= (m.min || 0));
+    const M = this.W.memory; const ok = (this.d.moves || []).filter(m => (this.cds.get(m.id) ?? 0) <= 0 && dist <= (m.range || 3) * 1.05 && (dist >= (m.min || 0) || this.hunger > 4));
     if (!ok.length) return null; let best: Move | null = null, bw = -1;
     for (const m of ok) { const k = m.kind || 'melee'; let w = 1 + Math.random();
       if (M.dodgeRate > .5 && ['aoe', 'strikeRing', 'spikeLine', 'barrage', 'sweepWall'].includes(k)) w += 1.2; // よく避ける → 面で押さえる
@@ -129,7 +151,7 @@ export class Enemy {
   clearTeles() { for (const T of this.teles) { T.m.parent?.remove(T.m); T.m.geometry.dispose(); T.mat.dispose(); } this.teles = []; }
   targetPoint(m: Move): [number, number] { const H = this.W.hero; if (m.at === 'self') return [this.x, this.z]; let x = H.x + H.vx * .15, z = H.z + H.vz * .15; const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz) || 1; const R = m.range || 8; if (d > R) { x = this.x + dx / d * R; z = this.z + dz / d * R; } return [x, z]; }
   startMove(m: Move) {
-    const W = this.W, H = W.hero; this.mv = m; this.state = 'wind'; this.t = 0; this.a.play('wind', false, true); this.cds.set(m.id, (m.cd || 3) * (this.phase >= 1 ? .82 : 1) * (this.phase >= 2 ? .85 : 1));
+    const W = this.W, H = W.hero; this.hunger = 0; this.mv = m; this.state = 'wind'; this.t = 0; this.a.play('wind', false, true); this.cds.set(m.id, (m.cd || 3) * (this.phase >= 1 ? .82 : 1) * (this.phase >= 2 ? .85 : 1));
     this.ang = Math.atan2(H.z - this.z, H.x - this.x); this.fx = Math.cos(this.ang); this.fz = Math.sin(this.ang); const k = m.kind || 'melee'; const [tx, tz] = this.targetPoint(m); this.tx = tx; this.tz = tz;
     const shp = m.shape === 'cone' ? 2 : m.shape === 'ring' ? 3 : m.shape === 'rect' ? 1 : 0;
     if (k === 'melee') { if (shp === 1) { const T = this.tele(1, m.wid || 1.4, m.len || 2.5); } else if (shp === 2) this.tele(2, (m.len || 3) * 2, (m.len || 3) * 2, 0, m.arc || 1.6); else this.tele(0, (m.rad || 1.8) * 2, (m.rad || 1.8) * 2); this.layoutTeles(); }
@@ -165,14 +187,14 @@ export class Enemy {
     if (k === 'melee') { if (m.dash) { Sfx.play('swing'); } else { Sfx.play('swing'); W.fx.slab(this.x + this.fx * .3, this.z + this.fz * .3, this.ang, m.shape === 'cone' ? (m.arc || 1.6) : m.shape === 'rect' ? .7 : Math.PI * 2, (m.len || m.rad || 2) + .3, col); this.meleeCheck(m); } }
     else if (k === 'shot') { const n = m.n || 1; for (let i = 0; i < n; i++) { const a = this.ang + (i - (n - 1) / 2) * (m.spread || .2); W.shoot(this.x + Math.cos(a) * .6, this.z + Math.sin(a) * .6, Math.cos(a), Math.sin(a), m.spd || 10, this.dmgOf(m), col, false, (m.size || .4) * 2.2, false, m.st); if (m.home) (W.projs[W.projs.length - 1] as any).home = m.home; } Sfx.play('shot'); }
     else if (k === 'beam') { const L = m.len || 12, w = m.wid || 1.4; W.fx.beamVol(this.x, this.z, this.ang, L, w, col); W.R.shake = Math.max(W.R.shake, .3); const dx = H.x - this.x, dz = H.z - this.z; const along = dx * this.fx + dz * this.fz, perp = Math.abs(-dx * this.fz + dz * this.fx); if (along > 0 && along < L && perp < w / 2 + .3) this.hurtHero(m, this.x, this.z); Sfx.play('shot'); }
-    else if (k === 'aoe' || k === 'shrink') { teles.forEach((T, i) => setTimeout(() => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '')); boom(T.x, T.z, T.w / 2); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, this.boss ? .35 : .15); }, i * 70)); }
+    else if (k === 'aoe' || k === 'shrink') { teles.forEach((T, i) => W.after(i * .07, () => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '')); boom(T.x, T.z, T.w / 2); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, this.boss ? .35 : .15); })); }
     else if (k === 'place' || k === 'zoneSt') { for (const T of teles) { boom(T.x, T.z, T.w / 2, .6, m.st || m.zt); W.hazard(T.x, T.z, (m.hz?.r || T.w / 2), m.hz?.life || 4, m.hz?.type || m.zt || m.st || 'curse', (m.hz?.dmg || 2) * this.atkMul, m.hz?.st || m.st || m.zt); } }
     else if (k === 'lob') { const T = teles[0]; if (T) W.lob(this.x, this.z, T.x, T.z, m.flight || .55, col, () => { boom(T.x, T.z, T.w / 2); if (m.hz) W.hazard(T.x, T.z, m.hz.r, m.hz.life, m.hz.type, m.hz.dmg * this.atkMul, m.hz.st); }); Sfx.play('shot'); }
-    else if (k === 'strikeRing' || k === 'spikeLine' || k === 'belts' || k === 'pillars' || k === 'sweepWall') { teles.forEach(T => setTimeout(() => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '') + T.x.toFixed(1)); if (this.inCircle(T.x, T.z, T.w / 2)) this.hurtHero(m, T.x, T.z); if (m.hz) W.hazard(T.x, T.z, m.hz.r, m.hz.life, m.hz.type, m.hz.dmg * this.atkMul, m.hz.st); }, T.delay * 1000)); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, .2); }
+    else if (k === 'strikeRing' || k === 'spikeLine' || k === 'belts' || k === 'pillars' || k === 'sweepWall') { teles.forEach(T => W.after(T.delay, () => { if (this.state === 'dying') return; enemyGround(W, T.x, T.z, T.w / 2, col, this.d.id + (m.id || '') + T.x.toFixed(1)); if (this.inCircle(T.x, T.z, T.w / 2)) this.hurtHero(m, T.x, T.z); if (m.hz) W.hazard(T.x, T.z, m.hz.r, m.hz.life, m.hz.type, m.hz.dmg * this.atkMul, m.hz.st); })); Sfx.play('slam'); W.R.shake = Math.max(W.R.shake, .2); }
     else if (k === 'cross') { for (const T of teles) { W.fx.beamVol(this.x, this.z, T.ang, m.len || 14, m.wid || 1.5, col); const dx = H.x - this.x, dz = H.z - this.z, c = Math.cos(T.ang), sn = Math.sin(T.ang); const along = dx * c + dz * sn, perp = Math.abs(-dx * sn + dz * c); if (along > 0 && along < (m.len || 14) && perp < (m.wid || 1.5) / 2 + .3) this.hurtHero(m, this.x, this.z); } W.R.shake = .4; Sfx.play('shot'); }
-    else if (k === 'waves') { teles.forEach((T, i) => setTimeout(() => { if (this.state === 'dying') return; W.fx.shock(this.x, this.z, T.w / 2, col); W.fx.spikes(this.x + Math.cos(i) * T.w / 2 * .7, this.z + Math.sin(i) * T.w / 2 * .7, 1, col); const d = Math.hypot(H.x - this.x, H.z - this.z); if (Math.abs(d - T.w / 2) < 1.1) this.hurtHero(m, this.x, this.z); W.R.shake = Math.max(W.R.shake, .3); Sfx.play('slam'); }, T.delay * 1000 + i * 120)); }
+    else if (k === 'waves') { teles.forEach((T, i) => W.after(T.delay + i * .12, () => { if (this.state === 'dying') return; W.fx.shock(this.x, this.z, T.w / 2, col); W.fx.spikes(this.x + Math.cos(i) * T.w / 2 * .7, this.z + Math.sin(i) * T.w / 2 * .7, 1, col); const d = Math.hypot(H.x - this.x, H.z - this.z); if (Math.abs(d - T.w / 2) < 1.1) this.hurtHero(m, this.x, this.z); W.R.shake = Math.max(W.R.shake, .3); Sfx.play('slam'); })); }
     else if (k === 'pull') { const L = m.len || 10; const dx = H.x - this.x, dz = H.z - this.z, d = Math.hypot(dx, dz); let da = Math.abs(Math.atan2(dz, dx) - this.ang); if (da > Math.PI) da = 2 * Math.PI - da; for (let i = 0; i < 30; i++) { const a = this.ang + (Math.random() - .5) * (m.arc || 2.2), r = Math.random() * L; W.fx.p.emit({ x: this.x + Math.cos(a) * r, y: .6, z: this.z + Math.sin(a) * r, vx: -Math.cos(a) * 8, vz: -Math.sin(a) * 8, c: new THREE.Color(0xb08aff), s: .2, life: .4 }); } if (d < L && da < (m.arc || 2.2) / 2) { H.vx -= dx / d * 10; H.vz -= dz / d * 10; this.hurtHero(m, this.x, this.z, .5); } }
-    else if (k === 'barrage') { const n = m.n || 16, wv = m.waves || 2; for (let w = 0; w < wv; w++) setTimeout(() => { if (this.state === 'dying') return; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + w * (m.pat === 'spiral' ? .35 : .18); W.shoot(this.x, this.z, Math.cos(a), Math.sin(a), 7.5, this.dmgOf(m), col, false, .9); } Sfx.play('shot'); }, w * 260); }
+    else if (k === 'barrage') { const n = m.n || 16, wv = m.waves || 2; for (let w = 0; w < wv; w++) W.after(w * .26, () => { if (this.state === 'dying') return; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + w * (m.pat === 'spiral' ? .35 : .18); W.shoot(this.x, this.z, Math.cos(a), Math.sin(a), 7.5, this.dmgOf(m), col, false, .9); } Sfx.play('shot'); }); }
     else if (k === 'blink') { const T = teles[0]; W.fx.mist(this.x, this.z, 1); if (T) { [this.x, this.z] = W.collide(this.x, this.z, T.x, T.z, this.d.r * .8); } W.fx.mist(this.x, this.z, 1); this.ang = Math.atan2(H.z - this.z, H.x - this.x); this.fx = Math.cos(this.ang); this.fz = Math.sin(this.ang); W.fx.slab(this.x, this.z, this.ang, Math.PI * 1.2, (m.rad || 1.4) + .5, col); if (this.inCircle(this.x, this.z, (m.rad || 1.4) + .3)) this.hurtHero(m, this.x, this.z); Sfx.play('swing'); }
     else if (k === 'leap') { const T = teles[0]; this.leapFrom = [this.x, this.z]; this.tx = T ? T.x : H.x; this.tz = T ? T.z : H.z; this.state = 'leap'; this.t = 0; this.leapT = 0; const tt = this.tele(0, (m.rad || 3) * 2, (m.rad || 3) * 2); this.placeTele(tt, this.tx, this.tz); tt.mat.uniforms.uP.value = 1; Sfx.play('dodge'); }
     else if (k === 'wind') { const L = m.len || 10; for (let q = 0; q < 3; q++) W.fx.slab(this.x, this.z, this.ang + (q - 1) * .15, m.arc || 1.6, L * (.6 + q * .2), 0xcfeaff); for (let q = 0; q < 30; q++) { const a = this.ang + (Math.random() - .5) * (m.arc || 1.6), r = Math.random() * L; W.fx.p.emit({ x: this.x + Math.cos(a) * r, y: .3 + Math.random(), z: this.z + Math.sin(a) * r, vx: Math.cos(a) * 9, vz: Math.sin(a) * 9, c: new THREE.Color(0xc8b8a0), s: .35, life: .45 }); } const dx = H.x - this.x, dz = H.z - this.z, d = Math.hypot(dx, dz); let da = Math.abs(Math.atan2(dz, dx) - this.ang); if (da > Math.PI) da = 2 * Math.PI - da; if (d < L && da < (m.arc || 1.6) / 2) { H.vx += dx / d * (m.push || 8); H.vz += dz / d * (m.push || 8); this.hurtHero(m, this.x, this.z, .5); } }
@@ -183,7 +205,7 @@ export class Enemy {
     else if (k === 'boom') { boom(this.x, this.z, m.rad || 1.8); W.R.shake = .3; this.hp = 0; this.die(); }
     else { const T = teles[0]; if (T) boom(T.x, T.z, T.w / 2); }
   }
-  land(m: Move) { enemyGround(this.W, this.x, this.z, Math.max(1.2, (m.rad || 3) * .7), m.col || this.col, this.d.id + 'land'); const W = this.W; this.clearTeles(); W.fx.shock(this.x, this.z, m.rad || 3, m.col || this.col); W.fx.sparks(this.x, .3, this.z, m.col || this.col, 24, 8); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (this.inCircle(this.x, this.z, m.rad || 3)) this.hurtHero(m, this.x, this.z); }
+  land(m: Move) { if ((m as any).hop) { this.W.fx.sparks(this.x, .1, this.z, 0xa89880, 6, 2); return; } enemyGround(this.W, this.x, this.z, Math.max(1.2, (m.rad || 3) * .7), m.col || this.col, this.d.id + 'land'); const W = this.W; this.clearTeles(); W.fx.shock(this.x, this.z, m.rad || 3, m.col || this.col); W.fx.sparks(this.x, .3, this.z, m.col || this.col, 24, 8); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (this.inCircle(this.x, this.z, m.rad || 3)) this.hurtHero(m, this.x, this.z); }
   hit(dmg: number, crit: boolean, kx: number, kz: number) { const me = this as any; if (me.dturn) { if (!me.dtTxt || this.W.time - me.dtTxt > .6) { me.dtTxt = this.W.time; this.W.fx.dmgText(this.x, this.h + 2.6, this.z, '今は避けろ!'); } this.W.fx.sparks(this.x, 1, this.z, 0xffffff, 3, 2); return; } if (me.breakT > 0) dmg = Math.round(dmg * 1.5);
     if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
     this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = 1; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).set(0xffffff);

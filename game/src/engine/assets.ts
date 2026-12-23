@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Save } from '../game/save';
 export interface SheetMeta { cw: number; ch: number; ground: number; cols: number; rows: number; d: number; anims?: Record<string, [number, number][]>; layout?: Record<string, number[]>; wing?: number; bh?: number; bw?: number; hue0?: number; }
 export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img: ImageBitmap | HTMLImageElement; rects?: number[][]; pages?: THREE.Texture[]; pw?: number[][]; }
 const base = import.meta.env.BASE_URL;
@@ -7,14 +8,17 @@ const OLD = typeof location !== 'undefined' && new URLSearchParams(location.sear
 const sp = (f: string) => (!OLD && HDM.has(f) ? 'sprites_hd/' : 'sprites/') + f;
 export const Assets = {
   meta: {} as Record<string, SheetMeta>, sheets: {} as Record<string, Sheet>, tex: {} as Record<string, THREE.Texture>, news: [] as any[],
-  async loadImage(url: string) { const img = new Image(); img.decoding = 'async'; img.src = url; await img.decode(); return img; },
+  // 画像の読み込み: 失敗や待ちぼうけのときは3回までやり直す(電波が途切れても進行不能にしない)
+  async loadImage(url: string) { let err: any; for (let n = 0; n < 3; n++) { try { const img = new Image(); img.decoding = 'async'; img.src = n ? url + (url.includes('?') ? '&' : '?') + 'r=' + n : url; await Promise.race([img.decode(), new Promise((_, no) => setTimeout(() => no(new Error('時間切れ ' + url)), 20000))]); return img; } catch (e) { err = e; await new Promise(r => setTimeout(r, 500 * (n + 1))); } } throw err; },
   emeta: {} as Record<string, SheetMeta>, roster: null as any, _fl: {} as Record<string, Promise<void>>, _sh: {} as Record<string, Promise<void>>,
   // 階層テーマの床・壁はその層に入るときに読み込む
   field(set: string) { if (this.tex[set + '_fl_col']) return Promise.resolve(); if (this._fl[set]) return this._fl[set];
-    return this._fl[set] = Promise.all(['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(async t => { const img = await this.loadImage(base + 'field/' + set + '_' + t + '.webp'); const tx = new THREE.Texture(img); tx.colorSpace = t.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true; this.tex[set + '_' + t] = tx; })).then(() => { }); },
+    return this._fl[set] = Promise.all(['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(async t => { const img = await this.loadImage(base + 'field/' + set + '_' + t + '.webp'); const tx = new THREE.Texture(img); tx.colorSpace = t.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true; this.tex[set + '_' + t] = tx; })).then(() => { }).catch(e => { console.error('[field]', e); delete this._fl[set]; for (const t of ['fl_col', 'fl_nor', 'wl_col', 'wl_nor']) this.tex[set + '_' + t] ||= this.tex['b_dungeon_' + t]; }); },
+  // 使い終わった地域の床と壁の絵を手放す
+  trimField(now: string) { for (const k of Object.keys(this._fl)) { if (k === now) continue; for (const t of ['fl_col', 'fl_nor', 'wl_col', 'wl_nor']) { const x = this.tex[k + '_' + t]; if (x && x !== this.tex['b_dungeon_' + t]) x.dispose(); delete this.tex[k + '_' + t]; } delete this._fl[k]; } },
   // 敵の絵も必要になったときに読み込む
   sheet(k: string) { if (!k || k.startsWith('@') || this.sheets[k]) return Promise.resolve(); if (this._sh[k]) return this._sh[k]; const m = this.emeta[k]; if (!m) return Promise.resolve();
-    return this._sh[k] = this.loadImage(base + sp(((m as any).dir || 'e') + '/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }); },
+    return this._sh[k] = this.loadImage(base + sp(((m as any).dir || 'e') + '/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }).catch(e => { console.error('[sheet]', k, e); delete this._sh[k]; }); },
   // 使い終わった敵の絵を手放す(501体ぶんを抱えこまないように、直近の階のぶんだけ残す)
   keep: [] as string[],
   trim(now: string[]) { this.keep = [...now, ...this.keep.filter(k => !now.includes(k))]; while (this.keep.length > Math.max(18, now.length)) { const k = this.keep.pop()!; if (k !== 'exhero' && k !== 'dummy') this.drop(k); } },
@@ -23,7 +27,7 @@ export const Assets = {
     const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout };
     if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
     this.sheets[key] = S; return S; },
-  suf() { try { const o = JSON.parse(localStorage.getItem(import.meta.env.MODE === 'test' ? 't2.save.test' : 't2.save.v1') || '{}').outfit; return o && o !== 'base' ? '-' + o : ''; } catch { return ''; } },
+  suf() { const o = Save.d.outfit; return o && o !== 'base' ? '-' + o : ''; },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
     try { if (!OLD) HDM = new Set((await (await fetch(base + 'sprites_hd/manifest.json', { cache: 'no-cache' })).json()).files); } catch { HDM = new Set(); }

@@ -5,7 +5,7 @@ import { VS, PORTAL_FS } from './shaders';
 import { Sfx } from './audio';
 import { rayTex } from './paintkit';
 export interface AABB { x0: number; x1: number; z0: number; z1: number; }
-export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; door?: { x: number; z: number; open: boolean; heavy?: HeavyDoor; mesh?: THREE.Object3D; mat?: THREE.ShaderMaterial }; }
+export interface Room { group: THREE.Group; w: number; d: number; x0: number; x1: number; z0: number; z1: number; cols: AABB[]; lights: THREE.PointLight[]; anim: ((t: number, dt: number) => void)[]; spare?: THREE.PointLight[]; door?: { x: number; z: number; open: boolean; heavy?: HeavyDoor; mesh?: THREE.Object3D; mat?: THREE.ShaderMaterial }; }
 export type FieldSet = string;
 // 焼いた床テクスチャは x:-32..32, z:-22..10 の範囲(1m=32px)
 export function worldUV(g: THREE.BufferGeometry, mx = new THREE.Matrix4()) { const p = g.attributes.position, uv = g.attributes.uv; const v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx); uv.setXY(i, (v.x + 32) / 64, 1 - (v.z + 22) / 32); } uv.needsUpdate = true; }

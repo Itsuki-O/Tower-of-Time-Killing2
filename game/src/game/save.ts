@@ -4,9 +4,14 @@ export interface SaveData { wx?: Record<string, number>; cx?: number; bl?: Recor
 const DEF: SaveData = { treeV: 2, sp: 5, nodes: ['core'], weapon: 'sword', bestFloor: 0, firstClear: false, hasKey: false, seenNews: [], kills: 0, runs: 0, pet: null, petLv: {}, weapons: [], bestBase: 0, bestEndless: 0, roofClear: false, petsMet: [], mem: { dodge: 0, far: 0, near: 0, runs: 0 }, settings: { bgm: .6, se: .8, shake: true, quality: 'auto', keys: {}, dmgNum: true, blur: true, bright: 1, textSpeed: 1, btnScale: 1, btnAlpha: 1, leftHand: false, stickFixed: false, vibrate: true }, dex: {}, seenIntro: false, wn: {}, wm: {}, wl: {}, ach: {}, cnt: {}, skin: 'base', wskin: {}, title: '', outfit: 'base' };
 export const Save = {
   d: structuredClone(DEF) as SaveData,
-  load() { try { const s = localStorage.getItem(KEY); if (s) { const o = JSON.parse(s); this.d = Object.assign(structuredClone(DEF), o); this.d.settings = Object.assign(structuredClone(DEF.settings), o.settings || {}); if (o.runs > 0 && o.seenIntro === undefined) this.d.seenIntro = true;
+  // 読めない・壊れているときは、ひとつ前の控えから戻す。壊れたデータも消さずに別名で残す
+  read() { const ok = (s: string | null) => { if (!s) return null; try { const o = JSON.parse(s); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } }; let s: string | null = null; try { s = localStorage.getItem(KEY); const o = ok(s); if (o) { localStorage.setItem(KEY + '.bak', s!); return o; } const b = ok(localStorage.getItem(KEY + '.bak')); if (s && !o) localStorage.setItem(KEY + '.broken', s); return b; } catch { return ok(s); } },
+  load() { addEventListener('pagehide', () => this.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); }); try { const o = this.read(); if (o) { this.d = Object.assign(structuredClone(DEF), o); this.d.settings = Object.assign(structuredClone(DEF.settings), o.settings || {}); if (o.runs > 0 && o.seenIntro === undefined) this.d.seenIntro = true;
       // 共通ツリーを星図に作り直したので、古い取得は払い戻して最初から(ポイントは新しい相場に合わせて控えめに)
       if (!o.treeV || o.treeV < 2) { const old = (o.nodes || []).filter((id: string) => /^b\d_\d$/.test(id)).length; this.d.nodes = ['core']; this.d.sp = Math.min(400, Math.round((o.sp || 0) * .3 + old * 2)) + 5; if (this.d.wm) for (const k in this.d.wm) this.d.wm[k] = Math.min(this.d.wm[k], 200); this.d.treeV = 2; } } } catch { } return this.d; },
-  write() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch { } },
-  reset() { this.d = structuredClone(DEF); this.write(); },
+  // 書きこみは少しまとめる(敵を続けて倒すたびに全データを書くと引っかかるため)。画面を離れるときは必ず書く
+  wt: 0 as any, dirty: false,
+  write() { this.dirty = true; if (this.wt) return; this.wt = setTimeout(() => { this.wt = 0; this.flush(); }, 350); },
+  flush() { if (!this.dirty) return; this.dirty = false; try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.error('[save]', e); } },
+  reset() { this.d = structuredClone(DEF); this.write(); this.flush(); },
 };

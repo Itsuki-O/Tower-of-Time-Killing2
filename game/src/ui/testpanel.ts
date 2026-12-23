@@ -31,5 +31,5 @@ export function testPanel(G: any) {
     if (a === 'intro') G.playIntro(); if (a === 'reset') { if (confirm('テスト版のデータを消しますか?')) { Save.reset(); location.reload(); } }
     if (a === 's1') summon(1); if (a === 's3') summon(3); if (a === 'prev' || a === 'next') { idx = (idx + (a === 'next' ? 1 : -1) + list.length) % list.length; ($('.es') as HTMLSelectElement).value = list[idx]; summon(1); }
     Save.write(); });
-  el.querySelectorAll('[data-t]').forEach(b => (b as HTMLElement).onclick = () => { const k = (b as HTMLElement).dataset.t!; if (k === 'god') T.god = !T.god; if (k === 'atk') T.atk = T.atk > 1 ? 1 : 10; if (k === 'slow') T.slow = T.slow < 1 ? 1 : .3; if (k === 'frz') G.W.freezeT = G.W.freezeT > 0 ? 0 : 1e9; b.classList.toggle('on'); });
+  el.querySelectorAll('[data-t]').forEach(b => (b as HTMLElement).onclick = () => { const k = (b as HTMLElement).dataset.t!; if (k === 'god') T.god = !T.god; if (k === 'atk') T.atk = T.atk > 1 ? 1 : 10; if (k === 'slow') T.slow = T.slow < 1 ? 1 : .3; if (k === 'frz') T.frz = !T.frz; b.classList.toggle('on'); });
 }

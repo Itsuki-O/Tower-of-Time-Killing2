@@ -45,7 +45,7 @@ export function ground(W: World, x: number, z: number, r: number, fam: Fam, key:
   crack(W, x, z, r * 1.15, fam === 'ink' || fam === 'shadow' ? 0x000000 : 0x1a120c);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), new THREE.MeshBasicMaterial({ map: glowT(), color: gc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); glow.rotation.x = -Math.PI / 2; glow.position.set(x, .04, z); glow.renderOrder = 2; sc.add(glow);
   // 2. 立体の造形物(氷柱・火柱・稲妻・岩の槍・風の渦…)が発生→成長→破壊→消滅
-  const spikes: THREE.Mesh[] = []; setTimeout(() => erupt(fam as FormFam, x, z, r, key, scale), 110); void h1; void h2; void h3; void famMat; void coneG; void crysG; void bladeG; void pillarG;
+  const spikes: THREE.Mesh[] = []; W.fx.after(.11, () => erupt(fam as FormFam, x, z, r, key, scale)); void h1; void h2; void h3; void famMat; void coneG; void crysG; void bladeG; void pillarG;
   // 3. 時間に沿って: ひび(0〜.12)→光(.05〜)→突き破る(.12〜.3)→とどまる→沈む(.8〜1.2)→余熱(〜1.8)
   let burst = false; const T = 1.8;
   fx.add({ t: 0, T, objs: [], up: (f) => { const t = f.t; (glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, t * 8) * (t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .9)) * (fam === 'lava' ? 1 : .7);

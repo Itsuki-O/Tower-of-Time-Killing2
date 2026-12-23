@@ -1,4 +1,5 @@
 import { dodgeStats } from './dodge';
+import { damp } from './damp';
 import { projForm, famOfCol, impactForm } from '../engine/forms';
 import { BossTurn } from './bossturn';
 import * as THREE from 'three';
@@ -22,7 +23,7 @@ import { startSwing, swingImpact } from './swing';
 
 export function fullStats(w: string) { return Build.stats(w) as Record<string, number> & { atk: number; crit: number; critd: number; hp: number; def: number; spd: number; dodge: number; iframe: number; ddist: number; chg: number; chgspd: number; area: number; sp: number; norm: number; aspd: number; lunge: number; fin: number; regen: number; guts: number; after: number; dodge2: number; luck: number; dodgeLuck: number; pet: number; cdr: number; reach: number; atkMove: number; gauge: number }; }
 export type Stats = ReturnType<typeof fullStats>;
-const tmp = new THREE.Vector3();
+
 function heroAnims() { const L = Assets.sheets.hero.layout!; const A: Record<string, [number, number][]> = {}; const ms: Record<string, number> = { idle: 300, walk: 82, run: 72, cast: 85, win: 150, down: 130, getup: 110, guard: 140 };
   for (const k in L) { const nm = k.split('|').pop()!; const base = nm.split('_')[0]; A[k] = L[k].map(c => [c, ms[base] || 90]); } return A; }
 
@@ -44,34 +45,34 @@ export class Hero {
     const W = this.W; this.t += dt; this.dodgeCd -= dt; this.inv -= dt; this.afterBuf -= dt; this.tickDodge(dt);
     // 状態異常
     for (const k in this.sts) { this.sts[k] -= dt; if (this.sts[k] <= 0) delete this.sts[k]; } this.buffT -= dt;
-    this.stTick -= dt; if (this.stTick <= 0) { this.stTick = .5; const dot = (this.sts.burn ? .02 : 0) + (this.sts.poison ? .015 : 0) + (this.sts.bleed ? .018 : 0); if (dot > 0 && this.state !== 'dead') { const d = Math.max(1, Math.round(this.maxHp * dot)); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) { this.state = 'dead'; this.W.onHeroDead(); } } }
+    this.stTick -= dt; if (this.stTick <= 0) { this.stTick = .5; const dot = (this.sts.burn ? .02 : 0) + (this.sts.poison ? .015 : 0) + (this.sts.bleed ? .018 : 0); if (dot > 0 && this.state !== 'dead' && this.inv < 20 && !(W as any).test?.god) { const d = Math.max(1, Math.round(this.maxHp * dot)); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) this.fall(); } }
     const stop = this.sts.root || this.sts.shock || this.sts.freeze;
     const mv0 = this.lock || stop ? { x: 0, y: 0 } : Input.move(); const slow = this.sts.slow ? .55 : 1; const mv = { x: mv0.x * slow, y: mv0.y * slow }; const moving = Math.hypot(mv.x, mv.y) > .12;
     this.guardT -= dt; this.poseT -= dt;
     if (this.enchant) { this.enchant.t -= dt; if (this.enchant.t <= 0) this.enchant = null; else if (Math.random() < .7) { const E = this.enchant; const hx = this.x + this.fx * .5 + (Math.random() - .5) * .5, hz = this.z + this.fz * .5; this.W.fx.p.emit({ x: hx, y: .8 + Math.random() * 1, z: hz, vy: E.elem === 'burn' ? 2.5 : .6, vx: (Math.random() - .5) * .8, c: new THREE.Color(E.col), s: E.elem === 'burn' ? .45 : .3, s1: .05, life: .45, drag: 1 }); } }
     if (this.mv) { const m = this.mv; m.t += dt; const k = Math.min(1, m.t / m.T); const e = 1 - (1 - k) * (1 - k); const nx2 = m.x0 + (m.x1 - m.x0) * e, nz2 = m.z0 + (m.z1 - m.z0) * e; [this.x, this.z] = W.collide(this.x, this.z, nx2, nz2, .38); this.a.update(dt); this.a.place(this.x, m.jump ? Math.sin(k * Math.PI) * 2.6 : .05, this.z, this.dir === 's' ? this.fx < 0 : false); if (k >= 1) { this.mv = null; } return; }
-    if (!this.lock && this.state !== 'dead' && this.state !== 'hurt') { for (let i = 0; i < 4; i++) if (Input.hit(Input.K['sk' + (i + 1)], 'sk' + (i + 1))) W.skills.tryCast(i); if (Input.hit(Input.K.ougi, 'ougi')) W.skills.ougi(); }
+    if (!this.lock && this.state !== 'dead' && this.state !== 'hurt') { for (let i = 0; i < 4; i++) if (Input.want('sk' + (i + 1)) && W.skills.tryCast(i)) Input.eat('sk' + (i + 1)); if (Input.want('ougi') && W.skills.canOugi()) { Input.eat('ougi'); W.skills.ougi(); } }
     if (this.state === 'free') {
       const sp = 6.6 * this.st.spd * (this.sts.haste ? 1.22 : 1) * W.skills.buf('spd') * (this.dg.lag > 0 ? .45 : 1); this.vx = mv.x * sp; this.vz = mv.y * sp;
       if (moving) { this.fx = mv.x; this.fz = mv.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; }
-      if (!this.lock && Input.hit(Input.K.dodge, 'dodge')) this.tryDodge(mv);
-      else if (!this.lock && this.dg.lag <= 0 && Input.attackHit()) { this.charging = true; this.chargeT = 0; this.startStep(0); }
+      if (!this.lock && Input.want('dodge')) { Input.eat('dodge'); this.tryDodge(mv); }
+      else if (!this.lock && this.dg.lag <= 0 && Input.want('attack')) { Input.eat('attack'); this.charging = true; this.chargeT = 0; this.startStep(0); }
     } else if (this.state === 'atk') {
       const cur = this.cur!; const spd = this.w.spd * this.st.aspd * 1.18 * W.skills.buf('aspd'); const T = cur.dur / spd;
-      if (Input.attackHit()) this.queued = true; if (!this.lock && (this.hitDone || this.t > T * .3) && Input.hit(Input.K.dodge, 'dodge')) { this.tryDodge(Input.move()); return; }
+      if (Input.want('attack', .3)) { this.queued = true; Input.eat('attack'); } if (!this.lock && (this.hitDone || this.t > T * .3) && Input.want('dodge', .3)) { Input.eat('dodge'); this.tryDodge(Input.move()); return; }
       // 当たったあとは、次の段へすぐつなげる(余韻を待たない)
       if (this.queued && this.hitDone && this.step >= 0 && this.step < 2 && this.t >= Math.max(cur.hit / spd + .05, T * .58)) { const m2 = Input.move(); if (Math.hypot(m2.x, m2.y) > .2) { this.fx = m2.x; this.fz = m2.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } this.startStep(this.step + 1); return; }
       if (this.charging && !this.sts.silence && (Input.down(Input.K.attack, 'attack') || Input.mouseDown)) { this.chargeT += dt * this.st.chgspd; if (this.chargeT > .2 && Math.random() < .6) W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.2, y: .2 + Math.random() * 1.4, z: this.z + (Math.random() - .5) * .8, vy: 1.4, c: new THREE.Color(this.w.col), s: .25, life: .5 }); }
       else if (this.charging) { this.charging = false; if (this.chargeT > .38 && this.step === 0) { this.startStep(-1); return; } }
       const lg = (cur.lunge || 0) * this.st.lunge; const p = this.t / T;
-      if (p < .5) { this.vx = this.fx * lg * 3.2 / T; this.vz = this.fz * lg * 3.2 / T; } else { this.vx *= .8; this.vz *= .8; } if (this.st.atkMove > 0) { const m3 = Input.move(); this.vx += m3.x * 6.6 * this.st.atkMove; this.vz += m3.y * 6.6 * this.st.atkMove; }
+      if (p < .5) { this.vx = this.fx * lg * 3.2 / T; this.vz = this.fz * lg * 3.2 / T; } else { this.vx *= damp(.8, dt); this.vz *= damp(.8, dt); } if (this.st.atkMove > 0) { const m3 = Input.move(); this.vx += m3.x * 6.6 * this.st.atkMove; this.vz += m3.y * 6.6 * this.st.atkMove; }
       if (!this.hitDone && this.t >= cur.hit / spd) { this.hitDone = true; W.heroStrike(this, cur, this.step < 0); }
       if (this.t >= T) { if (this.queued && this.step >= 0 && this.step < 2) { const m2 = Input.move(); if (Math.hypot(m2.x, m2.y) > .2) { this.fx = m2.x; this.fz = m2.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } this.startStep(this.step + 1); } else if (this.charging && this.step === 0 && (Input.down(Input.K.attack, 'attack') || Input.mouseDown)) { this.t = T; /* 押している間は構えたまま溜め続け、離したら溜め攻撃 */ } else { this.state = 'free'; this.charging = false; } }
     } else if (this.state === 'dodge') {
       const G = this.dgs; const T = G.dur; const k = (1 - this.t / T) * G.dist * (.26 / T); const blink = G.style === 'blink'; this.vx = this.fx * 17 * k + this.fx * 2.5; this.vz = this.fz * 17 * k + this.fz * 2.5;
       this.dodgeFx(dt, this.t / T); if (this.t < dt * 1.5) W.stat('dodge', 1);
       if (this.t >= T) { this.state = 'free'; this.afterBuf = G.counter; this.dg.lag = G.lag; this.dg.counter = G.counter; this.a.mesh.visible = true; if (blink) { W.fx.sparks(this.x, 1, this.z, G.col, 14, 4); } if (G.style === 'quake' || G.style === 'heavy') { W.fx.shock(this.x, this.z, 2.2, G.col); W.R.shake = Math.max(W.R.shake, .12); Sfx.play('slam'); } W.skills.trigger('dodge'); }
-    } else if (this.state === 'hurt') { this.vx *= .85; this.vz *= .85; if (this.t > .28) this.state = 'free'; }
+    } else if (this.state === 'hurt') { this.vx *= damp(.85, dt); this.vz *= damp(.85, dt); if (this.t > .28) this.state = 'free'; }
     else if (this.state === 'dead') { this.vx = this.vz = 0; }
     // 移動と衝突
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; [this.x, this.z] = W.collide(this.x, this.z, nx, nz, .38);
@@ -109,6 +110,7 @@ export class Hero {
   // 敵の攻撃が無敵中に当たった: 見切り(ゲージを少し返し、時間がゆっくりに)
   justDodge() { const d = this.dg; if (d.just > 0) return; d.just = 1.2; d.cur = Math.min(this.dgs.n, d.cur + .5); d.counter = Math.max(d.counter, this.dgs.counter + .4); this.W.fx.dmgText(this.x, 2.8, this.z, '見切り!'); this.W.fx.sparks(this.x, 1.2, this.z, this.dgs.col, 22, 7); this.W.fx.shock(this.x, this.z, 2.6, this.dgs.col); Sfx.play('just'); this.W.stat('just', 1); this.W.skills.trigger('just'); (window as any).TUT?.ev('just'); const G0 = (window as any).GAME; if (G0) G0.slowmo = Math.max(G0.slowmo, .3); }
   startDodge(mv: { x: number; y: number }) { if (Math.hypot(mv.x, mv.y) > .15) { this.fx = mv.x; this.fz = mv.y; const l = Math.hypot(this.fx, this.fz); this.fx /= l; this.fz /= l; } if (this.dgs.style === 'backstep' && Math.hypot(mv.x, mv.y) <= .15) { this.fx = -this.fx; this.fz = -this.fz; } this.state = 'dodge'; this.t = 0; const G = this.dgs; this.inv = G.inv; this.dir = this.faceDir(); this.a.play('dodge_' + this.dir, false, true); this.a.speed = 1.3 * (.26 / G.dur); this.charging = false; this.cur = null; Sfx.play(G.style === 'blink' ? 'blinkd' : G.style === 'heavy' || G.style === 'quake' || G.style === 'blast' ? 'dodgeh' : G.n >= 4 ? 'dodgel' : 'dodge'); if (G.style === 'blink') this.W.fx.sparks(this.x, 1, this.z, G.col, 14, 4); }
+  fall() { if (this.state === 'dead') return; this.hp = 0; this.state = 'dead'; this.t = 0; this.mv = null; this.charging = false; this.a.play(this.a.anims['down_' + this.dir] ? 'down_' + this.dir : 'hurt_' + this.dir, false); this.W.onHeroDead(); }
   hurt(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) { const r = this.hurt0(dmg, fromX, fromZ, st, dot); if (r) this.W.bossT?.onHeroHurt(); return r; }
   hurt0(dmg: number, fromX: number, fromZ: number, st?: string, dot = false) {
     if (this.inv > 0 && !dot && this.state === 'dodge') { this.justDodge(); return false; }
@@ -118,10 +120,10 @@ export class Hero {
     if (this.guardT > 0 && !dot) { this.W.fx.sparks(this.x, 1.2, this.z, 0xfff2a8, 14, 6); Sfx.play('crit'); return false; }
     { const w = this.w.id, HT = (t: string) => Build.hasTag(w, t); if (HT('fullDef') && this.hp >= this.maxHp) dmg *= .88; if (HT('lowHpDef') && this.hp < this.maxHp * .3) dmg *= .75; if (HT('stillDef') && Math.hypot(this.vx, this.vz) < .5) dmg *= .85; if (HT('petGuard') && (this.W as any).party?.list?.some((c: any) => c.alive && Math.hypot(c.x - this.x, c.z - this.z) < 3.5)) dmg *= .9; if (HT('capDmg')) dmg = Math.min(dmg, this.maxHp * .2 / Math.max(.3, 1 - this.st.def)); }
     dmg *= Math.max(.2, 1 - this.W.skills.buf('df')); if (this.sts.curse) dmg *= 1.3; if (this.petShield > 0) { const s2 = Math.min(this.petShield, dmg); this.petShield -= s2; dmg -= s2; if (dmg <= 0) { this.W.fx.sparks(this.x, 1, this.z, 0x8ad8ff, 6, 4); return false; } }
-    if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) { this.state = 'dead'; this.W.onHeroDead(); } return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
+    if (dot) { const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp = Math.max(this.guts > 0 ? 1 : 0, this.hp - d); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); if (this.hp <= 0) this.fall(); return false; } if (Math.random() < this.st.dodgeLuck) { this.W.fx.dmg(this.x, 1.8, this.z, 0, 'hero'); return false; }
     const d = Math.max(1, Math.round(dmg * (1 - this.st.def))); this.hp -= d; this.W.combat.taken(d, 'hero'); this.W.fx.dmg(this.x, 2, this.z, d, 'hero'); this.W.R.shake = Save.d.settings.shake ? .3 : 0; this.W.fx.sparks(this.x, 1, this.z, 0xff5070, 10, 5); Sfx.play('hurt'); if (Save.d.settings.vibrate && navigator.vibrate) try { navigator.vibrate(30); } catch { }
-    if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = Build.hasTag(this.w.id, 'phoenix') ? Math.round(this.maxHp * .5) : 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった');  this.poseT = 0; setTimeout(() => this.pose('getup', .45), 60);}
-    if (this.hp <= 0) { this.hp = 0; this.state = 'dead'; this.t = 0; this.a.play(this.a.anims['down_' + this.dir] ? 'down_' + this.dir : 'hurt_' + this.dir, false); this.W.onHeroDead(); return true; }
+    if (this.hp <= 0 && this.guts > 0) { this.guts--; this.hp = Build.hasTag(this.w.id, 'phoenix') ? Math.round(this.maxHp * .5) : 1; this.W.fx.pillar(this.x, this.z, 0xffd25a); this.W.ui.toast('不屈 ― 踏みとどまった');  this.poseT = 0; this.W.after(.06, () => this.pose('getup', .45));}
+    if (this.hp <= 0) { this.fall(); return true; }
     this.W.skills.trigger('hurt'); const a = Math.atan2(this.z - fromZ, this.x - fromX); this.vx = Math.cos(a) * 6; this.vz = Math.sin(a) * 6; this.state = 'hurt'; this.t = 0; this.inv = .7; this.a.play('hurt_' + this.dir); this.charging = false; return true; }
 }
 
@@ -129,6 +131,12 @@ interface Proj { style?: string; m: THREE.Mesh; x: number; z: number; vx: number
 interface Hazard { x: number; z: number; r: number; life: number; t: number; type: string; dmg: number; st?: string; m: THREE.Mesh; tick: number; }
 export class World {
   bossT = new BossTurn(this); combat = new Combat(); R: Renderer; fx: FX; room!: Room; hero!: Hero; enemies: Enemy[] = []; projs: Proj[] = []; teles: THREE.ShaderMaterial[] = []; time = 0; floor = 1; ui: any; memory = { dodges: 0, hits: 0, dodgeRate: 0, ranged: false, far: 0, near: 0 }; hpMul = 1; atkMul = 1; endless = 0; formMode = false; hazards: Hazard[] = []; summonDef: (base: string) => EDef | null = () => null; skills: Skills; freezeT = 0; hazardFriendly?: (x: number, z: number, r: number, life: number, col: number) => void;
+  // ゲーム内の時計で動く予約。一時停止・メニュー中は進まず、部屋を移ると消える(実時間の待ちだと、止めている間に攻撃が当たる)
+  timers: { t: number; fn: () => void }[] = []; errN = 0;
+  after(sec: number, fn: () => void) { this.timers.push({ t: sec, fn }); }
+  tickTimers(dt: number) { if (!this.timers.length) return; const due: (() => void)[] = []; for (let i = 0; i < this.timers.length; i++) { const T = this.timers[i]; T.t -= dt; if (T.t <= 0) { due.push(T.fn); this.timers.splice(i--, 1); } } for (const f of due) this.guard('timer', f); }
+  // どれかひとつの処理が失敗しても、ほかの敵や進行を巻きこまない
+  guard(what: string, f: () => void) { try { f(); return true; } catch (e) { if (this.errN++ < 20) console.error('[' + what + ']', e); return false; } }
   onKillCb: (e: Enemy) => void = () => { }; onHeroDeadCb: () => void = () => { };
   constructor(R: Renderer, fx: FX, ui: any) { this.R = R; this.fx = fx; this.ui = ui; this.skills = new Skills(this); }
   stat(k: string, v: number) { const c = (Save.d.cnt ||= {}); c[k] = (c[k] || 0) + v; }
@@ -138,13 +146,13 @@ export class World {
   dmgScale() { return 1 + (this.floor - 1) * .09; }
   collide(ox: number, oz: number, nx: number, nz: number, r: number): [number, number] {
     const R = this.room; nx = Math.max(R.x0 + r, Math.min(R.x1 - r, nx)); nz = Math.max(R.z0 + r + .7, Math.min(R.z1 - r, nz)); // 奥の壁ぎわは、後ろへ傾いた絵が壁に埋まらないよう少し手前で止める
-    for (const c of R.cols) { if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) { const okx = !(ox > c.x0 - r && ox < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r); const okz = !(nx > c.x0 - r && nx < c.x1 + r && oz > c.z0 - r && oz < c.z1 + r); if (okx) nz = oz; else if (okz) nx = ox; else { // もともと箱の中にいた(突進・ノックバック等)→ いちばん近い辺へ押し出す
+    for (const c of R.cols) { if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) { const okx = !(ox > c.x0 - r && ox < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r); const okz = !(nx > c.x0 - r && nx < c.x1 + r && oz > c.z0 - r && oz < c.z1 + r); if (okx) nx = ox; else if (okz) nz = oz; else { // もともと箱の中にいた(突進・ノックバック等)→ いちばん近い辺へ押し出す
         const a = nx - (c.x0 - r), b = (c.x1 + r) - nx, cc = nz - (c.z0 - r), d = (c.z1 + r) - nz; const m = Math.min(a, b, cc, d); if (m === a) nx = c.x0 - r - .001; else if (m === b) nx = c.x1 + r + .001; else if (m === cc) nz = c.z0 - r - .001; else nz = c.z1 + r + .001; } } }
     const C = (R as any).circle; if (C) { const dx = nx - C.cx, dz = nz - C.cz, d = Math.hypot(dx, dz), m = C.r - r - .3; if (d > m) { nx = C.cx + dx / d * m; nz = C.cz + dz / d * m; } }
     return [nx, nz];
   }
   ghost(a: Actor, col: number) { const g = a.sheet.rects ? a.mesh.geometry.clone() : a.mesh.geometry; const m = a.mat.clone(); m.uniforms.uFlash.value = .65; (m.uniforms.uFlashCol.value as THREE.Color).set(col); m.depthWrite = false; const me = new THREE.Mesh(g, m); me.position.copy(a.mesh.position); me.rotation.copy(a.mesh.rotation); me.renderOrder = 2; this.R.scene.add(me);
-    this.fx.add({ t: 0, T: .22, objs: [], up: (f) => { m.uniforms.uOpacity.value = .55 * (1 - f.t / f.T); if (f.t + .02 >= f.T) { me.parent?.remove(me); m.dispose(); } } }); }
+    this.fx.add({ t: 0, T: .22, objs: [], up: (f) => { m.uniforms.uOpacity.value = .55 * (1 - f.t / f.T); if (f.t + .02 >= f.T) { me.parent?.remove(me); m.dispose(); if (g !== a.mesh.geometry) g.dispose(); } } }); }
   shoot(x: number, z: number, dx: number, dz: number, spd: number, dmg: number, col: number, hero: boolean, size = 1, pierce = false, st?: string, src?: string, who?: string) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(.16 * size, 12, 10), new THREE.MeshBasicMaterial({ color: hero ? new THREE.Color(col).multiplyScalar(1.6) : new THREE.Color(1, 1, 1) })); m.position.set(x, 1, z); this.R.scene.add(m);
     if (!hero) { const sh = new THREE.Mesh(new THREE.SphereGeometry(.3 * size, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.3), transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })); m.add(sh); }
@@ -160,21 +168,21 @@ export class World {
   // 床に残る危険地帯(炎・毒・呪い…)
   hazard(x: number, z: number, r: number, life: number, type: string, dmg: number, st?: string) { const c = { fire: 0xff6a2a, burn: 0xff6a2a, poison: 0x8aff5a, curse: 0xb06aff, silence: 0x9ab0c8, root: 0x6ad07a, slow: 0x6ab8ff, ice: 0x9ae8ff, freeze: 0x9ae8ff, shock: 0xfff070 }[type] || 0xff8a5a;
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .0, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, .04, z); m.renderOrder = 3; this.R.scene.add(m); this.hazards.push({ x, z, r, life, t: 0, type, dmg, st, m, tick: 0 }); }
-  lob(x0: number, z0: number, x1: number, z1: number, T: number, col: number, done: () => void) { const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.5) })); this.R.scene.add(m); const c = new THREE.Color(col);
-    this.fx.add({ t: 0, T, objs: [], up: (f) => { const k = Math.min(1, f.t / T); m.position.set(x0 + (x1 - x0) * k, 1 + Math.sin(k * Math.PI) * 3, z0 + (z1 - z0) * k); this.fx.p.emit({ x: m.position.x, y: m.position.y, z: m.position.z, c, s: .3, life: .3 }); if (f.t + .02 >= T) { m.parent?.remove(m); m.geometry.dispose(); done(); } } }); }
+  lob(x0: number, z0: number, x1: number, z1: number, T: number, col: number, done: () => void) { const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.5) })); this.R.scene.add(m); const c = new THREE.Color(col); let hit = false; const alive = () => m.parent !== null; void alive; const room = this.room;
+    this.fx.add({ t: 0, T, objs: [], up: (f) => { if (hit) return; const k = Math.min(1, f.t / T); m.position.set(x0 + (x1 - x0) * k, 1 + Math.sin(k * Math.PI) * 3, z0 + (z1 - z0) * k); this.fx.p.emit({ x: m.position.x, y: m.position.y, z: m.position.z, c, s: .3, life: .3 }); if (f.t + .02 >= T) { m.parent?.remove(m); m.geometry.dispose(); hit = true; if (this.room === room) this.after(0, done); } } }); }
   heroStrike(h: Hero, s: Step, charged: boolean) {
     const st = h.st; const a = Math.atan2(h.fz, h.fx); const col = h.col; let base = ((this as any).test?.atk || 1) * 12 * s.dmg * st.atk * (charged ? st.chg : st.norm) * (h.step === 2 ? st.fin : 1) * (h.dg.counter > 0 ? h.dgs.cmul : 1) * (h.buffT > 0 ? 1 + h.buffAtk : 1); if (h.dg.counter > 0) { h.dg.counter = 0; this.fx.dmgText(h.x, 2.4, h.z, '反撃'); }
     const sh = s.shape; const hits: Enemy[] = []; this.weaponFx(h, sh, charged);
     this.combat.attempt('hero'); const srcName = charged ? '溜め攻撃' : base > 0 && h.dg.counter < 0 && (h as any)._ctr ? '反撃' : '通常攻撃'; this.combat.setSrc(srcName);
     const deal = (e: Enemy, mul = 1) => { this.combat.setSrc(srcName); const hw = this.hero.w.id; const crit = Math.random() < st.crit + this.skills.buf('crit') + (charged && Build.hasTag(hw, 'chgCrit') ? .2 : 0) + (Build.hasTag(hw, 'fullHpCrit') && this.hero.hp >= this.hero.maxHp ? .15 : 0); if (crit) this.skills.onCrit(); const d = Math.round(base * mul * this.skills.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2)); const kx = e.x - h.x, kz = e.z - h.z, kl = Math.hypot(kx, kz) || 1; e.hit(d, crit, kx / kl, kz / kl); this.stat('dmg', d); this.fx.sparks(e.x, e.h + .8, e.z, crit ? 0xffd35a : col, crit ? 10 : 5, crit ? 8 : 6); swingImpact(this, h, e.x - kx / kl * .3, e.h * .5 + .8, e.z - kz / kl * .3, kx / kl, kz / kl, crit, charged); Sfx.play(wsnd(h.w.id)[1]); if (crit) Sfx.play('crit'); hits.push(e); if (h.enchant) this.skills.status(e, h.enchant.elem, 1); this.skills.trigger('hit', { e, x: e.x, z: e.z }); };
     const alive = this.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn');
-    if (h.step === 2 || charged) setTimeout(() => this.skills.trigger('final'), 30); if (charged) setTimeout(() => this.skills.trigger('charge'), 40); if (alive.length) this.skills.trigger('hit2');
+    if (h.step === 2 || charged) this.after(.03, () => this.skills.trigger('final')); if (charged) this.after(.04, () => this.skills.trigger('charge')); if (alive.length) this.skills.trigger('hit2');
     if (sh.kind === 'arc') { const r = sh.r * (charged ? st.area : 1) * st.reach; this.fx.muteSlash = !h.enchant; this.styledSlash(h, a, sh.a, r, col, charged); this.fx.muteSlash = false; for (const e of alive) { const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz); if (d > r + e.d.r) continue; let da = Math.abs(Math.atan2(dz, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (da < sh.a / 2 + .25) deal(e); } }
     else if (sh.kind === 'line') { const L = sh.len * st.reach; if (h.w.id === 'fist') this.fistHit(h, L, col); for (let i = 0; i < 12; i++) this.fx.p.emit({ x: h.x + h.fx * L * i / 12, y: .9, z: h.z + h.fz * L * i / 12, vx: h.fx * 2, vz: h.fz * 2, c: new THREE.Color(col), s: .45, life: .25 }); for (const e of alive) { const dx = e.x - h.x, dz = e.z - h.z; const along = dx * h.fx + dz * h.fz, perp = Math.abs(-dx * h.fz + dz * h.fx); if (along > -.3 && along < L + e.d.r && perp < sh.w / 2 + e.d.r) deal(e); } }
     else if (sh.kind === 'ring') { const r = sh.r * st.area; this.fx.muteSlash = true; this.styledSlash(h, a, Math.PI * 2, r, col, charged); this.fx.muteSlash = false; this.fx.shock(h.x, h.z, r, col); for (const e of alive) if (Math.hypot(e.x - h.x, e.z - h.z) < r + e.d.r) deal(e); }
     else if (sh.kind === 'aoe') { const r = sh.r * st.area; const x = h.x + h.fx * sh.ahead, z = h.z + h.fz * sh.ahead; this.fx.shock(x, z, r, col); this.fx.sparks(x, .4, z, col, 24, 7); for (let i = 0; i < 20; i++) this.fx.p.emit({ x: x + (Math.random() - .5) * r, y: .2, z: z + (Math.random() - .5) * r, vy: 3 + Math.random() * 4, c: new THREE.Color(col), s: .4, life: .6 }); if (s.shock) this.R.shake = Math.max(this.R.shake, .35); for (const e of alive) if (Math.hypot(e.x - x, e.z - z) < r + e.d.r) deal(e); }
     else if (sh.kind === 'proj') { const n = sh.n || 1; for (let i = 0; i < n; i++) { const aa = a + (i - (n - 1) / 2) * (sh.spread || 0); this.shoot(h.x + Math.cos(aa) * .6, h.z + Math.sin(aa) * .6, Math.cos(aa), Math.sin(aa), sh.spd, base, col, true, sh.size || 1, !!sh.pierce); this.styleProj(this.projs[this.projs.length - 1], h.w.id); } }
-    this.combat.strike(hits.length > 0); if (s.multi && hits.length) for (let k = 1; k < s.multi; k++) setTimeout(() => { for (const e of hits) if (e.state !== 'dying') deal(e, .5); }, k * 90);
+    this.combat.strike(hits.length > 0); if (s.multi && hits.length) for (let k = 1; k < s.multi; k++) this.after(k * .09, () => { for (const e of hits) if (e.state !== 'dying') deal(e, .5); });
     if (s.shock && sh.kind !== 'aoe') { this.fx.shock(h.x + h.fx * 1.5, h.z + h.fz * 1.5, 2.2, col); this.R.shake = Math.max(this.R.shake, .25); }
     // 戦い方を覚える(遠距離武器か)
     this.memory.ranged = ['bow', 'gadget', 'staff'].includes(h.w.id);
@@ -207,7 +215,7 @@ export class World {
   onHeroDead() { this.onHeroDeadCb(); }
   update(dt: number) {
     this.time += dt; for (const m of this.teles) m.uniforms.uT.value = this.time;
-    this.hero.update(dt); this.skills.update(dt); this.freezeT -= dt; for (const e of [...this.enemies]) { if (this.freezeT > 0 && e.state !== 'dying') { e.a.update(0); continue; } e.update(dt); }
+    this.guard('hero', () => this.hero.update(dt)); this.guard('skills', () => this.skills.update(dt)); this.tickTimers(dt); this.freezeT = Math.min(this.freezeT, 3) - dt; const frozen = this.freezeT > 0 || this.skills.ougiOn || !!(this as any).test?.frz; for (const e of [...this.enemies]) { if (frozen && e.state !== 'dying') { e.a.update(0); continue; } if (!this.guard('enemy ' + e.d.id, () => e.update(dt))) e.recover(); else e.watch(dt); }
     for (let i = this.projs.length - 1; i >= 0; i--) { const p = this.projs[i]; p.t += dt; if (p.style === 'ret' && p.t > .38) { const H = this.hero; const dx = H.x - p.x, dz = H.z - p.z, d = Math.hypot(dx, dz) || 1, sp = Math.hypot(p.vx, p.vz); p.vx += (dx / d * sp - p.vx) * Math.min(1, dt * 7); p.vz += (dz / d * sp - p.vz) * Math.min(1, dt * 7); if (d < .7) p.t = 99; if (p.t > .5) p.hitSet.clear(); }
       if ((p as any).home && p.t < 1.3) { const H = this.hero; const sp = Math.hypot(p.vx, p.vz), want = Math.atan2(H.z - p.z, H.x - p.x), cur = Math.atan2(p.vz, p.vx); let da = want - cur; da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2; const na = cur + Math.max(-1, Math.min(1, da * 3)) * (p as any).home * dt; p.vx = Math.cos(na) * sp; p.vz = Math.sin(na) * sp; }
       p.x += p.vx * dt; p.z += p.vz * dt; p.m.position.set(p.x, 1, p.z); { const F = (p.m as any).form; if (F) { p.m.rotation.y = -Math.atan2(p.vz, p.vx); F.tick(dt, p.t); } } if ((p.m as any).spin) { (p.m as any).spin.rotation.x += dt * 9; (p.m as any).spin.rotation.y += dt * 6; } const vis = (p as any).vis as THREE.Object3D | undefined; if (vis) { vis.position.set(p.x, 1, p.z); if (p.style === 'ret') vis.rotation.y += dt * 22; else if (p.style === 'spin') { vis.rotation.y += dt * 9; vis.rotation.x = -1; } else vis.rotation.y = -Math.atan2(p.vz, p.vx); } if (p.style === 'note' && Math.random() < .4) this.fx.p.emit({ x: p.x, y: 1.3, z: p.z, vy: 1.5, c: new THREE.Color(0xffc8f0), s: .4, life: .5 }); this.fx.p.emit({ x: p.x, y: 1, z: p.z, c: new THREE.Color(p.col), s: .3 * p.size, life: .22 }); let dead = p.t > (p.style === 'ret' ? 3 : 2.2) || p.x < this.room.x0 || p.x > this.room.x1 || p.z < this.room.z0 || p.z > this.room.z1 + 1;
@@ -223,6 +231,6 @@ export class World {
       if (h.t >= h.life) { h.m.parent?.remove(h.m); h.m.geometry.dispose(); mt.dispose(); this.hazards.splice(i, 1); } }
     for (const f of this.room.anim) f(this.time, dt);
   }
-  clearEntities() { this.skills.clear(); for (const e of this.enemies) e.dispose(); this.enemies = []; for (const h of this.hazards) h.m.parent?.remove(h.m); this.hazards = []; for (const p of this.projs) { p.m.parent?.remove(p.m); (p as any).vis?.parent?.remove((p as any).vis); } this.projs = []; }
+  clearEntities() { this.fx.clearAll(); this.timers = []; this.freezeT = 0; this.bossT.reset(); this.skills.clear(); for (const e of this.enemies) e.dispose(); this.enemies = []; for (const h of this.hazards) h.m.parent?.remove(h.m); this.hazards = []; for (const p of this.projs) { p.m.parent?.remove(p.m); (p as any).vis?.parent?.remove((p as any).vis); } this.projs = []; }
 }
 export type { AABB };

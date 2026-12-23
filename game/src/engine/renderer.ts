@@ -12,12 +12,13 @@ export class Renderer {
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
     this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
-    this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
     this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 950);
     this.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.scene.background = new THREE.Color(0x07061a);
     this.comp = new EffectComposer(this.r);
     this.comp.addPass(new RenderPass(this.scene, this.cam));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), Platform.mobile ? 0.55 : 0.7, 0.5, 0.82);
+    { const B = this.bloom, set0 = B.setSize.bind(B); const k = Platform.mobile ? .5 : .75; B.setSize = (w: number, h: number) => set0(Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k))); }
     this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
     // HD-2D風の仕上げ: 上下がぼける(ミニチュア感)・色味・周辺減光
     this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 2.0 : 3.0 }, uWarm: { value: 1 }, uSh: { value: new THREE.Vector3(.86, .88, 1.12) }, uHi: { value: new THREE.Vector3(1.08, 1, .88) }, uSat: { value: 1.12 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: { value: 0 } },
@@ -32,7 +33,7 @@ export class Renderer {
     this.comp.addPass(this.hd);
     addEventListener('resize', () => this.resize()); this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); if (this.fixed) { const b = this.fixed.box; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.fitRoom(b[0], b[1], b[2], b[3], b[4]); } this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  resize() { this.busyT = 90; const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); if (this.fixed) { const b = this.fixed.box; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.fitRoom(b[0], b[1], b[2], b[3], b[4]); } this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   fixed: { x: number; z: number; zoom: number; box: number[] } | null = null;
   // 部屋全体が収まる固定カメラ(床の四隅と奥の壁の上端が画面に入る距離を探す)
   fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
@@ -60,7 +61,10 @@ export class Renderer {
   adapt() { const now = performance.now(); const d = Math.min(100, now - this.last); this.last = now; this.ft = this.ft * .95 + d * .05; this.fT += d; if (!this.auto || this.low || this.fT < 1500) return; this.fT = 0; const pr = this.r.getPixelRatio();
     if (this.ft > 21 && pr > .7) { this.setPR(Math.max(.7, pr * .85)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
   setPR(pr: number) { this.r.setPixelRatio(pr); this.comp.setPixelRatio(pr); this.resize(); }
-  render() { this.adapt(); (this.hd.uniforms.uTime.value as number) += .016; if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
+  // 使い終わった描画プログラムを捨てさせない: 捨てると、次に同じ技が出た瞬間に作り直しでカクつく
+  busyT = 90; wake(n = 40) { this.busyT = Math.max(this.busyT, n); }
+  pinT = 0; pin() { const P = this.r.info.programs as any[] | null; if (P) for (const p of P) if (!p.__pin) { p.__pin = 1; p.usedTimes++; } }
+  render() { this.adapt(); if (++this.pinT % 20 === 0) this.pin(); /* 影は、動くものがあるときだけこまめに描き直す */ if (this.busyT > 0 ? this.pinT % (Platform.mobile ? 3 : 2) === 0 : this.pinT % 24 === 0) this.r.shadowMap.needsUpdate = true; this.busyT--; (this.hd.uniforms.uTime.value as number) += .016; if (this.nopost) this.r.render(this.scene, this.cam); else this.comp.render(); }
   // ワールド座標→画面座標(ダメージ数字など)
   toScreen(v: THREE.Vector3) { const p = v.clone().project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, vis: p.z < 1 }; }
 }

@@ -60,12 +60,10 @@ function banner(R: Room, x: number, y: number, z: number, col: string, emb: 'tow
 export interface TowerDoor { open: (onDone: () => void) => void; }
 function towerGate(R: Room, fx: FX): TowerDoor {
   const z0 = R.z0, g = R.group; const sm = stoneMat(0xcfc0ac, 1), sm2 = stoneMat(0xa89880, 1);
-  // 3段の大階段
-  sbox(11, .12, 5.0, sm2, 0, .06, z0 + 2.5, g); sbox(9.6, .3, 3.8, sm, 0, .15, z0 + 1.9, g); sbox(8.2, .5, 2.6, sm2, 0, .25, z0 + 1.3, g);
-  const gold = goldMat(0x3a2000);
-  for (const [w, zz, y] of [[11, z0 + 5, .13], [9.6, z0 + 3.8, .31], [8.2, z0 + 2.6, .51]] as const) sbox(w, .04, .08, gold, 0, y, zz, g);
+  // 扉の前は、低い石の台が1段だけ
+  sbox(9.4, .5, 1.7, sm2, 0, .25, z0 + .95, g); const gold = goldMat(0x3a2000); sbox(9.4, .05, .08, gold, 0, .5, z0 + 1.8, g);
   // 大柱
-  for (const s of [-1, 1]) { const x = s * 4.8, z = z0 + 1.4; const sh = new THREE.Mesh(new THREE.CylinderGeometry(.62, .68, 6.6, 18), sm); sh.position.set(x, 3.8, z); g.add(sh); sbox(1.8, .5, 1.8, sm2, x, .75, z, g); sbox(1.6, .3, 1.6, sm, x, 1.1, z, g); sbox(1.9, .45, 1.9, sm2, x, 7.2, z, g); sbox(1.6, .25, 1.6, sm, x, 6.9, z, g);
+  for (const s of [-1, 1]) { const x = s * 4.8, z = z0 + 1.4; const sh = new THREE.Mesh(new THREE.CylinderGeometry(.62, .68, 6.6, 18), sm); sh.position.set(x, 3.8, z); g.add(sh); sbox(1.8, .75, 1.8, sm2, x, .37, z, g); sbox(1.6, .4, 1.6, sm, x, .95, z, g); sbox(1.9, .45, 1.9, sm2, x, 7.2, z, g); sbox(1.6, .25, 1.6, sm, x, 6.9, z, g);
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const f = new THREE.Mesh(new THREE.BoxGeometry(.07, 6.2, .07), new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 })); f.position.set(x + Math.cos(a) * .64, 3.8, z + Math.sin(a) * .64); g.add(f); }
     R.cols.push({ x0: x - .9, x1: x + .9, z0: z - .9, z1: z + .9 }); }
   // 石の枠とアーチ
@@ -76,26 +74,18 @@ function towerGate(R: Room, fx: FX): TowerDoor {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: 0xc89aff })); gem.position.set(0, .5 + hh + hw + .6, zf + .9); g.add(gem);
   // 上のステンドグラス(半円)
   const gl = new THREE.Mesh(new THREE.CircleGeometry(hw, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ map: glassTex(), color: 0xc8b8d8 })); gl.position.set(0, .5 + hh, zf - .3); g.add(gl);
-  // 扉の奥: 上へ続く石の大階段(塔の内部へつながっている。壁の上から見えない高さに収める)
-  { const cm = stoneMat(0x9a8e80, 1), cd = stoneMat(0x5a5048, 1); const zc = z0 - 1.2; const N = 8, SD = .75, SR = .34; const LEN = N * SD + 1.2;
-    for (let i = 0; i < N; i++) { const hh2 = .5 + (i + 1) * SR; const st = sbox(hw * 2 + .2, hh2, SD + .02, i % 2 ? cm : cd, 0, hh2 / 2, zc - .4 - i * SD, g); (st.material as THREE.MeshStandardMaterial).color.multiplyScalar(Math.max(.45, 1 - i * .06)); sbox(hw * 2 + .2, .05, .06, goldMat(), 0, hh2 + .02, zc - .4 - i * SD + SD / 2, g); }
-    for (const s of [-1, 1]) sbox(.6, 5.2, LEN, cd, s * (hw + .3), 2.6, zc - LEN / 2, g);
-    sbox(hw * 2 + 1.2, .3, LEN, cd, 0, 5.05, zc - LEN / 2, g);
-    const end = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 2.6), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); end.position.set(0, .5 + N * SR + 1.2, zc - LEN + .05); g.add(end);
-    const haze = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 5), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false })); haze.position.set(0, 2.8, zc - 2.2); g.add(haze);
-    for (const s of [-1, 1]) flameSprite(g, s * (hw - .1), 2.8, zc - 1.8, .45, R.anim);
-    const L2 = new THREE.PointLight(0xffb060, 8, 7, 1.6); L2.position.set(0, 3, zc - 2); g.add(L2); const L3 = new THREE.PointLight(0xffe8b0, 16, 10, 1.4); L3.position.set(0, 3.2, zc - LEN + 1.5); g.add(L3);
-    sbox(hw * 2 + 2, 2.2, 1.2, stoneMat(0xb8a898, 1), 0, 6.4, zc + .1, g); }
+  // 扉の奥: 閉じている間は見えない。開くと、塔の光がもれる
+  { const cd = stoneMat(0x5a5048, 1); sbox(hw * 2 + 1.4, 6, .5, cd, 0, 3, z0 - 2.4, g); const lt = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hh + .2), new THREE.MeshBasicMaterial({ color: 0xffeec0 })); lt.position.set(0, .5 + hh / 2, zf - .62); g.add(lt); }
   // 両開きの扉
   const dm = new THREE.MeshStandardMaterial({ map: doorTex(), roughness: .7, metalness: .1 }); const leaves: THREE.Group[] = [];
   for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * hw, .5, zf - .2); const lf = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, .28), [ironMat(), ironMat(), ironMat(), ironMat(), dm, dm]); lf.position.set(-s * hw / 2, hh / 2, 0); piv.add(lf);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.28, .06, 8, 18), gold); ring.position.set(-s * (hw - .45), hh * .45, .2); piv.add(ring); const boss = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .1, 10), gold); boss.rotation.x = Math.PI / 2; boss.position.set(-s * (hw - .45), hh * .45 + .3, .18); piv.add(boss);
     for (const y of [.5, hh - .5]) { const hg = new THREE.Mesh(new THREE.BoxGeometry(1.2, .22, .06), ironMat()); hg.position.set(-s * .6, y, .17); piv.add(hg); }
-    piv.rotation.y = -s * .7; g.add(piv); leaves.push(piv); }
+    piv.rotation.y = 0; g.add(piv); leaves.push(piv); }
   const L = new THREE.PointLight(0xffd08a, 0, 14, 1.4); L.position.set(0, 2.6, zf + 2); g.add(L);
   R.anim.push(t => { gem.rotation.y = t; });
   R.cols.push({ x0: -5.6, x1: 5.6, z0: z0 - .5, z1: z0 + 2.7 });
-  return { open: (done) => { let t = 0; const c = new THREE.Color(0xffe6b0); const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / 1.4); const e = 1 - Math.pow(1 - k, 3); leaves[0].rotation.y = .7 + e * .8; leaves[1].rotation.y = -.7 - e * .8; L.intensity = e * 40; for (let i = 0; i < 4; i++) fx.p.emit({ x: (Math.random() - .5) * 5, y: .6 + Math.random() * 4, z: zf, vz: 2 + Math.random() * 2, vy: Math.random(), c, s: .12, life: .8, drag: .5 }); if (k >= 1 && t < 9) { t = 99; done(); } }; R.anim.push(f); } };
+  return { open: (done) => { let t = 0; const c = new THREE.Color(0xffe6b0); const f = (tt: number, dt: number) => { t += dt; const k = Math.min(1, t / 1.4); const e = 1 - Math.pow(1 - k, 3); leaves[0].rotation.y = e * 1.45; leaves[1].rotation.y = -e * 1.45; L.intensity = e * 40; for (let i = 0; i < 4; i++) fx.p.emit({ x: (Math.random() - .5) * 5, y: .6 + Math.random() * 4, z: zf, vz: 2 + Math.random() * 2, vy: Math.random(), c, s: .12, life: .8, drag: .5 }); if (k >= 1 && t < 9) { t = 99; done(); } }; R.anim.push(f); } };
 }
 
 // ---------- 地下への階段(石の縁・鎖・封印) ----------
@@ -231,7 +221,12 @@ export function weaponModel(id: string) { const g = new THREE.Group(); const ste
   if (id === 'bell') { add(new THREE.CylinderGeometry(.03, .03, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0xc02a2a }), 0, .75); for (const a of [-1, 0, 1]) add(new THREE.SphereGeometry(.08, 10, 8), gd, a * .14, 1.55 - Math.abs(a) * .1); }
   if (id === 'harp') { const fr = add(new THREE.TorusGeometry(.35, .04, 6, 16, Math.PI * 1.3), gd, 0, 1); fr.rotation.z = -Math.PI * .15; for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(.006, .006, .5 - i * .06, 4), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), -.15 + i * .08, .95); }
   if (id === 'boomerang') { for (const s of [-1, 1]) { const b = add(new THREE.BoxGeometry(.5, .1, .03), new THREE.MeshStandardMaterial({ color: 0xc89a5a }), s * .17, 1); b.rotation.z = s * .5; } }
-  if (id === 'hero') { add(new THREE.BoxGeometry(.15, 1.2, .03), new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0x6a5a20, metalness: .8, roughness: .2 }), 0, 1.05); add(new THREE.BoxGeometry(.55, .08, .1), gd, 0, .42); add(new THREE.OctahedronGeometry(.07), new THREE.MeshBasicMaterial({ color: 0x9ae8ff }), 0, .42, .06); add(new THREE.CylinderGeometry(.04, .04, .32, 8), dark, 0, .22); }
+  // 英雄剣: まっすぐで幅の広い刃(中央の稜線で明暗が分かれる)、反った金の鍔、青い石
+  if (id === 'hero') { const sh = new THREE.Shape(); sh.moveTo(-.105, 0); sh.lineTo(-.09, 1.12); sh.lineTo(0, 1.42); sh.lineTo(.09, 1.12); sh.lineTo(.105, 0); sh.closePath();
+    const bl = new THREE.MeshStandardMaterial({ color: 0xeaf0fc, metalness: .85, roughness: .18, emissive: 0x2a3448 }), blue = new THREE.MeshStandardMaterial({ color: 0x5a90ec, metalness: .5, roughness: .25, emissive: 0x1c3c80 }), grip = new THREE.MeshStandardMaterial({ color: 0x24409c, roughness: .6 });
+    const gm = new THREE.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: true, bevelThickness: .018, bevelSize: .02, bevelSegments: 1 }); add(gm, bl, 0, .44, -.006); add(new THREE.BoxGeometry(.034, .92, .06), blue, 0, .92);
+    for (const s of [-1, 1]) { const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, .42, 0), new THREE.Vector3(s * .18, .4, 0), new THREE.Vector3(s * .31, .5, 0)); add(new THREE.TubeGeometry(c, 8, .032, 8), gd, 0, 0); add(new THREE.SphereGeometry(.046, 10, 8), gd, s * .31, .5); }
+    add(new THREE.BoxGeometry(.13, .13, .1), gd, 0, .43); add(new THREE.SphereGeometry(.045, 12, 8), blue, 0, .43, .045); add(new THREE.CylinderGeometry(.036, .04, .28, 10), grip, 0, .23); for (const y of [.15, .23, .31]) add(new THREE.TorusGeometry(.038, .009, 6, 12), gd, 0, y).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(.062, 12, 8), gd, 0, .06); add(new THREE.SphereGeometry(.03, 10, 8), blue, 0, .06, .045); }
   return g; }
 export interface TrainParts { R: Room; racks: { id: string; x: number; z: number; light: THREE.PointLight; g: THREE.Group }[]; guide: Actor; }
 export function buildTrainScene(fx: FX, names: Record<string, string>, owned: string[] = WEAPON_ORDER): TrainParts {

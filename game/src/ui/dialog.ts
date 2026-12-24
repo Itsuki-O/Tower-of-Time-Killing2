@@ -3,7 +3,7 @@ import { h, UIP, menuKeys } from './kit';
 import { Sfx } from '../engine/audio';
 import { Save } from '../game/save';
 import { Platform } from '../platform';
-type Mood = 'n' | 's' | 'g' | 'd' | 'u'; const WHO: [RegExp, string][] = [[/ミルラ/, 'guide'], [/アステル|^\?\?\?$|？？？/, 'exhero'], [/主人公|^ぼく$|^俺$/, 'hero']];
+type Mood = 'n' | 's' | 'g' | 'd' | 'u'; const WHO: [RegExp, string][] = [[/ミルラ/, 'guide'], [/^\?\?\?$|？？？/, 'exhood'], [/アステル/, 'exhero'], [/主人公|^ぼく$|^俺$/, 'hero']];
 const ims = new Map<string, HTMLImageElement>(); const img = (w: string, e: string) => { const k = w + '_' + e; let i = ims.get(k); if (!i) { i = new Image(); i.src = `${UIP}bust/${k}.webp`; ims.set(k, i); } return i; };
 export const preBust = (w: string) => { for (const e of ['n', 'b', 't', 's', 'st', 'g', 'gt', 'd', 'dt', 'u']) img(w, e).decode?.().catch(() => { }); };
 // 言葉から表情を決める。行頭に [笑][真][悲][驚] と書けば、それを優先する

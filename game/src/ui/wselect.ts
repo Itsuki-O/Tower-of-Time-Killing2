@@ -1,5 +1,6 @@
 // 武器えらび: 中央の祭壇で、主人公がその武器を実際に構え、振り、技を出して見せる。選んだ瞬間に構えが替わる
-import { h, screen, UIA, hex, menuKeys } from './kit';
+import { h, screen, hex, menuKeys } from './kit';
+import { wIco } from '../engine/assets';
 import { WEAPONS } from '../game/data';
 import { dodgeOf } from '../game/dodge';
 import { Build } from '../game/build';
@@ -13,7 +14,7 @@ let warmed = new Set<string>();
 export function openWeapons(ui: any, owned: string[], cur: string, ensure: (id: string) => Promise<boolean>, opt: { title?: string; okLabel?: string } = {}) { return new Promise<string | null>(res => { ui.modal = true; const G = (window as any).GAME; const stage: Stage = G.getStage(); const L = WEAPONS.filter(w => owned.includes(w.id)), lock = WEAPONS.length - L.length; let sel = owned.includes(cur) ? cur : owned[0], tok = 0, auto = 0 as any, alive = true, out: string | null = null, seq = 0; ui.hud && (ui.hud.style.visibility = 'hidden');
   const s = screen({ title: opt.title || '武器をえらぶ', sub: '塔の中では持ち替えられない', cls: 'see wse', back: 'やめる', foot: '', tip: Platform.mobile ? '' : '← → で武器・Enter で決める', onClose: () => { if (!alive) return; alive = false; clearTimeout(auto); clearInterval(tick); removeEventListener('keydown', key, true); stopK(); stage.close(); ui.modal = false; if (ui.hud) ui.hud.style.visibility = ''; Save.write(); res(out); } });
   const ok = h(`<button class="btn gold" data-ok>${opt.okLabel || 'この武器で挑む'}</button>`); s.foot.appendChild(ok); ok.onclick = () => { out = sel; Sfx.play('ok'); s.close(); };
-  s.body.innerHTML = `<div class="wl">${L.map(w => `<button data-w="${w.id}" style="--c:${hex(w.col)}"><img src="${UIA}${w.id}.webp" alt=""><span>${w.name}</span></button>`).join('')}${lock ? `<p class="dim">あと${lock}種類が塔のどこかに眠っている</p>` : ''}</div><div class="mid"><div class="now"></div><div class="acts"></div></div><aside class="wi"></aside>`;
+  s.body.innerHTML = `<div class="wl">${L.map(w => `<button data-w="${w.id}" style="--c:${hex(w.col)}"><img src="${wIco(w.id)}" alt=""><span>${w.name}</span></button>`).join('')}${lock ? `<p class="dim">あと${lock}種類が塔のどこかに眠っている</p>` : ''}</div><div class="mid"><div class="now"></div></div><aside class="wi"></aside><div class="acts"></div>`;
   const Q = (q: string) => s.el.querySelector(q) as HTMLElement; const stopK = menuKeys(s.el, '.__none');
   const say = (t: string) => { const n = Q('.now'); n.textContent = t; n.classList.remove('on'); if (t) { void n.offsetWidth; n.classList.add('on'); } };
   // 見せる動き: 通常の三段 → 溜め → 付けている技 → 奥義 の順に、休みをはさんで繰り返す

@@ -18,7 +18,7 @@ export const SKINS: Skin[] = [
   { id: 'exhero', name: '元英雄の写し', desc: '頂で眠っていた人と同じ色。', hue: [.7, .55, .85, 4] },
 ];
 export const OUTFITS: { id: string; name: string; desc: string }[] = [
-  { id: 'base', name: '旅人', desc: '塔に迷いこんだときの旅装。結んだ髪と赤いケープ。' },
+  { id: 'base', name: '旅人', desc: '塔に迷いこんだときの旅装。青い髪と赤いケープ。' },
   { id: 'knight', name: '白銀の騎士', desc: '胸当てと鎖帷子、青い外套。短く整えた髪に額当て。' },
   { id: 'mage', name: '星詠みの魔導士', desc: '金の縁取りの長衣と、とんがり帽子。長い銀の髪。' },
   { id: 'kimono', name: '流浪の剣客', desc: '白い着物に紺の羽織と袴。高く結った黒髪と鉢巻。' },

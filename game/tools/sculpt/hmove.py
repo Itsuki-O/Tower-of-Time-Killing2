@@ -169,7 +169,8 @@ def common(di):
 def fr5(a):
   p,O,ups=a;s=S();rt=p.get('root')
   if rt:s.push((rt[0],rt[1],rt[2]),ry(rt[4])@rz(rt[5])@rx(rt[3]))
-  build(s,p,O);r,ox,oy=render(s,p['a'],p.get('el',.38),SC*ups,tones=9);r=np.pad(r,((2,2),(2,2),(0,0)));r=outline(r);i=Image.fromarray(r);b=i.getbbox();H=b[3]-b[1];ay=oy+2-b[1]
+  if p['a']>1.1:p=dict(p,HY=p['HY']+.44)  # 横向きは、顔を少しだけこちらへ向ける(目もとが髪に隠れない)
+  build(s,p,O);r,ox,oy=render(s,p['a'],p.get('el',.38),SC*ups,tones=6);r=np.pad(r,((2,2),(2,2),(0,0)));r=outline(r);i=Image.fromarray(r);b=i.getbbox();H=b[3]-b[1];ay=oy+2-b[1]
   if rt and H-ay>3:ay=H-3  # 寝ている・回っている絵は、床に埋まらないように持ち上げる
   return r[b[1]:b[3],b[0]:b[2]],ox+2-b[0],ay
 MS=dict(idle=170,stance=120,walk=78,run=52,start=46,stop=62,turn=40)

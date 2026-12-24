@@ -1,4 +1,5 @@
 from rigs import *
+import head2,facepaint
 from e1 import caster,hair,beard
 from build import outline
 import json,math
@@ -80,11 +81,12 @@ def _(s,P):
     for x in(-1,1):t=0 if P.ph is None else sin(P.ph+i*2+(x>0)*pi);h=A(x*4.4,y,3-i*3);f=A(x*8.6,max(0,t)*1.4,4.6-i*4.6+t);kn=(h+f)/2+A(x*1,2.4,0);s.g('l%d%d'%(i,x));s.cap(h,kn,.9,.8,k);s.cap(kn,f+A(0,.6,0),.8,.6,k)
   s.g('sh');s.el((0,y+3.4,-2),(7.6,6.4,8),g,k=1);s.g('ln');s.cap((0,y+9.7,2),(0,y+7,-9),.4,.4,k);[s.el((x*3.8,y+8.2,-1-i*3.4),(1.3,.7,1.3),k) for x in(-1,1) for i in(0,1)];s.push((0,y+1.6,6.6),ry(.35));s.g('hd');s.el((0,0,0),(4.6,4.3,4),k,k=1);s.el((0,-.6,1.6),(3.6,3.3,2.9),s.mat(0xf8dcc0));cute(s,.2,4.2,1.8,k=.85);s.g('hn');s.bez((0,3.6,1),(0,7.4,3),(0,8.8,6.4),1.1,.5,g);[s.cap((0,8.4,5.8),(x*2,10,7),.6,.3,g) for x in(-1,1)];s.pop()
 # ---- 案内人(緑の頭巾・銀の髪・角灯の杖・帳面)
+GX=[None]
 def guide(s,P,talk=0.):
   P.j=.1+talk;b,r,k=caster(s,P,0x1f6a50,s.metal(GOLD),front=s.mat(0x8a2848),cape=0x164a40,skin=0xe8b898,big=2,hunch=.2)
   with b.torso():s.g('mt');s.cone((0,9,0),(0,15,.4),8.6,4,s.mat(0x1f6a50),k=1,disp=CLOTH,amp=.5,f=.7);s.tor((0,9.2,0),8.4,.55,s.metal(GOLD));s.g('br');s.el((0,13.4,5),1.4,s.mat(0x50d0a0,spec=1.2));s.tor((0,13.4,4.8),1.7,.45,s.metal(GOLD),R=rx(pi/2))
   with b.head(1.28):
-    face(s,P,s.mat(0xf4c8a4,sh=0xb07868,sss=.9),0x6a4a30,female=True,closed=True,brow=0xc8d4d4);h=s.mat(0xdce8ea,sh=0x7a90a4);s.g('hair');s.el((0,6.6,-.6),(4.8,4.2,4.9),h);[s.bez((x*2.6,9.6,2.4),(x*4.6,7,4),(x*4.7,1,3),1.4,.7,h,k=.6) for x in(-1,1)];[s.bez((x*4.6,2,2.4),(x*5.4,-4,3),(x*4.4,-11,4),1.5,.5,h,k=.6,disp=RIB,amp=.4,f=.5) for x in(-1,1)];s.g('hd2');g=s.mat(0x1f6a50);s.el((0,6,-2),(6.2,6.4,5.6),g,disp=CLOTH,amp=.35,f=.7);s.el((0,3.8,4.4),(5.3,6.6,7),g,op=1,k=.4);s.tor((0,5,1.2),5.6,.6,s.metal(GOLD),R=rx(pi/2-.1));s.g('gl');[s.tor((x*1.8,4.3,4.6),1.2,.15,s.mat(0xd8a848),R=rx(pi/2)) for x in(-1,1)]
+    x=GX[0];x=x if x is not None else('talk' if talk>.3 else None);s.push((0,4.7,-.1),I3,1.02);sk=head2.skinmat(s,0xf4cda8);head2.skull(s,sk,0xf4cda8,True,ear=False,jaw=.98);facepaint.put(s,'guide',x,dict(hair=0x9aa8b4,eye=0x4a8a6a,skin=0xf4cda8),head2.SMALL[0],ov=None if x in('grim','grimt','surprise') else {'shut':True});s.pop();h=s.mat(0xdce8ea,sh=0x7a90a4);s.g('hair');s.el((0,6.6,-.6),(4.8,4.2,4.9),h);[s.bez((x*2.6,9.6,2.4),(x*4.6,7,4),(x*4.7,1,3),1.4,.7,h,k=.6) for x in(-1,1)];[s.bez((x*4.6,2,2.4),(x*5.4,-4,3),(x*4.4,-11,4),1.5,.5,h,k=.6,disp=RIB,amp=.4,f=.5) for x in(-1,1)];s.g('hd2');g=s.mat(0x1f6a50);s.el((0,6,-2),(6.2,6.4,5.6),g,disp=CLOTH,amp=.35,f=.7);s.el((0,3.8,4.4),(5.3,6.6,7),g,op=1,k=.4);s.tor((0,5,1.2),5.6,.6,s.metal(GOLD),R=rx(pi/2-.1));s.g('gl');[s.tor((x*1.8,4.3,4.6),1.2,.15,s.mat(0xd8a848),R=rx(pi/2)) for x in(-1,1)]
   hp=b.hR;s.g('stf');wd=s.mat(WOOD);s.cap(hp-A(0,hp[1]-1,0),hp+A(0,22,0),.85,.8,wd,disp=BARK,amp=.2,f=.6);s.bez(hp+A(0,22,0),hp+A(0,30,0),hp+A(5,28,3),.8,.6,wd);s.bez(hp+A(5,28,3),hp+A(7,26,4),hp+A(6,24,4),.6,.4,wd);l=hp+A(6,18+sin(P.t)*.4,4);g=s.metal(GOLD);s.g('lt');s.cap(l+A(0,6,0),l+A(0,3.4,0),.25,.25,g);s.cone(l+A(0,2.4,0),l+A(0,4,0),2.4,.6,g);s.cone(l-A(0,3.2,0),l-A(0,2.2,0),2.2,2.2,g);s.cone(l-A(0,2.2,0),l+A(0,2.4,0),1.7,1.7,s.glow(0xffc860));[s.cap(l+A(x*1.6,-2.4,z*1.6),l+A(x*1.6,2.6,z*1.6),.28,.28,g) for x in(-1,1) for z in(-1,1)]
   q=b.hL+A(0,2.4,2.4);s.g('bk');s.push(q,ry(.3)@rx(-.6));[(s.box((x*2.9,.2,0),(2.7,.5,3.8),s.mat(0xf4e8cc),R=rz(x*.2),o=.2),s.box((x*3,-.5,0),(3.1,.3,4.2),s.mat(0x8a4a2c),R=rz(x*.2),o=.15)) for x in(-1,1)];s.pop()
 G='/home/claude/tower-of-time-killing2/game/public/'

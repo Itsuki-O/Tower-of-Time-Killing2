@@ -3,6 +3,7 @@ import sys,json,os
 from hero import *
 from hmove import idle0,out,V,nzz
 from PIL import ImageFilter,ImageDraw,ImageChops
+import sc as sc_;head2.SMALL[0]=False
 N=1024
 def tower():
   s=S();st=s.mat(0xb07a5c,sh=0x3c1a3c,hi=0xffd9a0,spec=.1);sd=s.mat(0x8a5a50,sh=0x2c1434,hi=0xf0b888);gd=s.metal(0xf0b850);wn=s.glow(0xffe08a);rf=s.mat(0x4a3a8c,sh=0x181040,hi=0xa8a0ff)
@@ -41,14 +42,14 @@ def clouds(seed,y0,h,c0,c1,n,rr):
     x=(i+rs.uniform(.2,.8))/n*(N+120)-60;r=rs.uniform(*rr);y=y0+rs.uniform(-.35,.35)*h-abs(x-N/2)/N*h*.8;dx=np.clip(1-((xs-x)/r)**2,0,None);top=np.where(dx>0,np.minimum(top,y-np.sqrt(dx)*r*.62+r*.3),top)
   d=Y-top[None,:];M=np.clip(d/2+.5,0,1);k=np.clip(d/(N-y0),0,1)[...,None]**.7;col=np.array(c1)*(1-k)+np.array(c0)*k;lit=np.exp(-np.clip(d,0,None)/13)[...,None];band=np.exp(-((d-52)/20)**2)[...,None]
   return col+lit*np.array([60,58,44])-band*np.array([12,14,2]),M[...,None]
-def layer(s,yaw,elev,sc,tones,ol):
-  r,ox,oy=render(s,yaw,elev,sc,tones=tones);r=np.pad(r,((8,8),(8,8),(0,0)));im=Image.fromarray(r);a=im.split()[3];o=a.filter(ImageFilter.MaxFilter(ol*2+1));b=Image.new('RGBA',im.size,(20,10,34,255));b.putalpha(o);b.alpha_composite(im);return b,ox+8,oy+8
+def layer(s,yaw,elev,sc,tones,ol,Z=1):  # Z: 1ドットの大きさ。人も塔も、ゲームと同じドット絵として描いてから拡大する
+  r,ox,oy=render(s,yaw,elev,sc/Z,tones=tones);r=np.repeat(np.repeat(r,Z,0),Z,1);r=np.pad(r,((8,8),(8,8),(0,0)));im=Image.fromarray(r);a=im.split()[3];o=a.filter(ImageFilter.MaxFilter(ol*2+1));b=Image.new('RGBA',im.size,(20,10,34,255));b.putalpha(o);b.alpha_composite(im);return b,ox*Z+8,oy*Z+8
 def compose(k=1.):
   q=lambda x,y:(512+(x-512)*k,560+(y-560)*k)
   im=sky();c,m=clouds(3,760,120,(120,40,110),(255,158,126),11,(80,150));im=im*(1-m*.9)+c*m*.9;I=Image.fromarray(np.clip(im,0,255).astype(np.uint8)).convert('RGBA')
-  t,ox,oy=layer(tower(),.5,-.10,8.1*k,14,6);f=Image.new('RGBA',(N,N));f.paste(t,(int(q(705,980)[0]-ox),int(q(705,980)[1]-oy)));gl=f.split()[3].filter(ImageFilter.GaussianBlur(26));w=Image.new('RGBA',(N,N),(255,238,190,0));w.putalpha(gl.point(lambda v:int(v*.75)));I.alpha_composite(w);I.alpha_composite(f)
+  t,ox,oy=layer(tower(),.5,-.10,8.1*k,10,6,4);f=Image.new('RGBA',(N,N));f.paste(t,(int(q(705,980)[0]-ox),int(q(705,980)[1]-oy)));gl=f.split()[3].filter(ImageFilter.GaussianBlur(26));w=Image.new('RGBA',(N,N),(255,238,190,0));w.putalpha(gl.point(lambda v:int(v*.75)));I.alpha_composite(w);I.alpha_composite(f)
   c,m=clouds(8,905,90,(58,20,84),(206,84,120),13,(60,120));I=Image.fromarray(np.clip(np.asarray(I)[...,:3]*(1-m)+c*m,0,255).astype(np.uint8)).convert('RGBA')
-  h,ox,oy=layer(heroicon(),.55,.04,20.5*k,16,8);f=Image.new('RGBA',(N,N));f.paste(h,(int(q(372,1390)[0]-ox),int(q(372,1390)[1]-oy)));sh=f.split()[3].filter(ImageFilter.GaussianBlur(20));w=Image.new('RGBA',(N,N),(18,8,40,0));w.putalpha(sh.point(lambda v:int(v*.55)));I.alpha_composite(w);I.alpha_composite(f)
+  h,ox,oy=layer(heroicon(),.55,.04,20.5*k,6,6,7);f=Image.new('RGBA',(N,N));f.paste(h,(int(q(372,1390)[0]-ox),int(q(372,1390)[1]-oy)));sh=f.split()[3].filter(ImageFilter.GaussianBlur(20));w=Image.new('RGBA',(N,N),(18,8,40,0));w.putalpha(sh.point(lambda v:int(v*.55)));I.alpha_composite(w);I.alpha_composite(f)
   return I
 if __name__=='__main__':
   OUT='/home/claude/tower-of-time-killing2/game/public/icons/';os.makedirs(OUT,exist_ok=True)

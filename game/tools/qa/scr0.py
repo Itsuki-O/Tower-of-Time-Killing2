@@ -8,7 +8,7 @@ async def main():
     b,pg=await open_(p,'http://localhost:4173/'+BP+'?device='+('mobile' if mob else 'pc'),vp=vp,render=True);E=pg.evaluate;F=[]
     await E("GAME.R.auto=false;window.__rnd=GAME.R.render;GAME.R.render=()=>{};0")
     for i,j in enumerate(J):
-      try: await E("async()=>{%s;await __run(1.2);GAME.R.render=__rnd;for(let i=0;i<2;i++){__step(1000/60);await __slp(120)}GAME.R.render=()=>{};document.querySelectorAll('.tpanel').forEach(e=>e.style.display='none')}"%j)
+      try: await E("async()=>{%s;await __run(1.2);GAME.R.render=__rnd;for(let i=0;i<5;i++){GAME.R.r.shadowMap.needsUpdate=true;__step(1000/60);await __slp(120)}GAME.R.render=()=>{};document.querySelectorAll('.tpanel').forEach(e=>e.style.display='none')}"%j)
       except Exception as e: print('ERR',j[:60],str(e)[:200])
       f=f'/tmp/qa/{out}_{i}.png';await pg.screenshot(path=f);F.append(f)
     print(await E("__errs.slice(0,4)"),pg.perr[:3]);await b.close()

@@ -1,0 +1,1 @@
+cd /tmp/qa; python3 scr0.py lb "SAVE.d.seenIntro=true;SAVE.d.tut={done:['x'],fin:true};document.querySelector('.title')?.remove();GAME.enterLobby(true);await __run(4);;GAME.W.hero.x=-9;GAME.W.hero.z=3;await __run(1);;GAME.W.hero.x=11;GAME.W.hero.z=-4;await __run(1);;GAME.enterTraining();await __run(5)" $1 2>&1 | head -4 | cut -c1-400

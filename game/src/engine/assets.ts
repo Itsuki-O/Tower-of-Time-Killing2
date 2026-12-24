@@ -5,7 +5,7 @@ export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img:
 const base = import.meta.env.BASE_URL;
 // HD-2D版のドット絵(sprites_hd/)。?oldart で改修前の絵(sprites/)に戻せる。HD版に無いものは元の絵を使う
 const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldart'); let HDM: Set<string> = new Set();
-const sp = (f: string) => (/^(hero5|pv_)/.test(f) || (!OLD && HDM.has(f)) ? 'sprites_hd/' : 'sprites/') + f;
+const sp = (f: string) => (/^(hero6|pv_)/.test(f) || (!OLD && HDM.has(f)) ? 'sprites_hd/' : 'sprites/') + f;
 export const Assets = {
   meta: {} as Record<string, SheetMeta>, sheets: {} as Record<string, Sheet>, tex: {} as Record<string, THREE.Texture>, news: [] as any[],
   // 画像の読み込み: 失敗や待ちぼうけのときは3回までやり直す(電波が途切れても進行不能にしない)
@@ -18,7 +18,7 @@ export const Assets = {
   trimField(now: string) { const base0 = ['b_dungeon', 'lobby', 'train']; for (const key of Object.keys(this.tex)) { const m = /^(.+)_(fl|wl)_(col|nor)$/.exec(key); if (!m || m[1] === now || base0.includes(m[1])) continue; const x = this.tex[key]; if (x && x !== this.tex[`b_dungeon_${m[2]}_${m[3]}`]) x.dispose(); delete this.tex[key]; delete this._fl[m[1]]; } },
   // 敵の絵も必要になったときに読み込む
   sheet(k: string) { if (!k || k.startsWith('@') || this.sheets[k]) return Promise.resolve(); if (this._sh[k]) return this._sh[k]; const m = this.emeta[k]; if (!m) return Promise.resolve();
-    return this._sh[k] = this.loadImage(base + sp(((m as any).dir || 'e') + '/' + k + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }).catch(e => { console.error('[sheet]', k, e); delete this._sh[k]; }); },
+    return this._sh[k] = this.loadImage(base + sp(((m as any).dir || 'e') + '/' + ((m as any).file || k) + '.webp')).then(img => { const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, m) as any; }).catch(e => { console.error('[sheet]', k, e); delete this._sh[k]; }); },
   // 使い終わった敵の絵を手放す(501体ぶんを抱えこまないように、直近の階のぶんだけ残す)
   keep: [] as string[],
   trim(now: string[]) { this.keep = [...now, ...this.keep.filter(k => !now.includes(k))]; while (this.keep.length > Math.max(18, now.length)) { const k = this.keep.pop()!; if (k !== 'exhero' && k !== 'dummy') this.drop(k); } },
@@ -30,7 +30,7 @@ export const Assets = {
   // 主人公: 共通の動き → 剣(見本や鏡写しの敵にも使う)。ほかの武器は、持つときに読む
   async heroBase() { await this.heroPart('move'); await this.heroPart('sword'); },
   // 着ている服の絵が読めないときは、はじめの服で続ける(画面が止まらないように)
-  async heroPart(w: string) { const s = this.suf(); try { await this.atlas('hero5_' + w + s, 'hero'); } catch (e) { if (!s) throw e; console.warn('服の絵が読めませんでした', w + s); await this.atlas('hero5_' + w, 'hero'); } },
+  async heroPart(w: string) { const s = this.suf(); const L = [...new Set(['hero6_' + w + s, 'hero6_' + w])]; for (let i = 0; i < L.length; i++) try { await this.atlas(L[i], 'hero'); return; } catch (e) { if (i === L.length - 1) throw e; console.warn('主人公の絵が読めませんでした', L[i]); } },
   suf() { const o = Save.d.outfit; return o && o !== 'base' ? '-' + o : ''; },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
@@ -48,5 +48,8 @@ export const Assets = {
 
 export const isOldArt = () => OLD;
 // 画面用の絵(顔・全身・カットイン・武器アイコン)。?oldart で改修前の ui/ に戻せる
-// 顔・全身・肖像は、ゲーム中のキャラと同じ立体から作ったドット絵(ui_px/)で統一
-export const uiArt = (f: string) => { const at = (x: string) => import.meta.env.BASE_URL + (OLD ? 'ui/' : /^(face_|cut|outfit_|guide|portrait_)/.test(x) ? 'ui_px/' : 'ui_hd/') + x; return f ? at(f) : at(''); };
+// 顔・全身・肖像は、ゲーム中のキャラと同じ立体から作ったドット絵(ui_px2/)で統一
+export const uiArt = (f: string) => { const at = (x: string) => import.meta.env.BASE_URL + (OLD ? 'ui/' : /^(face_|cut|outfit_|guide|portrait_)/.test(x) ? 'ui_px2/' : 'ui_hd/') + x; return f ? at(f) : at(''); };
+
+// 武器の絵。英雄剣は描き直した新しい絵を使う
+export const wIco = (id: string) => uiArt((id === 'hero' && !OLD ? 'hero2' : id) + '.webp');

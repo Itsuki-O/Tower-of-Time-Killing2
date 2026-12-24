@@ -1,15 +1,15 @@
 # 主人公(6つの服)を、これまでと同じ姿勢のまま新しい造形で作り直す
 import sys,json,os,time
 from rigs import *
-import wp
+import wp,head2
 from build import outline
 nz=lambda v:np.asarray(v,float)/ (np.linalg.norm(v)+1e-9)
 OF={'base':dict(hair=0x2446b4,hs=0x0c1648,skin=0xf6cfae,eye=0x2c68d8),
  'knight':dict(hair=0x9a6844,hs=0x3c2030,skin=0xf6cfae,eye=0x3c70c0),
- 'mage':dict(hair=0xc0a4ec,hs=0x5a3c94,skin=0xf8d8c4,eye=0x9a50d8),
+ 'mage':dict(hair=0xc4aaf0,hs=0x8262c0,skin=0xf8d8c4,eye=0x9a50d8),
  'kimono':dict(hair=0x34304a,hs=0x0c0a1c,skin=0xf8d4bc,eye=0x3860c0),
  'coat':dict(hair=0xb03c2c,hs=0x4a1424,skin=0xf0c4a0,eye=0xc06a30),
- 'noble':dict(hair=0xecc468,hs=0x8a5a34,skin=0xf8d4b8,eye=0x3c80d0)}
+ 'noble':dict(hair=0xecc468,hs=0x9c6a3c,skin=0xf8d4b8,eye=0x3c80d0)}
 def build(s,p,O):
   C=OF[O];w=p['w'];ty=p['ty'];Y,ln,tw=p['Y'],p['ln'],p['tw'];fl,back=p['fl'],p['back'];K=p['K'] if isinstance(p['K'],dict) else {}
   def T(q,k=1.):r=ry(tw*k)@A(*q);return A(r[0],r[1]+Y,r[2]+ln*(q[1]-20)/22)
@@ -99,51 +99,14 @@ def build(s,p,O):
   if O=='kimono':s.g('scf');s.push(T((0,37.4,.4)),RT);s.tor((0,0,0),3.0,1.3,top,k=1);s.pop()
   # --- 頭
   hy=p['HY'];hc=T((0,43.6,1.0+p['head']*-4),.8);s.g('nk');s.cap(T((0,36,.2)),hc+A(0,-3,-.6),1.8,1.7,sk);female=O in('mage','kimono')
-  s.push(hc,ry(tw*.6+hy)@rx(-p['head']*.9+ln*.012),1.56);x_=p['x'];closed=p['blink'] or x_=='close' or ty=='sit'
-  dk=s.mat(0x1c1020,spec=0);wh=s.mat(0xfaf6f2,sh=0xb8b0c4,sss=.6,spec=0);s.g('head');s.el((0,1,0),(4.2,4.3,4.2),sk,k=1);s.el((0,-1.6,1.1),(2.9,2.4,2.8),sk,k=1.8);s.el((0,-2.9,2.0),(1.2,.9,1.1),sk,k=1.1);s.el((0,-.6,4.2),(.4,.6,.5),sk,k=.5)
-  ir=s.mat(shade(C['eye'],.8),sh=shade(C['eye'],.45),hi=C['eye'],spec=0);sh_=x_ in('shout','surprise');e_=1.15 if x_=='surprise' else .8 if x_ in('grim','grimt') else 1.;bt={'grim':.6,'grimt':.6,'sad':-.55,'sadt':-.55}.get(x_,0);by=.5 if x_=='surprise' else 0
-  for x in(-1,1):
-    s.el((x*4.1,.1,-.2),(.6,1.2,.9),sk,k=.4)
-    if closed:s.bez((x*.95,.35,4.05),(x*1.8,-.15,3.9),(x*2.75,.45,3.2),.22,.2,dk)
-    else:
-      s.el((x*1.8,.35,3.45),(.98,1.05*e_,.7),wh);s.el((x*1.72,.2,3.95),(.72,1.0*e_,.42),ir);s.el((x*1.7,.0,4.22),(.4,.62,.22),dk);s.el((x*1.5,.75,4.3),(.26,.26,.12),wh);s.cap((x*.85,1.3*e_,4.05),(x*2.8,1.2*e_,3.15),.32,.38,dk)
-    s.cap((x*.8,(2.4 if not sh_ else 2.2)-bt*.7+by,3.95),(x*2.7,2.6+bt*.4+by,3.2),.2,.16,s.mat(shade(C['hair'],.6)))
-  if sh_:s.el((0,-2.0,3.75),(.6,.6,.35),s.mat(0x641420))
-  elif x_ in('talk','grimt','sadt'):s.el((0,-1.98,3.78),(.62,.34,.32),s.mat(0x7a2430))
-  elif x_=='smile':s.bez((-.95,-1.72,3.62),(0,-2.35,3.95),(.95,-1.72,3.62),.14,.14,s.mat(0x9a3a40))
-  elif x_=='smilet':s.bez((-.95,-1.66,3.62),(0,-2.5,3.95),(.95,-1.66,3.62),.32,.32,s.mat(0x7a2430))
-  else:s.bez((-.5,-1.95,3.78),(0,-1.98,4.0),(.5,-1.95,3.78),.1,.1,s.mat(0xb8645c,sss=.5))
-  hr=s.mat(C['hair'],sh=C['hs'],spec=.35,gloss=16);HD=dict(k=.55);t2=(p['tf'] if p['tf'] is not None else fl*1.2+(2 if p['walk'] else 0)+(-tw*3 if ty=='atk' else 0))*.45;s.g('hair')
-  def lk(a,m,b,r0=1.4,r1=.1):s.bez(a,m,b,r0,r1,hr,**HD)
-  s.el((0,2.5,-.75),(4.75,4.35,4.75),hr,k=1)
-  if O in('base','coat','noble'):
-    for i in range(6):x=(i-2.5)*1.15;lk((x*.9,2,-3.6),(x*1.1,-.8,-4.9),(x*1.05+(.3 if i%2 else -.3),-3.4+abs(x)*.25+(i%2)*.6,-3.9),1.5,.25)
-  if O in('base','coat'):
-    k=1.15 if O=='coat' else 1.
-    for i in range(13):a=pi*(.36+1.28*i/12);x,z=sin(a),cos(a);u=(i%3);lk((x*3.6,4.2,z*3.4),(x*5.6*k,3.6+u*.5,z*5.4*k),(x*(6.6+u*.5)*k,1.4+u*1.5-(1.8 if i%2 else 0),z*(6.4+u*.4)*k-.6),1.75,.1)
-    for i in range(7):a=i*.9+.3;lk((sin(a)*1.8,5.2,cos(a)*1.6-1),(sin(a)*3.6,7.4,cos(a)*3-1.8),(sin(a)*5.4,6.8+(i%2)*1.5,cos(a)*3.8-3.4),2.1,.1)
-    for i,(x,y) in enumerate(((-3.3,-.2),(-2,1.0),(-.7,-.3),(.7,1.1),(2,.1),(3.2,1.0))):lk((x*.55,6.2,1.6),(x*1.05,5.0,4.9),(x*1.15+.7,y+.9,4.75-abs(x)*.32),1.35,.1)
-  if O=='knight':
-    for i in range(11):a=pi*(.36+1.28*i/10);x,z=sin(a),cos(a);lk((x*3.7,4,z*3.5),(x*5.2,2.4,z*5.1),(x*(5.0+.4*(i%2)),-1.8+(i%3)*.8,z*5.2),1.7,.3)
-    for i,(x,y) in enumerate(((-3.2,.3),(-1.8,1.2),(-.3,.9),(1.2,1.6),(2.6,1.0),(3.6,.2))):lk((x*.4-1,6.4,1.4),(x*1.0,5.4,4.7),(x*1.1+1,y+1,4.7-abs(x)*.3),1.4,.15)
-    lk((-1,6.4,-1),(-2,8.4,-1.4),(-4,8,-2.4),1.2,.1)
-  if O=='noble':
-    for i in range(11):a=pi*(.36+1.28*i/10);x,z=sin(a),cos(a);lk((x*3.6,4,z*3.4),(x*4.9,2.2,z*4.9),(x*4.5,-1.2+(i%2)*.7,z*4.7),1.6,.4)
-    for i,(x,y) in enumerate(((-3.4,-.4),(-2.2,.8),(-.8,1.6),(.8,2.2),(2.3,2.0),(3.5,1.0))):lk((1.6,6.3,1.2),(x*.9+.4,6.0,4.6),(x*1.12-.5,y+.8,4.75-abs(x)*.32),1.35,.12)
-  if O in('mage','kimono'):
-    ln_=17 if O=='mage' else 21
-    for i in range(9):a=pi*(.42+1.16*i/8);x,z=sin(a),cos(a);lk((x*3.8,3,z*3.6),(x*5.4-t2*.4,-5,z*5-back*.25),(x*4.8-t2,-ln_*(1-.1*(i%2)),z*5.2-back*.55-1),1.9,.35)
-    for x in(-1,1):lk((x*3.6,4,1.4),(x*4.7,-2,2.6),(x*4.2-t2*.3,-9.6,2.6),1.35,.2)
-    for i in range(7):x=(i-3)*1.1;y=.9 if O=='kimono' else(-.1 if abs(x)>2 else 1.4);lk((x*.6,6.2,1.6),(x*1.02,5,4.9),(x*1.12,y+.9,4.8-abs(x)*.3),1.2,.25)
-    if O=='kimono':
-      s.g('rb');rb=s.mat(0xf4f6ff);[s.el((x*1.5-3.4,4.4,-4.2),(1.6,1.1,.8),rb,R=rz(x*.5)) for x in(-1,1)];s.el((-3.4,4.4,-4.6),.8,s.mat(0x3060d0));[s.bez((-3.4,4,-4.6),(-4.4+x,0,-5.4),(-4+x*1.6-t2*.4,-4,-6),.7,.4,s.mat(0x3060d0)) for x in(-.5,.7)]
-    else:
-      s.g('hat');hm=s.mat(0x5a34a8,sh=0x1c0c4c);s.push((0,4.9,-.4),rx(-.14));s.cone((0,-.4,0),(0,.3,0),9.6,9.2,hm,o=.3,disp=CLOTH,amp=.3,f=.5);s.tor((0,-.1,0),9.5,.42,g);s.bez((0,0,0),(0,8,-.6),(1.6-t2*.3,14.6,-5.4),5.0,.4,hm,k=1,disp=CLOTH,amp=.35,f=.6);s.g('hb');s.tor((0,1.4,0),4.6,.75,g);s.el((0,1.6,4.8),1.1,s.mat(0xb070ff,emi=.5,hi=0xffffff));s.el((1.6-t2*.3,14.6,-5.4),.9,g);s.pop()
+  s.push(hc,ry(tw*.6+hy)@rx(-p['head']*.9+ln*.012-(.13 if head2.SMALL[0] else 0)),1.56);x_=p['x'];closed=p['blink'] or x_=='close' or ty=='sit'
+  t2=(p['tf'] if p['tf'] is not None else fl*1.2+(2 if p['walk'] else 0)+(-tw*3 if ty=='atk' else 0))*.45
+  head2.head(s,O,C,'close' if closed else x_,t2,back,g)
   s.pop()
   if ty in('dodge','hurt') or p['ap']:return
   weapon(s,w,p,K,R,L)
 def held(s,k,h,d,side=(0,0,1),sc=1.,off=(0,0,0),roll=0):
-  wp.HELD[0]=True;s.push(h,basis(d,side)@ry(roll),sc);s.push(off);wp.E[k](s);s.pop();s.pop();wp.HELD[0]=False
+  wp.HELD[0]=True;s.push(h,basis(d,side)@ry(roll),sc*(.82 if k=="hero" else 1));s.push(off);wp.E[k](s);s.pop();s.pop();wp.HELD[0]=False
 GL=0xc0e8ff
 def weapon(s,w,p,K,R,L):
   g=s.metal(0xe0ac48);d=nz(p['d']) if p['d'] else A(0,0,1);dL=nz(p['dL']) if p['dL'] else A(0,0,1);atk=p['ty']=='atk'

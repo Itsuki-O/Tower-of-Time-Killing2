@@ -3,7 +3,7 @@ import { dodgeOf } from '../game/dodge';
 import { ACHS, SKINS, WCOLS, OUTFITS, Ach } from '../game/ach';
 import { Build } from '../game/build';
 import { openBuild } from './buildui';
-import { Assets, uiArt } from '../engine/assets';
+import { Assets, uiArt, wIco } from '../engine/assets';
 const UIA = uiArt(''), UIP = uiArt('face_').replace('face_', '');
 import { Input } from '../engine/input';
 import { Sfx, Bgm } from '../engine/audio';
@@ -71,7 +71,7 @@ export class UI {
     const el = h(`<div class="oc" style="--c:${col}"><canvas class="ocsp"></canvas><div class="ocbar t"></div><div class="ocbar b"></div>
       <div class="ocp p1"><div class="ocin" style="--ey:${({ base: 45, knight: 24, mage: 76, kimono: 43, coat: 40, noble: 36 } as any)[o] ?? 40}%;background-image:url(${face})"></div></div>
       <div class="ocp p2"><div class="ocglow"></div><img class="occh g1" src="${cut}" alt=""><img class="occh g2" src="${cut}" alt=""><img class="occh" src="${cut}" alt=""></div>
-      <div class="ocp p3"><img class="ocw" src="${UIA}${w}.webp" alt=""></div>
+      <div class="ocp p3"><img class="ocw" src="${wIco(w)}" alt=""></div>
       <div class="octt"><small>奥 義</small><b style="font-size:min(8vw,${Math.round(70 / Math.max(3, name.length))}vw,96px)">${name}</b><i class="ink"></i></div><div class="ocflash"></div></div>`);
     document.body.appendChild(el); Sfx.play('cut'); const cv = el.querySelector('.ocsp') as HTMLCanvasElement; cv.width = innerWidth; cv.height = innerHeight; const g = cv.getContext('2d')!; const t0 = performance.now(); const lines = Array.from({ length: 90 }, () => ({ a: Math.random() * 6.28, w: 1 + Math.random() * 4, r0: .25 + Math.random() * .3, sp: Math.random() }));
     const loop = (now: number) => { if (!el.isConnected) return; const t = (now - t0) / 1000; g.clearRect(0, 0, cv.width, cv.height); const cx = cv.width * .5, cy = cv.height * .5, R = Math.hypot(cx, cy); g.globalCompositeOperation = 'lighter';
@@ -86,7 +86,7 @@ export class UI {
   setBoss(name: string | null, r = 1) { const b = this.hud.querySelector('.boss') as HTMLElement; b.classList.toggle('on', !!name); if (name) { const q = `scaleX(${Math.max(0, r).toFixed(4)})`; txt(b.querySelector('.nm') as HTMLElement, name); sty(b.querySelector('.fill') as HTMLElement, 'transform', q); sty(b.querySelector('.ghost') as HTMLElement, 'transform', q); } }
   updHud(hero: any) { const H = this.hud; const r = Math.max(0, hero.hp / hero.maxHp); const hp = H.querySelector('.hp') as HTMLElement; sty(hp.querySelector('.fill') as HTMLElement, 'transform', `scaleX(${r})`); sty(hp.querySelector('.ghost') as HTMLElement, 'transform', `scaleX(${r})`); hp.dataset.st = r > .5 ? 'ok' : r > .2 ? 'mid' : 'low';
     txt(hp.querySelector('.cur') as HTMLElement, String(hero.hp)); txt(hp.querySelector('.max') as HTMLElement, String(hero.maxHp));
-    txt(H.querySelector('.sp b') as HTMLElement, String(Build.cfree())); txt(H.querySelector('.wsp b') as HTMLElement, String(Build.free(hero.w.id))); if (this.touchC) { const n = Build.cfree() + Build.free(hero.w.id); txt(this.touchC.el.querySelector('u') as HTMLElement, n ? String(n) : ''); } const ic = H.querySelector('.wep .ic') as HTMLElement; if (ic.dataset.w !== hero.w.id) { ic.dataset.w = hero.w.id; ic.innerHTML = `<img src="${UIA}${hero.w.id}.webp" alt="">`; (H.querySelector('.wep .nm') as HTMLElement).textContent = hero.w.name; }
+    txt(H.querySelector('.sp b') as HTMLElement, String(Build.cfree())); txt(H.querySelector('.wsp b') as HTMLElement, String(Build.free(hero.w.id))); if (this.touchC) { const n = Build.cfree() + Build.free(hero.w.id); txt(this.touchC.el.querySelector('u') as HTMLElement, n ? String(n) : ''); } const ic = H.querySelector('.wep .ic') as HTMLElement; if (ic.dataset.w !== hero.w.id) { ic.dataset.w = hero.w.id; ic.innerHTML = `<img src="${wIco(hero.w.id)}" alt="">`; (H.querySelector('.wep .nm') as HTMLElement).textContent = hero.w.name; }
     { const f = H.querySelector('.hface') as HTMLImageElement; const o = Save.d.outfit || 'base'; if (f && f.dataset.o !== o) { f.dataset.o = o; f.src = UIP + (o === 'base' ? 'face_hero' : 'face_' + o) + '.webp'; } }
     H.querySelectorAll('.combo i').forEach((e, i) => e.classList.toggle('on', hero.state === 'atk' && hero.step >= i));
     // 回避ゲージ: 区切り=連続回数。満タン・回復中・空 を色で分け、空のときは赤く、足りないのに押すと揺れる

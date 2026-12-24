@@ -2,6 +2,7 @@
 from hmove import *
 import hmove,hatlas
 from PIL import ImageFilter
+import sc as sc_
 NM=lambda p,**k:dict(p,**k)
 base=idle0('none','s')
 def PP(a,hy=0.,**k):q=P(base,**k);q['a']=a;q['HY']=hy;return q
@@ -68,11 +69,12 @@ C={}
 C['c_look']=([*close('sad',12,hy=.1,amp=.55)],110);C['c_blink']=([dict(q,blink=True) for q in close('sad',2,hy=.1,amp=.55)],90);C['c_wide']=(close('surprise',12,hy=.05,amp=.8,head=-.05),100);C['c_awe']=(close('surprise',12,hy=-.05,amp=1.2,head=-.18),100);C['c_smile']=(close('smile',12,amp=1.3,head=-.04),96);C['c_grim']=(close('grim',12,amp=.7,hy=.08),100)
 for _v in C.values():
   for _q in _v[0]:_q['el']=.06
-K_=2.4;KC=6.2
+K_=1.6;KC=2.0
+def stl(nm):head2.SMALL[0]=False;sc_.EDGE[0]=.6
 def f1(q):p,ups=q;return fr5((p,'base',ups))
 if __name__=='__main__':
   if sys.argv[1]=='view':
-    N=sys.argv[2].split(',')
+    N=sys.argv[2].split(',');stl('pv_hero2')
     with Pool(2) as pl:im=[pl.map(fr5,[(q,'base',1.) for q in (G.get(n) or C[n])[0]]) for n in N]
     W,H=112,120;CC=26;rows=sum(-(-len(x)//CC) for x in im);o=Image.new('RGB',(W*CC,H*rows),(70,96,84));y=0
     for x in im:
@@ -80,12 +82,13 @@ if __name__=='__main__':
       y+=-(-len(x)//CC)
     o.save('/tmp/qa/pvh.png');print(o.size)
   else:
-    for nm,D,ups in(('pv_hero',G,K_),('pv_close',C,KC)):
+    for nm,D,ups in(('pv_hero2',G,K_),('pv_close2',C,KC)):
       if len(sys.argv)>2 and sys.argv[2]!=nm:continue
       F,L,M=[],{},{}
       for n,(ps,ms) in D.items():L[n]=list(range(len(F),len(F)+len(ps)));M[n]=ms;F+=ps
-      t=time.time()
+      t=time.time();stl(nm)
       with Pool(2) as pl:o=pl.map(fr5,[(q,'base',ups) for q in F],4)
-      if nm=='pv_close':  # 胸から上だけ残す
+      if nm=='pv_close2':  # (版2: 新しい顔と髪)
+         # 胸から上だけ残す
         o=[(r[:int(ay-26*1.5*ups*.44)],ax,ay) for r,ax,ay in o]
       n=hatlas.atlas(nm,o,L,1.5*ups);j=json.load(open(hatlas.OUT+nm+'.atlas.json'));j['ms']=M;open(hatlas.OUT+nm+'.atlas.json','w').write(json.dumps(j,separators=(',',':')));print(nm,len(o),n,round(time.time()-t),flush=True)

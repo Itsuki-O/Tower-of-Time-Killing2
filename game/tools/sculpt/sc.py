@@ -1,6 +1,8 @@
 import numpy as np,ctypes,math,os
 from PIL import Image
-L=ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)),'libsculpt.so'));fp=ctypes.POINTER(ctypes.c_float)
+L=ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)),'libsculpt3.so'));fp=ctypes.POINTER(ctypes.c_float)
+L.setface.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_int,ctypes.c_float,ctypes.c_float,ctypes.c_float,fp,ctypes.c_float]
+L.setedge.argtypes=[ctypes.c_float];L.setmask.argtypes=[ctypes.c_void_p]
 L.render.argtypes=[ctypes.c_int,fp,fp,ctypes.c_float,ctypes.c_float,ctypes.c_float,ctypes.c_int,ctypes.c_int,ctypes.c_float,ctypes.c_float,ctypes.c_int,ctypes.POINTER(ctypes.c_ubyte),fp]
 A=lambda *a:np.array(a,float)
 FUR,SCALE,ROCK,PLATE,CLOTH,BARK,WART,FEATH,NOISE,CRACK,RIB=1,2,3,4,5,6,7,8,9,10,11
@@ -66,10 +68,18 @@ class S:
     o=sorted(range(len(s.p)),key=lambda i:(s.p[i][2],s.p[i][4]));return np.array([s.p[i] for i in o],np.float32),np.array(s.m,np.float32)
 def bounds(P,yaw,elev):
   ca,sa,ce,se=cos(yaw),sin(yaw),cos(elev),sin(elev);q=P[P[:,4]==0];x,y,z,r=q[:,36],q[:,37],q[:,38],q[:,39];X=-x*ca+z*sa;Z=x*sa+z*ca;Y=y*ce-Z*se;return (X-r).min(),(X+r).max(),(Y-r).min(),(Y+r).max()
+EDGE=[.8]
 def render(s,yaw=pi/4,elev=.38,sc=1.5,tones=9):
   P,M=s.arr();x0,x1,y0,y1=bounds(P,yaw,elev);W=int((x1-x0)*sc)+6;H=int((y1-y0)*sc)+6;ox=-x0*sc+3;oy=y1*sc+3
   out=np.zeros((H,W,4),np.uint8);P=np.ascontiguousarray(P);M=np.ascontiguousarray(M)
-  L.render(len(P),P.ctypes.data_as(fp),M.ctypes.data_as(fp),yaw,elev,sc,W,H,ox,oy,tones,out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),None);return out,ox,oy
+  L.setedge(EDGE[0]);px=getattr(s,'px',None)
+  if getattr(s,'face',None):b,w,h,u,v_,pp,m,r=s.face;L.setface(b,w,h,u,v_,pp,m.ctypes.data_as(fp),r)
+  else:L.setface(None,0,0,0,0,1,None,4)
+  mk=np.zeros((H,W),np.uint8);L.setmask(mk.ctypes.data_as(ctypes.c_void_p) if px else None)
+  L.render(len(P),P.ctypes.data_as(fp),M.ctypes.data_as(fp),yaw,elev,sc,W,H,ox,oy,tones,out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),None);L.setmask(None)
+  if px:
+    import dotface;dotface.stamp(out,mk,px,s.face[6],yaw,elev,sc,ox,oy)
+  return out,ox,oy
 def show(ims,path,z=3,bg=(58,60,74,255),cols=8):
   ims=[Image.fromarray(i) if not isinstance(i,Image.Image) else i for i in ims];ims=[i.crop(i.getbbox() or(0,0,1,1)) for i in ims];rows=[ims[i:i+cols] for i in range(0,len(ims),cols)]
   W=max(sum(i.width+6 for i in r) for r in rows);H=sum(max(i.height for i in r)+6 for r in rows);c=Image.new('RGBA',(W,H),bg);y=0

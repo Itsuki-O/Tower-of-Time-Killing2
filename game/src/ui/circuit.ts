@@ -7,7 +7,7 @@ import { WEAPONS, ownedWeapons } from '../game/data';
 import { Save } from '../game/save';
 import { Sfx } from '../engine/audio';
 import { Platform } from '../platform';
-import { uiArt } from '../engine/assets';
+import { uiArt, wIco } from '../engine/assets';
 import { skillGlyph } from './ui';
 import type { Stage } from './stage';
 const UIA = uiArt('');
@@ -34,7 +34,7 @@ function weapon(w: string): { list: N[]; lanes: Lane[] } { const T = Build.tree(
 export function openCircuit(o: { mode?: 'c' | 'w'; w?: string; onChange: () => void; onClose: () => void }) { const G = (window as any).GAME; const stage: Stage = G.getStage(); let w: string = o.w || G.W.hero.w.id; let mode: 'c' | 'w' = o.mode || 'c'; if (mode === 'w') (window as any).TUT?.ev('build');
   const own = ownedWeapons(Save.d.weapons).filter(x => Build.tree(x.id)); if (!Build.tree(w)) w = own[0]?.id || 'sword';
   const el = document.createElement('div'); el.className = 'tree cir'; el.innerHTML = `<canvas></canvas><header class="ctop"><h2>星脈の回路</h2><div class="cseg"><button data-m="c">共通の星脈</button><button data-m="w">武器の星脈</button></div><div class="cpt"><b></b><span><small class="nm"></small><i><u></u></i><small class="mx"></small></span></div><div class="cbt"><button class="btn sm map">全体図</button><button class="btn sm lo">技の編成</button><button class="btn sm sum">効果の合計</button><button class="btn sm rlc">覚え直す</button></div><button class="x close" aria-label="閉じる">✕</button></header>
-  <div class="cws">${own.map(x => `<button data-w="${x.id}" title="${x.name}"><img src="${UIA}${x.id}.webp" alt=""><span>${x.name}</span></button>`).join('')}</div>
+  <div class="cws">${own.map(x => `<button data-w="${x.id}" title="${x.name}"><img src="${wIco(x.id)}" alt=""><span>${x.name}</span></button>`).join('')}</div>
   <nav class="clan"></nav><div class="cstage"><div class="chero"></div></div><div class="croad"><div class="crin"></div></div>
   <aside class="cside"></aside><footer class="cft"><span class="lg"><i class="own"></i>習得済み</span><span class="lg"><i class="av"></i>習得できる</span><span class="lg"><i class="lk"></i>未開放</span><span class="lg"><i class="sl"></i>選択中</span></footer><div class="czm"><button data-z="1">＋</button><button data-z="0">◎</button><button data-z="-1">－</button></div>`;
   document.getElementById('ui')!.appendChild(el); document.body.classList.add('cirOn'); const cv = el.querySelector('canvas')!, g = cv.getContext('2d')!, side = el.querySelector('.cside') as HTMLElement; const $ = (q: string) => el.querySelector(q) as HTMLElement; let view: 'road' | 'map' = 'road', lane = 0;

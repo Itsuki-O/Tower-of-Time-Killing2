@@ -1,5 +1,6 @@
 # 全画面を撮る: allscr.py 出力名 [m|p]   PORT で対象のビルドを選ぶ
 import subprocess,sys
+import os
 out=sys.argv[1];mob=sys.argv[2:]
 R="document.querySelectorAll('.scr [data-x],.cir .close').forEach(e=>e.click());await __run(.3);document.querySelectorAll('.scr,.dialog,.results,.pickm,.cir,.summon,.ask2').forEach(e=>e.remove());GAME.stage?.close?.();GAME.ui.modal=false;GAME.paused=false;GAME.treeOpen=false;GAME.ui.dlgOpen=false;GAME.ui.hud.style.visibility='';"
 S=["0",

@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Platform } from '../platform';
 
 // 自作の描画プログラムは、使う材質がひとつもなくなると three.js の中で番号ごと忘れられ、次に同じ技が出たときに一から作り直しになる(カクつきの原因)。
 // 同じ中身の材質を、最初のひとつだけ手放さずに取っておく
 let _pr: any = null; const kept = new Map<string, Set<string>>(); { const P = THREE.ShaderMaterial.prototype as any, d0 = THREE.Material.prototype.dispose; P.dispose = function () { const v = this.vertexShader, f = this.fragmentShader; let s = kept.get(f); if (!s) kept.set(f, s = new Set()); if (!s.has(v) && !this.__kept && _pr?.has(this) && _pr.get(this).currentProgram) { /* 一度も描かれていない材質を残しても役に立たない(描画準備が毎回作り直しになる) */ s.add(v); this.__kept = true; for (const k in this.uniforms) if (this.uniforms[k]?.value?.isTexture) this.uniforms[k].value = null; return; } if (!this.__kept) d0.call(this); }; }
+// 点の光は、届く範囲の外では計算を省く(部屋の灯が多いほど効く。見た目は同じ)
+{ const C: any = THREE.ShaderChunk; const a = C.lights_fragment_begin as string; const k = a.indexOf('NUM_SPOT_LIGHTS', a.indexOf('getPointLightInfo')); const h = a.slice(0, k), r = h.replace(/RE_Direct\( directLight,[^;]*;/g, 'if ( directLight.visible ) { $& }'); if (r !== h) C.lights_fragment_begin = r + a.slice(k);
+  C.lights_pars_begin = (C.lights_pars_begin as string).replace('vec3 lVector = pointLight.position - geometryPosition;', 'vec3 lVector = pointLight.position - geometryPosition;\n\t\tif ( pointLight.distance > 0.0 && dot( lVector, lVector ) > pointLight.distance * pointLight.distance ) { light.color = vec3( 0.0 ); light.direction = vec3( 0.0, 1.0, 0.0 ); light.visible = false; return; }'); }
 export class Renderer {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam: THREE.PerspectiveCamera; comp: EffectComposer; bloom: UnrealBloomPass; hd: ShaderPass;
   low = new URLSearchParams(location.search).has('lowgfx'); camTarget = new THREE.Vector3(); camOff = new THREE.Vector3(0, 13.8, 22); shake = 0; zoom = 1;
@@ -23,13 +25,18 @@ export class Renderer {
     this.pass = new RenderPass(this.scene, this.cam); this.comp.addPass(this.pass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), Platform.mobile ? 0.55 : 0.7, 0.5, 0.82);
     { const B = this.bloom, set0 = B.setSize.bind(B); const k = Platform.mobile ? .5 : .75; B.setSize = (w: number, h: number) => set0(Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k))); }
-    this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass());
+    this.comp.addPass(this.bloom); /* 階調と色の変換は、次の仕上げといっしょに1回で済ませる(画面全体の塗りを1回へらす) */
     // HD-2D風の仕上げ: 上下がぼける(ミニチュア感)・色味・周辺減光
     this.hd = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .5 }, uBand: { value: .26 }, uBlur: { value: Platform.mobile ? 2.0 : 3.0 }, uWarm: { value: 1 }, uSh: { value: new THREE.Vector3(.86, .88, 1.12) }, uHi: { value: new THREE.Vector3(1.08, 1, .88) }, uSat: { value: 1.12 }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 uRes;uniform float uFocus,uBand,uBlur,uWarm,uSat,uTime;uniform vec3 uSh,uHi;uniform vec4 uHaze;varying vec2 vUv;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      void main(){float d=abs(vUv.y-uFocus)*(vUv.y>uFocus?1.0:1.25);float k=smoothstep(uBand,uBand+0.28,d)*uBlur;vec3 c=texture2D(tDiffuse,vUv).rgb;
-       if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<16;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/4.0;vec2 o=vec2(cos(a),sin(a))*r*k/uRes;s+=texture2D(tDiffuse,vUv+o).rgb;w+=1.0;}c=s/w;}
+      vec3 px(vec2 u){return min(texture2D(tDiffuse,u).rgb,vec3(6.));}
+      void main(){float d=abs(vUv.y-uFocus)*(vUv.y>uFocus?1.0:1.25);float k=smoothstep(uBand,uBand+0.28,d)*uBlur;vec3 c=px(vUv);
+       if(k>0.05){vec3 s=c;float w=1.0;for(int i=0;i<16;i++){float a=float(i)*2.3999;float r=sqrt(float(i)+0.5)/4.0;vec2 o=vec2(cos(a),sin(a))*r*k/uRes;vec3 q=px(vUv+o);float g=1.0/(1.0+0.6*max(q.r,max(q.g,q.b)));s+=q*g*1.5;w+=g*1.5;}c=s/w;}
+#if defined( TONE_MAPPING )
+       c=toneMapping(c);
+#endif
+       c=linearToOutputTexel(vec4(c,1.0)).rgb;
        c=mix(c,uHaze.rgb,uHaze.a*smoothstep(0.55,1.0,vUv.y)*0.6);float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,uSat);
        c=mix(c,c*uSh,(1.0-smoothstep(0.0,0.45,l))*0.5*uWarm);c=mix(c,c*uHi,smoothstep(0.4,1.0,l)*0.45*uWarm);c=c*c*(3.0-2.0*c)*0.25+c*0.75;c+=(hh(vUv*uRes+fract(uTime)*91.0)-0.5)*0.025;
        vec2 v=vUv-0.5;v.x*=uRes.x/uRes.y*0.7;c*=1.0-smoothstep(0.35,0.95,length(v))*0.55;

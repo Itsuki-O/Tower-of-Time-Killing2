@@ -16,16 +16,16 @@ export const TOPICS: Topic[] = [
   { title: '歩く', lines: () => [key('WASDで歩ける。', '画面の左側をなぞると歩ける。'), 'まずは訓練場を少し歩きまわってみよう。'], goal: { need: 8, check: T => T.moved }, goalText: '歩いた距離' },
   { title: '攻撃', lines: () => [key('Jキーかクリックで攻撃。続けて押すと3段まで続く。', '右下の大きなボタンで攻撃。続けて押すと3段まで続く。'), '人形に向かって攻撃してみよう。'], goal: { need: 3, ev: 'hit' }, goalText: '人形に当てる' },
   { title: '溜め攻撃', lines: () => ['攻撃を長押しすると、体が光って力がたまる。', '光ったら離そう。重い一撃になる。'], goal: { need: 1, ev: 'charge' }, goalText: '溜め攻撃を出す' },
-  { title: '回避', lines: () => [key('Spaceで回避。かわしている間は攻撃が当たらない。', '「回避」ボタンで素早く身をかわせる。かわしている間は攻撃が当たらない。'), '歩きながら回避してみよう。'], goal: { need: 2, ev: 'dodge' }, goalText: '回避する', hl: '.dgb' },
-  { title: '回避ゲージ', lines: () => ['HPの下にある◆が「回避ゲージ」。回避1回で◆1つを使う。', '全部使い切ると「息切れ」して、しばらく回避できない。わざと使い切ってみよう。'], goal: { need: 1, ev: 'deny' }, goalText: '使い切って息切れする', hl: '.dgb' },
-  { title: 'ゲージの回復', lines: () => ['◆は少し待つと1つずつ戻ってくる。戻る速さは武器ごとに違う。', '攻撃している間も戻るので、使い切らないように戦うのがコツ。全部戻るまで待ってみよう。'], goal: { need: 1, check: T => { const H = T.G.W.hero; return H.dg.cur >= H.dgs.n - .01 ? 1 : 0; } }, goalText: 'ゲージが満タンに戻る', hl: '.dgb' },
-  { title: '見切り', lines: () => ['敵の攻撃が当たる瞬間に回避すると「見切り!」になる。', '時間が一瞬ゆっくりになり、ゲージが半分戻って、次の攻撃が「反撃」で強くなる。練習相手の攻撃に合わせてみよう。'], goal: { need: 1, ev: 'just' }, goalText: '見切りを決める', hl: '.dgb', setup: T => T.spawnFoe() },
-  { title: '武器ごとの回避', lines: () => { const d = dodgeOf(Tutorial.cur?.G.W.hero.w.id || 'sword'); return ['回避は武器ごとに形が違う。双短剣や拳は◆4つで軽く素早く、大鎚や斧は◆2つで重い。盾は◆1つだけだが、その分よく守る。', `いまの武器は「${d.name}」: ◆${d.n}つ・1つ戻るのに${d.rech}秒。${d.desc}`, '訓練場の奥の棚で武器を持ち替えると、違いを試せる。']; }, info: true, hl: '.dgb' },
-  { title: '技', lines: () => [key('U・I・O・Lで技を使う。使うと少しの間、待ち時間になる。', '右下の4つの丸ボタンで技を使う。使うと少しの間、待ち時間になる。'), '技を2回使ってみよう。'], goal: { need: 2, ev: 'skill' }, goalText: '技を使う', hl: '.skbar .sk:not(.ou)' },
-  { title: '奥義', lines: () => ['攻撃を当てるたびに、奥義のゲージがたまる。いっぱいになったら奥義が使える。', key('Hキーで奥義を出してみよう(今回はゲージを満タンにして、まだ覚えていない奥義もお試しで使えるようにしておいた)。', '奥義のボタンを押してみよう(今回はゲージを満タンにして、まだ覚えていない奥義もお試しで使えるようにしておいた)。')], goal: { need: 1, ev: 'ougi' }, goalText: '奥義を出す', hl: '.skbar .ou', setup: T => { T.G.W.skills.gauge = 100; } },
-  { title: '武器のビルドとSP', lines: () => ['塔の中で敵を倒したり部屋を片付けたりすると、使っている武器の「武器SP」が貯まる。SPを使って、その武器のツリーで技・受け身・技の強化・要の力・奥義・回避の型・流派・改造を覚える。', 'SPとツリーは挑戦ごとに0からやり直し(中断した挑戦はそのまま残る)。1回の挑戦で貯まる量には上限があるが、上限まで貯めれば全部覚えられる。覚えた技・奥義・流派・改造は「編成」で自由に付け替えられ、「覚え直す」でSPを全部戻すこともできる。', '訓練場の奥の棚で、いま持っている武器の棚を調べると「ビルドを組む」ができる(塔の中ではTabの星図から「武器のツリーへ」で開ける)。開いてみよう。'], goal: { need: 1, ev: 'build' }, goalText: 'ビルドの画面を開く' },
-  { title: '星脈の回路', lines: () => ['塔の中で戦うと「共通SP」も貯まる。これで、どの武器でも効く星図「星脈の回路」の星を解放する。', '左の「将」から8つの道(体・守・迅・力・技・術・絆・運)が右へ伸び、途中の分かれ道や道の終わりの要の星は、どちらか1つだけ選べる。', key('Tabキーで星図を開いてみよう。', '右上の✦で星図を開いてみよう。')], goal: { need: 1, ev: 'perks' }, goalText: '星脈の回路を開く' },
-  { title: 'お供', lines: () => ['塔に挑むたびに、塔がお供を1匹選んでくれる。だれが来るかは、その時までわからない。', 'お供は自分で考えて戦う。体力があり、倒れても少しすると起き上がる。層を登るほど強くなる。', '右上にお供の体力が出る。']} as Topic,
+  { title: '回避', lines: () => [key('Spaceで回避。かわしている間は攻撃が当たらない。', '「回避」ボタンで素早く身をかわせる。かわしている間は攻撃が当たらない。'), '歩きながら回避してみよう。'], goal: { need: 2, ev: 'dodge' }, goalText: '回避する', hl: '.hud .pips' },
+  { title: '回避ゲージ', lines: () => ['HPの下にならぶ短い棒が「回避ゲージ」。回避1回で1本使う。', '全部使い切ると「息切れ」して、しばらく回避できない。わざと使い切ってみよう。'], goal: { need: 1, ev: 'deny' }, goalText: '使い切って息切れする', hl: '.hud .pips' },
+  { title: 'ゲージの回復', lines: () => ['棒は少し待つと1本ずつ戻ってくる。戻る速さは武器ごとに違う。', '攻撃している間も戻るので、使い切らないように戦うのがコツ。全部戻るまで待ってみよう。'], goal: { need: 1, check: T => { const H = T.G.W.hero; return H.dg.cur >= H.dgs.n - .01 ? 1 : 0; } }, goalText: 'ゲージが満タンに戻る', hl: '.hud .pips' },
+  { title: '見切り', lines: () => ['敵の攻撃が当たる瞬間に回避すると「見切り!」になる。', '時間が一瞬ゆっくりになり、ゲージが半分戻って、次の攻撃が「反撃」で強くなる。練習相手の攻撃に合わせてみよう。'], goal: { need: 1, ev: 'just' }, goalText: '見切りを決める', hl: '.hud .pips', setup: T => T.spawnFoe() },
+  { title: '武器ごとの回避', lines: () => { const d = dodgeOf(Tutorial.cur?.G.W.hero.w.id || 'sword'); return ['回避は武器ごとに形が違う。双短剣や拳は4本で軽く素早く、大鎚や斧は2本で重い。盾は1本だけだが、その分よく守る。', `いまの武器は「${d.name}」: 棒${d.n}つ・1つ戻るのに${d.rech}秒。${d.desc}`, '訓練場の奥の棚で武器を持ち替えると、違いを試せる。']; }, info: true, hl: '.hud .pips' },
+  { title: '技', lines: () => [key('U・I・O・Lで技を使う。使うと少しの間、待ち時間になる。', '右下の4つの丸ボタンで技を使う。使うと少しの間、待ち時間になる。'), '技を2回使ってみよう。'], goal: { need: 2, ev: 'skill' }, goalText: '技を使う', hl: '.sk:not(.ou)' },
+  { title: '奥義', lines: () => ['攻撃を当てるたびに、奥義のゲージがたまる。いっぱいになったら奥義が使える。', key('Hキーで奥義を出してみよう(今回はゲージを満タンにして、まだ覚えていない奥義もお試しで使えるようにしておいた)。', '奥義のボタンを押してみよう(今回はゲージを満タンにして、まだ覚えていない奥義もお試しで使えるようにしておいた)。')], goal: { need: 1, ev: 'ougi' }, goalText: '奥義を出す', hl: '.sk.ou', setup: T => { T.G.W.skills.gauge = 100; } },
+  { title: '武器の星脈とSP', lines: () => ['塔で敵を倒したり部屋を片付けたりすると「武器SP」が貯まる。SPで、技・受け身・奥義・流派・改造を覚える。', 'SPは挑戦ごとに0からやり直し(中断した挑戦は残る)。「覚え直す」で全部戻せる。', key('Tabキーで回路を開き、「武器の星脈」に切り替えてみよう。', '右上の✦で回路を開き、「武器の星脈」に切り替えてみよう。')], goal: { need: 1, ev: 'build' }, goalText: '武器の星脈を開く' },
+  { title: '共通の星脈', lines: () => ['塔で戦うと「共通SP」も貯まる。こちらは、どの武器にも効く。', '体・守・迅・力・技・術・絆・運の8つの道がある。道の途中と終わりには、どちらか1つだけ選べる星がある。', key('Tabキーで回路を開き、「共通の星脈」を見てみよう。', '右上の✦で回路を開き、「共通の星脈」を見てみよう。')], goal: { need: 1, ev: 'perks' }, goalText: '共通の星脈を開く' },
+  { title: 'お供', lines: () => ['塔に挑むたびに、塔がお供を1匹選んでくれる。だれが来るかは、その時までわからない。', 'お供は自分で考えて戦う。体力があり、倒れても少しすると起き上がる。層を登るほど強くなる。', '左上、自分の体力の下にお供の体力が出る。']} as Topic,
   { title: '測定と記録', lines: () => ['訓練場の「測定の台」では、時間を決めて与えたダメージ(DPS)を測れる。', '塔の中ではメニューから「中断してロビーへ」で続きを残せる。「挑戦をあきらめる」とその場で終わる。', '挑戦が終わると結果の画面が出て、技ごとのダメージやお供の働きがわかる。「挑戦の記録」からいつでも見返せる。これでおしまい!'], info: true },
 ];
 TOPICS[12].info = true;
@@ -38,7 +38,7 @@ export class Tutorial {
   static firstUndone() { const s = Tutorial.sv(); for (let i = 0; i < TOPICS.length; i++) if (!s.done.includes(i)) return i; return 0; }
   get t() { return TOPICS[this.i]; }
   begin() { this.cnt = 0; this.moved = 0; this.doneT = 0; const H = this.G.W.hero; this.lx = H.x; this.lz = H.z; this.clearFoe(); this.t.setup?.(this); this.draw(); this.light(); Sfx.play('ui'); }
-  light() { for (const e of this.hl) e.classList.remove('tuthl'); this.hl = []; if (this.t.hl && this.G.ui.hud) { this.hl = [...this.G.ui.hud.querySelectorAll(this.t.hl)]; for (const e of this.hl) e.classList.add('tuthl'); } }
+  light() { for (const e of this.hl) e.classList.remove('tuthl'); this.hl = []; if (this.t.hl) { this.hl = [...document.querySelectorAll(this.t.hl)]; for (const e of this.hl) e.classList.add('tuthl'); } }
   draw() { const t = this.t, g = t.goal; const p = g ? Math.min(g.need, g.check ? g.check(this) : this.cnt) : 0; const done = this.doneT > 0;
     this.el.innerHTML = `<div class="th"><span>チュートリアル</span><b>${this.i + 1} / ${TOPICS.length}</b><div class="tp">${TOPICS.map((_, k) => `<i class="${k < this.i ? 'ok' : k === this.i ? 'on' : ''}"></i>`).join('')}</div></div><h4>${t.title}</h4>${t.lines().map(l => `<p>${l}</p>`).join('')}
       ${g ? `<div class="tg ${done ? 'ok' : ''}"><span>${done ? '✔' : '◇'} ${t.goalText}</span><b>${g.check && g.need > 1 ? Math.floor(p) + ' / ' + g.need : p + ' / ' + g.need}</b><div class="tbar"><i style="width:${p / g.need * 100}%"></i></div></div>` : ''}

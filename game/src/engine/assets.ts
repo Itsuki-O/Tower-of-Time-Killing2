@@ -40,7 +40,7 @@ export const Assets = {
     delete (this.meta as any).hero; const keys = Object.keys(this.meta); const fields = ['b_dungeon', 'lobby', 'train'].flatMap(k => ['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(t => k + '_' + t + '.webp')).concat(['stone.png', 'flame.png']);
     let n = 0; const total = keys.length + fields.length;
     await Promise.all([this.heroBase(),
-      ...keys.map(async k => { const img = await this.loadImage(base + sp(k + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
+      ...keys.map(async k => { const img = await this.loadImage(base + sp(((this.meta[k] as any).file || k) + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
       ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f); const k = f.replace(/\.(webp|png)$/, ''); const t = new THREE.Texture(img); t.colorSpace = k.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; if (k === 'flame') { t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; } t.needsUpdate = true; this.tex[k] = t; progress(++n / total); }),
     ]);
   },

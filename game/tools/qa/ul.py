@@ -8,7 +8,7 @@ async def main():
   if '-' in ids[0]: a,b=ids[0].split('-');ids=[f'g{i}' for i in range(int(a),int(b)+1)]
   async with async_playwright() as p:
     b,pg=await open_(p,'http://localhost:4173/?device=pc',vp=(960,540),render=True);E=pg.evaluate
-    await E("GAME.R.auto=false;window.__rnd=GAME.R.render;GAME.R.render=()=>{};0");await E("("+START+")({god:true,atk:1,floor:8})")
+    await E("GAME.R.auto=false;window.__noIntro=1;window.__rnd=GAME.R.render;GAME.R.render=()=>{};0");await E("("+START+")({god:true,atk:1,floor:8})")
     await E("""async()=>{__auto=false;GAME.maybePick=()=>{};document.querySelectorAll('.pickm').forEach(e=>e.remove());GAME.paused=false;const W=GAME.W;W.test.stay=true;W.test.atk=.0001;W.timers=[];GAME.cleared=true;GAME.waveLeft=99;GAME.party.spawn([]);const st=document.createElement('style');st.textContent='.hud,.tpanel,.banner,.dmg,.toast,.banner,.achT,.skname,.dtban,.sigcall,.bossintro{display:none!important}';document.head.appendChild(st)}""")
     rows=[]
     for id in ids:

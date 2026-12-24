@@ -11,7 +11,7 @@ const meter = (free: number, used: number, earn: number, max: number, label: str
 const card = (o: { id: string; n: string; d: string; cost: number; st: 'eq' | 'have' | 'can' | 'ng'; attr: string; glyph?: string; sub?: string; col?: string }) => `<button class="bc st-${o.st} ${o.st === 'eq' ? 'on' : ''} ${o.st === 'ng' ? 'ng' : ''}" ${o.attr}="${o.id}" style="--c:${o.col || '#9ad8ff'}">${o.glyph ? `<span class="gl">${o.glyph}</span>` : ''}<span class="bt"><b>${o.n}</b>${o.sub ? `<small class="sub">${o.sub}</small>` : ''}<small>${o.d}</small></span><span class="cost">${o.st === 'eq' ? '<em>使用中</em>' : o.st === 'have' ? '<em>習得済</em>' : `${o.cost}<small>SP</small>`}</span></button>`;
 
 export function openBuild(host: HTMLElement, w: string, onChange: () => void, only = '') {
-  (window as any).TUT?.ev('build'); let tab = only || 'lo', pick = 0; let closeBook: () => void = () => { }; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
+  let tab = only || 'lo', pick = 0; let closeBook: () => void = () => { }; const L = Build.lib(w); if (!L) { host.innerHTML = '<p class="dim">この武器はまだ組めない。</p>'; return () => { }; }
   host.innerHTML = `<div class="build"><div class="bmh0"></div><div class="btabs" style="display:none"><button data-tab="tree">ツリー</button><button data-tab="lo">編成</button></div><div class="bbody"></div></div>`;
   const mh = host.querySelector('.bmh0') as HTMLElement, bb = host.querySelector('.bbody') as HTMLElement;
   const ng = () => { Sfx.play('denied'); host.querySelector('.bmeter')?.classList.add('shake'); setTimeout(() => host.querySelector('.bmeter')?.classList.remove('shake'), 400); };

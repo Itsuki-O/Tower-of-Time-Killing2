@@ -1,0 +1,10 @@
+from lib import *
+async def main():
+  async with async_playwright() as p:
+    b,pg=await open_(p,sys.argv[1] if len(sys.argv)>1 else 'http://localhost:4173/?device=mobile',vp=(852,393),render=True);E=pg.evaluate
+    await E("GAME.R.auto=false;GAME.R.setPR(1);window.__rnd=GAME.R.render;GAME.R.render=()=>{};0");await E("("+START+")({god:true,atk:1,floor:24})")
+    print(await E("""async()=>{__auto=false;const G=GAME,R=G.R,gl=R.r.getContext();await __run(4);const px=new Uint8Array(4);const T=async(n=8)=>{for(let i=0;i<2;i++){__rnd.call(R);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}const t=__real();for(let i=0;i<n;i++){__rnd.call(R);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}return +((__real()-t)/n).toFixed(0)};
+     const o={};o.全部=await T();const P=R.comp.passes;const nm=['描画','にじみ','色','仕上げ'];for(let i=1;i<P.length;i++){const e=P[i].enabled;if(P[i].renderToScreen)continue;P[i].enabled=false;o['−'+nm[i]]=await T();P[i].enabled=e}
+     R.nopost=true;o['後処理なし']=await T();const g=G.W.room.group;const L=[];g.traverse(q=>{if(q.isPointLight&&q.visible)L.push(q)});o.灯=L.length;for(const n of [4,2,0]){L.forEach((l,i)=>l.visible=i<n);o['後処理なし・灯'+n]=await T()}L.forEach(l=>l.visible=true);let sun;g.traverse(q=>{if(q.isDirectionalLight)sun=q});sun.castShadow=false;o['後処理なし・影なし']=await T();sun.castShadow=true;
+     const tr=[];g.traverse(q=>{if((q.isMesh||q.isPoints||q.isSprite)&&q.material.transparent&&q.visible)tr.push(q)});tr.forEach(q=>q.visible=false);o['後処理なし・半透明なし('+tr.length+')']=await T();tr.forEach(q=>q.visible=true);const im=[];g.traverse(q=>{if(q.isMesh&&q.material.isMeshStandardMaterial)im.push([q.material,q.material.normalMap,q.material.bumpMap])});im.forEach(a=>{a[0].normalMap=null;a[0].bumpMap=null;a[0].needsUpdate=true});o['後処理なし・凹凸なし']=await T();R.r.shadowMap.needsUpdate=true;const t=__real();for(let i=0;i<4;i++){R.r.shadowMap.needsUpdate=true;__rnd.call(R);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}o['影の描き直し込み']=+((__real()-t)/4).toFixed(0);return JSON.stringify(o)}"""));await b.close()
+asyncio.run(main())

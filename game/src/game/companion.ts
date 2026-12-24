@@ -43,12 +43,15 @@ export class Comp { swingN = 0;
   constructor(public W: World, public d: PetDef, x: number, z: number, public P: Party) { const inf = petInfo(d.id) || { star: RARITY[d.id] || 3, lv: 1 }; this.lv = inf.lv; this.star = inf.star;
     this.a = new Actor(Assets.sheets['pet_' + d.id], W.R.scene, .82); this.a.play('idle'); this.x = x; this.z = z; this.max = this.hp = this.maxHp();
     this.bar = new THREE.Group(); const bg = new THREE.Mesh(new THREE.PlaneGeometry(.9, .09), new THREE.MeshBasicMaterial({ color: 0x0a0610, depthTest: false })); this.fill = new THREE.Mesh(new THREE.PlaneGeometry(.86, .06), new THREE.MeshBasicMaterial({ color: 0x8aff9a, depthTest: false })); this.fill.geometry.translate(.43, 0, 0); this.fill.position.set(-.43, 0, .001); this.bar.add(bg, this.fill); bg.renderOrder = this.fill.renderOrder = 9; W.R.scene.add(this.bar); }
+  // 一度だけの動き(飛びかかる・特技・ひるむ・起きる・よろこぶ)。終わるまで歩きや息づかいに戻らない
+  act1 = '';
+  once(n: string) { if (this.act1 === n && !this.a.done) return; this.act1 = n; this.a.play(n, false, true); }
   get lvNow() { return petInfo(this.d.id).lv; }
   maxHp() { const fl = this.W.floor || 1; return Math.round(70 * aiOf(this.d.id).hp * starMul(this.star) * (1 + .06 * (this.lvNow - 1)) * (1 + fl * .04) * (Build.hasTag(this.W.hero.w.id, 'petDef') ? 1.5 : 1)); }
   power() { const fl = this.W.floor || 1; return 6 * starMul(this.star) * (1 + .08 * (this.lvNow - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
   dispose() { this.a.dispose(); rmObj(this.bar); }
-  hurt(dmg: number) { if (!this.alive) return; const d = Math.max(1, Math.round(dmg * (Build.hasTag(this.W.hero.w.id, 'petDef') ? .6 : 1) * (this.d.id === 'gaogao' ? .8 : 1))); this.hp -= d; this.flash = 1; this.W.combat.taken(d, this.key); this.W.fx.dmg(this.x, 1.4, this.z, d, 'hero');
-    if (this.hp <= 0) { this.hp = 0; this.downT = 12; if (Build.hasTag(this.W.hero.w.id, 'petDown')) this.W.skills.buffs.push({ k: 'atk', v: 1.3, t: 10 }); this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
+  hurt(dmg: number) { if (!this.alive) return; const d = Math.max(1, Math.round(dmg * (Build.hasTag(this.W.hero.w.id, 'petDef') ? .6 : 1) * (this.d.id === 'gaogao' ? .8 : 1))); this.hp -= d; this.flash = 1; if (this.hp > 0 && this.act1 !== 'skill') this.once('hurt'); this.W.combat.taken(d, this.key); this.W.fx.dmg(this.x, 1.4, this.z, d, 'hero');
+    if (this.hp <= 0) { this.hp = 0; this.downT = 12; this.act1 = ''; this.a.play('down', false, true); if (Build.hasTag(this.W.hero.w.id, 'petDown')) this.W.skills.buffs.push({ k: 'atk', v: 1.3, t: 10 }); this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
   revive(r = .4) { this.downT = 0; this.hp = Math.max(this.hp, Math.round(this.max * r)); this.W.fx.pillar(this.x, this.z, new THREE.Color(this.d.col).getHex()); }
   foes() { return this.W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.state !== 'rest' && e.d.id !== 'dummy' || e.d.id === 'dummy'); }
   hitE(e: Enemy, mul: number, o: { st?: string; root?: number; slow?: number; stun?: number } = {}) { hitFam(this.W, e.x, e.h * .5 + .8, e.z, PFAM[this.d.id] || 'light'); const W = this.W; W.combat.setSrc(this.src, this.key); W.combat.attempt(this.key); const crit = Math.random() < .08; const d = Math.max(1, Math.round(this.power() * mul * (crit ? 1.5 : 1) * (.9 + Math.random() * .2))); e.hit(d, crit, 0, 0); (e as any).markT = 4;
@@ -56,7 +59,7 @@ export class Comp { swingN = 0;
     if (Build.hasTag(W.hero.w.id, 'petSyn')) (W.hero as any).petSynT = 3; }
   near(r: number, x = this.x, z = this.z) { return this.foes().filter(e => Math.hypot(e.x - x, e.z - z) < r + e.d.r); }
   update(dt: number, mine: boolean) { const W = this.W, H = W.hero; this.t += dt; this.flash = Math.max(0, this.flash - dt * 4);
-    if (!this.alive) { this.downT -= dt; if (this.downT <= 0) this.revive(.4); this.a.update(0); this.a.place(this.x, 0, this.z, this.facing < 0); this.a.mat.uniforms.uOpacity.value = .4; this.bar.visible = false; return; }
+    if (!this.alive) { this.downT -= dt; if (this.downT <= 0) this.revive(.4); /* 倒れる → 横になって待つ → 起き上がる */ if (this.alive) { this.act1 = ''; } else if (this.downT < .58) this.once('getup'); else this.a.play('down', false); this.a.update(dt); this.a.place(this.x, 0, this.z, this.facing < 0); this.a.mat.uniforms.uOpacity.value = this.downT < .58 ? 1 : .72; this.bar.visible = false; return; }
     this.a.mat.uniforms.uOpacity.value = 1; this.a.mat.uniforms.uFlash.value = this.flash * .7;
     const A = aiOf(this.d.id); const foes = this.foes(); const slot = this.P.list.indexOf(this);
     // 狙い: 主人公の連携の印 → 主人公を狙う敵 → いちばん近い敵
@@ -69,13 +72,13 @@ export class Comp { swingN = 0;
     const mdx = gx - this.x, mdz = gz - this.z, md = Math.hypot(mdx, mdz); const sp = (A.kind === 'melee' || A.kind === 'tank' ? 7.5 : 6) * (md > 6 ? 1.6 : 1);
     if (md > .25) { const k = Math.min(md, sp * dt) / md; [this.x, this.z] = W.collide(this.x, this.z, this.x + mdx * k, this.z + mdz * k, .3); this.facing = mdx >= 0 ? 1 : -1; }
     if (T) this.facing = T.x >= this.x ? 1 : -1;
-    this.hop = Math.max(0, this.hop - dt * 3); this.a.play(md > .3 ? 'walk' : 'idle'); this.a.update(dt); this.a.place(this.x, Math.sin(this.hop * Math.PI) * .5, this.z, this.facing < 0);
+    this.hop = Math.max(0, this.hop - dt * 3); if (this.act1 && this.a.done) this.act1 = ''; if (!this.act1) this.a.play(md > .3 ? 'walk' : 'idle'); this.a.update(dt); this.a.place(this.x, Math.sin(this.hop * Math.PI) * .5, this.z, this.facing < 0);
     this.bar.visible = this.hp < this.max || !!T; this.bar.position.set(this.x, 1.55, this.z); this.bar.quaternion.copy(W.R.cam.quaternion); this.fill.scale.x = Math.max(.001, this.hp / this.max); (this.fill.material as THREE.MeshBasicMaterial).color.set(this.hp / this.max > .5 ? 0x8aff9a : this.hp / this.max > .25 ? 0xffd25a : 0xff6a6a);
     if (!mine) return;
     this.cd -= dt; this.sk -= dt; const col = new THREE.Color(this.d.col).getHex();
     // 通常の行動
-    if (this.cd <= 0) { this.cd = A.cd * (.9 + Math.random() * .2) * (Build.hasTag(H.w.id, 'petFast') ? .8 : 1); this.act(T, col, false); }
-    if (this.sk <= 0 && (T || A.kind === 'healer' && H.hp < H.maxHp * .6)) { this.sk = A.sk * (Build.hasTag(H.w.id, 'petSkill') ? .75 : 1); if (Build.hasTag(H.w.id, 'petHealHero')) W.skills.heal(.03); /* 特技: 体が光って跳ね、狙った所の地面が割れる */ this.hop = 1; this.flash = 1; lightFlash(W, this.x, 1, this.z, col, 1.2, .4); if (T && A.kind !== 'healer' && A.kind !== 'guard') bfGround(W, T.x, T.z, 1.6, PFAM[this.d.id] || 'light', this.d.id, .7); this.act(T, col, true); }
+    if (this.cd <= 0) { this.cd = A.cd * (.9 + Math.random() * .2) * (Build.hasTag(H.w.id, 'petFast') ? .8 : 1); this.once('attack'); W.after(.13, () => { if (this.alive) this.act(T && T.state === 'dying' ? null : T, col, false); }); }
+    if (this.sk <= 0 && (T || A.kind === 'healer' && H.hp < H.maxHp * .6)) { this.sk = A.sk * (Build.hasTag(H.w.id, 'petSkill') ? .75 : 1); if (Build.hasTag(H.w.id, 'petHealHero')) W.skills.heal(.03); /* 特技: 体が光って跳ね、狙った所の地面が割れる */ this.once('skill'); this.flash = 1; lightFlash(W, this.x, 1, this.z, col, 1.2, .4); if (T && A.kind !== 'healer' && A.kind !== 'guard') bfGround(W, T.x, T.z, 1.6, PFAM[this.d.id] || 'light', this.d.id, .7); this.act(T, col, true); }
   }
   // 行動の中身(skill=特技)
   act(T: Enemy | null, col: number, skill: boolean) { const W = this.W, H = W.hero, id = this.d.id, fx = W.fx; const dist = T ? Math.hypot(T.x - this.x, T.z - this.z) : 99; const A = aiOf(id);
@@ -97,7 +100,7 @@ export class Comp { swingN = 0;
       case 'kumo': if (!T) return; if (skill) { for (let i = 0; i < 8; i++) { const a = i * .785; SO.dart(PL.kumo, this.x, this.z, T.x + Math.cos(a) * 2.6, T.z + Math.sin(a) * 2.6, .16, 1); } SO.ring(PL.kumo, T.x, T.z, 3, 12, 1.4); for (const e of this.near(3, T.x, T.z)) this.hitE(e, .4, { root: 2, slow: 4 }); } else shoot(.5, 1, 0, 1, 'root'); break;
       case 'yuki': if (!T) return; if (skill) { SO.ring(PL.yuki, T.x, T.z, 3.2, 11, 1.2); SO.rise(LK('crystal', 'ice'), T.x, T.z, 1.4, 1.2); for (const e of this.near(3.4, T.x, T.z)) this.hitE(e, .8, { root: 1.6, st: 'ice' }); } else shoot(.6, 1, 0, 1.1, 'ice'); break;
       case 'nemu': { const c = this.near(3.2, H.x, H.z); if (!c.length) return; SO.ring(PL.nemu, this.x, this.z, skill ? 3 : 2.2, skill ? 9 : 5, 1.2); for (const e of c) this.hitE(e, skill ? .5 : .2, { stun: skill ? 2.2 : 1.2 }); break; }
-      case 'gaogao': if (!T) return; if (skill) { SO.ring(LK('spire', 'rock'), this.x, this.z, 4.2, 14, .9); SO.crown(this.x, this.z, 3, 'rock'); W.R.shake = .15; for (const e of this.near(5)) { (e as any).taunt = this; (e as any).tauntT = 4; this.hitE(e, .5); } fx.dmgText(this.x, 2.4, this.z, 'ガオー!'); } else if (dist < A.range + 1.5) { this.hop = 1; this.hitE(T, 1.2); } break;
+      case 'gaogao': if (!T) return; if (skill) { SO.ring(LK('spire', 'rock'), this.x, this.z, 4.2, 14, .9); SO.crown(this.x, this.z, 1.7, 'rock'); W.R.shake = .15; for (const e of this.near(5)) { (e as any).taunt = this; (e as any).tauntT = 4; this.hitE(e, .5); } fx.dmgText(this.x, 2.4, this.z, 'ガオー!'); } else if (dist < A.range + 1.5) { this.hop = 1; this.hitE(T, 1.2); } break;
       case 'piyo': if (skill) { H.buffT = 5; H.buffAtk = .3; H.sts.haste = 5; SO.wreath(() => [H.x, H.z], PL.piyo, 10, 1.6, 1); } else { H.buffT = 4; H.buffAtk = Math.max(H.buffAtk || 0, .15); SO.wreath(() => [H.x, H.z], PL.piyo, 3, .9, .7); } break;
       case 'kogane': if (skill) { SO.bits(this.x, .4, this.z, 8, 'light', .24, 3.6, 'gear', .9); this.P.dropOrb(this.x, this.z); } else if (T && dist < 2.5) { this.hop = 1; this.hitE(T, .7); } break;
     } }
@@ -115,7 +118,7 @@ export class Party {
   update(dt: number, fight: boolean) { for (const c of this.list) c.update(dt, fight); const H = this.W.hero; (H as any).petSynT = ((H as any).petSynT || 0) - dt;
     for (let i = this.orbs.length - 1; i >= 0; i--) { const o = this.orbs[i]; o.t += dt; o.m.position.y = .5 + Math.sin(o.t * 4) * .1; if (Math.hypot(H.x - o.x, H.z - o.z) < 1) { const v = Math.round(H.maxHp * .12); H.hp = Math.min(H.maxHp, H.hp + v); this.W.fx.dmgText(H.x, 2.4, H.z, '+' + v); Sfx.play('ok'); o.m.parent?.remove(o.m); this.orbs.splice(i, 1); } else if (o.t > 20) { o.m.parent?.remove(o.m); this.orbs.splice(i, 1); } } }
   dropOrb(x: number, z: number) { const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshBasicMaterial({ color: 0x9affb0 })); m.position.set(x, .5, z); this.W.R.scene.add(m); this.orbs.push({ m, x, z, t: 0 }); }
-  roomClear() { const full = Build.hasTag((this as any).W?.hero?.w?.id || '', 'petRoomHeal'); for (const c of this.list) { if (!c.alive) c.revive(.6); c.hp = full ? c.max : Math.min(c.max, c.hp + Math.round(c.max * .3)); } }
+  roomClear() { const full = Build.hasTag((this as any).W?.hero?.w?.id || '', 'petRoomHeal'); for (const c of this.list) { if (!c.alive) c.revive(.6); c.hp = full ? c.max : Math.min(c.max, c.hp + Math.round(c.max * .3)); c.once('happy'); } }
   // 敵の攻撃の範囲(予告の円や帯)にいるお供は傷を受ける
   enemyArea(x: number, z: number, r: number, dmg: number) { for (const c of this.list) if (c.alive && Math.hypot(c.x - x, c.z - z) < r + .3) c.hurt(dmg); }
   projHit(x: number, z: number, rad: number, dmg: number) { for (const c of this.list) if (c.alive && Math.hypot(c.x - x, c.z - z) < rad + .3) { c.hurt(dmg); return true; } return false; }

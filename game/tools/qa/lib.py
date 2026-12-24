@@ -22,6 +22,7 @@ B.tick=()=>{B.ui();const g=G();const W=g.W,H=W.hero;
  if(tx!==null){let dx=tx-H.x,dz=tz-H.z;const st=B.st||(B.st={x:0,z:0,c:0,o:0});if(Math.hypot(H.x-st.x,H.z-st.z)<.02)st.c++;else st.c=0;st.x=H.x;st.z=H.z;if(st.c>20){st.o=40;st.s=Math.random()<.5?1:-1;st.c=0}if(st.o>0){st.o--;const t=dx;dx=-dz*st.s;dz=t*st.s}const a=.35*Math.hypot(dx,dz);if(dx>a)S.add('KeyD');if(dx<-a)S.add('KeyA');if(dz>a)S.add('KeyS');if(dz<-a)S.add('KeyW');}
  hold(S);};})();'''
 async def open_(p,url='http://localhost:4173/?device=pc&lowgfx',vp=(480,270),virt=True,render=False,init=''):
+    import os;url=url.replace('4173',os.environ.get('PORT','4173'))
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--js-flags=--expose-gc','--enable-precise-memory-info'])
     pg=await (await b.new_context(viewport={'width':vp[0],'height':vp[1]},has_touch='mobile' in url)).new_page()
     pg.perr=[];pg.on('pageerror',lambda e:pg.perr.append(str(e)[:300]))

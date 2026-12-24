@@ -1,4 +1,5 @@
 // 頂: 雲海の上に浮かぶ、夕暮れの円い石の広場。奥は古いアーチの列、床には星の紋。むこうに山の頭がのぞく
+import { setRock } from '../engine/solid';
 import * as THREE from 'three';
 import { Room, stoneMat, sbox, flameSprite } from '../engine/field';
 import { pmat, contact, banner as clothBanner } from '../engine/props';
@@ -43,6 +44,8 @@ export function summit(R: Room) { const g = R.group, mob = Platform.mobile, cz =
   { const n = mob ? 20 : 34, r = seeded(5); for (let i = 0; i < n; i++) { const far = i % 3 === 0, w = far ? 40 + r() * 40 : 13 + r() * 13; const o = M(new THREE.PlaneGeometry(w, w * .35), new THREE.MeshBasicMaterial({ map: puffT(i % 3), alphaTest: .5, fog: false, color: far ? 0xffd0b8 : 0xffffff }), 0, 0, 0, g); const a = far ? -Math.PI / 2 + (r() - .5) * 2.2 : r() * 6.283; const d = far ? 80 + r() * 90 : 27 + r() * 24; const bx = Math.cos(a) * d, bz = cz + Math.sin(a) * d; o.position.set(bx, Y + (far ? 3 : 1.5 + r() * 6), Math.min(bz, cz + 16)); o.rotation.x = far ? -.12 : -.4; o.renderOrder = -8; o.userData.dyn = true; const v = .06 + r() * .1, p = r() * 9; R.anim.push(t => { o.position.x = bx + Math.sin(t * v + p) * (far ? 9 : 3.4); }); } }
   // 石の広場
   const ft = plaza(RAD); const fm = new THREE.MeshStandardMaterial({ map: ft, normalMap: norm(ft, 'summitfl', 3), roughness: .66, metalness: .04 }); const disk = M(new THREE.CircleGeometry(RAD, 96), fm, 0, .01, cz, g); disk.rotation.x = -Math.PI / 2; disk.receiveShadow = true; disk.userData.floor = true;
+  // 割れたとき・えぐれたときの石の色を、この広場の床に合わせる
+  { const c = document.createElement('canvas'); c.width = c.height = 8; const q = c.getContext('2d', { willReadFrequently: true })!; q.drawImage(ft.image as CanvasImageSource, 0, 0, 8, 8); const d = q.getImageData(2, 2, 4, 4).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255; const k = new THREE.Color().setRGB(r / n, gg / n, b / n, THREE.SRGBColorSpace); setRock(k.r * .46, k.g * .36, k.b * .5); }
   const ws = stoneMat(0xcfc6e8, 1), tr = stoneMat(0xf2e8f0, 1), dk = stoneMat(0x9488b4, 1), gold = pmat('brass', 0xe2ac4e); ws.color.setRGB(1.5, 1.34, 1.52); tr.color.setRGB(2, 1.8, 1.84); dk.color.setRGB(1.05, .92, 1.24);
   // 塔の胴: 広場の下へ続き、雲に沈む
   { const c = new THREE.CylinderGeometry(RAD + .9, RAD + 2.6, 26, 56, 1, true), U = c.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * 40, U.getY(i) * 9); const o = M(c, ws, 0, -13.2, cz, g); o.receiveShadow = true; for (const [y, q, h, m] of [[-.12, 1.35, .5, tr], [-.5, 1.12, .24, gold], [-3.2, 1.45, .5, tr]] as const) M(new THREE.CylinderGeometry(RAD + q, RAD + q, h, 72), m, 0, y - h / 2, cz, g); }

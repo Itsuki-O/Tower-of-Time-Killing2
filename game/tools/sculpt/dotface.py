@@ -32,6 +32,8 @@ MOUTH={'S':{'n':['mmm'],'s':['m..m','.mm.'],'f':['.mm.','m..m'],'t':['rrr','.p.'
 ST={'base':dict(x=1.72,y=-.40,b=(0,0),m='n'),'knight':dict(x=1.72,y=-.42,b=(0,0),m='s'),'mage':dict(x=1.74,y=-.55,b=(0,-1),m='n',fem=1,lid=1),'kimono':dict(x=1.74,y=-.50,b=(0,0),m='n',fem=1),
  'coat':dict(x=1.70,y=-.40,b=(-1,1),m='s',th=1),'noble':dict(x=1.72,y=-.42,b=(0,0),m='s',lid=1),'guide':dict(x=1.72,y=-.45,b=(0,-1),m='s',fem=1),'exhero':dict(x=1.70,y=-.34,b=(0,0),m='n',lid=1,th=1)}
 X_={None:('',0,None),'close':('c',0,None),'talk':('',0,'t'),'smile':('',0,'s'),'smilet':('h',1,'j'),'grim':('g',-1,'f'),'grimt':('g',-1,'t'),'sad':('g',2,'f'),'sadt':('g',2,'t'),'surprise':('u',1,'o'),'shout':('g',-1,'T')}
+# オープニング用: 目・眉・口を、顔の中心からの決まった間隔で置く(ひとつずつ四捨五入すると、コマごとに目が泳いで見える)
+SNAP=[False]
 def stamp(out,mk,px,F,yaw,elev,sc,ox,oy):
   O,x,hair,eye,skin,shut=px;Q=ST[O];ca,sa,ce,se=cos(yaw),sin(yaw),cos(elev),sin(elev);ex=np.array([-ca,0,sa]);ey=np.array([-se*sa,ce,-se*ca]);ez=np.array([ce*sa,se,ce*ca])
   M=np.array(F[:9],float).reshape(3,3);o=np.array(F[9:12],float);q=float(F[12]);k=q*sc;Z='S' if k<3.5 else 'L';HH,WW=mk.shape
@@ -46,7 +48,10 @@ def stamp(out,mk,px,F,yaw,elev,sc,ox,oy):
     if mir:a=a[:,::-1]
     d=np.array([dx,dy],float)
     for _ in range(turn):a=np.rot90(a);d=np.array([d[1],-d[0]])
-    p=W(pt);X=ox+p@ex*sc+d[0];Y=oy-p@ey*sc+d[1];h,w=a.shape;x0=int(np.floor(X-w/2+.5));y0=int(np.floor(Y-h/2+.5))
+    p=W(pt);X=ox+p@ex*sc+d[0];Y=oy-p@ey*sc+d[1];h,w=a.shape
+    if SNAP[0]:
+      c=W((0,Q['y'],4.));cx_,cy_=ox+c@ex*sc,oy-c@ey*sc;X=np.floor(cx_+.5)+np.floor((X-cx_)*2+.5)/2;Y=np.floor(cy_+.5)+np.floor(Y-cy_+.5)
+    x0=int(np.floor(X-w/2+.5));y0=int(np.floor(Y-h/2+.5))
     for j in range(h):
       for i in range(w):
         c=a[j,i];u,v=x0+i,y0+j

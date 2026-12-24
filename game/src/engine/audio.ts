@@ -5,7 +5,7 @@ import * as Old from './audio_old';
 // 読みこめなかったときだけ、以前のその場で合成する音(audio_old.ts)に切り替える。
 type Tab = { s: Record<string, { g: string; v: [number, number][]; m: number }>; amb: Record<string, [number, number]>; f: Record<string, number>; bgm: Record<string, number> };
 let ctx: AudioContext | null = null, master: GainNode, seBus: GainNode, bgmBus: GainNode, duckG: GainNode; let tab: Tab | null = null, failed = false, tabP: Promise<void> | null = null;
-const U = (f: string) => import.meta.env.BASE_URL + 'snd/' + f; const SV = '1224';
+const U = (f: string) => import.meta.env.BASE_URL + 'snd/' + f; const SV = '1225';
 const loadTab = () => tabP ||= fetch(U('snd.json?v=' + SV)).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { tab = j; }).catch(() => { failed = true; });
 // 読みこみ: 最初の操作より前に始め、展開まで済ませておく(押した瞬間の音が遅れない)
 const raw = new Map<string, Promise<ArrayBuffer>>(); const get = (f: string) => { let p = raw.get(f); if (!p) { p = fetch(U(f + '?v=' + SV)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); raw.set(f, p); p.catch(() => raw.delete(f)); } return p; };

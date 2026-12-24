@@ -5,9 +5,8 @@ import { dodgeOf } from '../game/dodge';
 import { Sfx } from '../engine/audio';
 import { skillGlyph } from './ui';
 import { openCircuit } from './circuit';
-import { confirmBox } from './kit';
 
-const meter = (free: number, used: number, earn: number, max: number, label: string) => `<div class="bmeter"><div class="bl"><b>${label}</b><small>挑戦ごとに0から</small></div><div class="bbar"><i class="ear" style="width:${max ? earn / max * 100 : 0}%"></i><i style="width:${max ? Math.min(earn, used) / max * 100 : 0}%"></i></div><div class="bn"><span class="fr">残り <b>${free}</b><small>SP</small></span><small>この挑戦の獲得 ${earn} / 総上限 ${max}</small></div><button class="brs">覚え直す</button></div>`;
+const meter = (free: number, used: number, earn: number, max: number, label: string) => `<div class="bmeter"><div class="bl"><b>${label}</b><small>挑戦ごとに0から</small></div><div class="bbar"><i class="ear" style="width:${max ? earn / max * 100 : 0}%"></i><i style="width:${max ? Math.min(earn, used) / max * 100 : 0}%"></i></div><div class="bn"><span class="fr">残り <b>${free}</b><small>SP</small></span><small>この挑戦の獲得 ${earn} / 総上限 ${max}</small></div></div>`;
 const card = (o: { id: string; n: string; d: string; cost: number; st: 'eq' | 'have' | 'can' | 'ng'; attr: string; glyph?: string; sub?: string; col?: string }) => `<button class="bc st-${o.st} ${o.st === 'eq' ? 'on' : ''} ${o.st === 'ng' ? 'ng' : ''}" ${o.attr}="${o.id}" style="--c:${o.col || '#9ad8ff'}">${o.glyph ? `<span class="gl">${o.glyph}</span>` : ''}<span class="bt"><b>${o.n}</b>${o.sub ? `<small class="sub">${o.sub}</small>` : ''}<small>${o.d}</small></span><span class="cost">${o.st === 'eq' ? '<em>使用中</em>' : o.st === 'have' ? '<em>習得済</em>' : `${o.cost}<small>SP</small>`}</span></button>`;
 
 export function openBuild(host: HTMLElement, w: string, onChange: () => void, only = '') {
@@ -15,8 +14,7 @@ export function openBuild(host: HTMLElement, w: string, onChange: () => void, on
   host.innerHTML = `<div class="build"><div class="bmh0"></div><div class="btabs" style="display:none"><button data-tab="tree">ツリー</button><button data-tab="lo">編成</button></div><div class="bbody"></div></div>`;
   const mh = host.querySelector('.bmh0') as HTMLElement, bb = host.querySelector('.bbody') as HTMLElement;
   const ng = () => { Sfx.play('denied'); host.querySelector('.bmeter')?.classList.add('shake'); setTimeout(() => host.querySelector('.bmeter')?.classList.remove('shake'), 400); };
-  const head = () => { mh.innerHTML = meter(Build.free(w), Build.used(w), Build.wearn(w), Build.wmax(w), 'この武器のSP');
-    (mh.querySelector('.brs') as HTMLElement).onclick = () => { confirmBox('覚え直す', 'はじめから覚えているもの以外を忘れて、使ったSPをすべて戻します。', '覚え直す').then(v => { if (!v) return; Build.reset(w); Sfx.play('ok'); onChange(); show(); }); }; };
+  const head = () => { mh.innerHTML = meter(Build.free(w), Build.used(w), Build.wearn(w), Build.wmax(w), 'この武器のSP'); };
   const changed = () => { head(); onChange(); };
   const lo = () => { const o: any = Build.lo(w); const D = dodgeOf(w); const learned = L.skills.filter(s => Build.owned(w, s.id)); const ous = L.ougi.filter(u => Build.owned(w, u.id)); const mods = Build.mods(w);
     const stys = Build.tree(w)!.nodes.filter(n => n.k === 'style');

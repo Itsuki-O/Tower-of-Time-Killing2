@@ -60,21 +60,30 @@ add('awe_w',wind(.5,12,Y=3.2,amp=.9,head=-.2,ln=-1.6,x='surprise'),96)
 r=KF(base,[(0,PP(3.02,Y=2,ln=5,aL=(-3,3.4,5),aR=(3,6,-6),R=(8,28,-4),L=(-8,28,5),back=7,tf=3)),(1,PP(3.02,Y=1.2,ln=-3,h=(0,-1.6),aL=(-3.4,3.4,5.4),aR=(3.4,3.4,-1.4),R=(10,30,2),L=(-10,30,2),back=-2,tf=-4)),(2.2,PP(3.02,Y=3,ln=1,aL=(-3.5,3.4,2),aR=(3.6,3.4,-1.4),back=2,tf=1.4)),(4,PP(3.02,Y=3.4,ln=-2.2,aL=(-3.5,3.4,1.4),aR=(3.6,3.4,-1.3),back=3,tf=-1,head=-.22)),(5.4,PP(3.02,Y=3.4,ln=-3,aL=(-3.5,3.4,1.4),aR=(3.6,3.4,-1.3),back=4,tf=.4,head=-.3))],22)
 for q in r:q['a']=3.02
 add('halt_b',r,72)
+# 歩きから、そのまま足をそろえて立ち止まり、ゆっくり見上げる(背中)
+w0=gaitA(2.95,16,0)[0]
+r=KF(base,[(0,w0),(1.2,PP(2.95,Y=2.4,ln=1.6,aL=(-3.3,3.4,2.6),aR=(3.4,3.4,-1.8),back=2.4,tf=1.2)),(2.4,PP(2.95,Y=3.2,ln=.4,aL=(-3.5,3.4,1.5),aR=(3.6,3.4,-1.3),back=1.6,tf=.4)),(4.4,PP(2.95,Y=3.4,ln=-1.4,aL=(-3.5,3.4,1.4),aR=(3.6,3.4,-1.3),back=2.6,tf=-.6,head=-.18)),(6.4,PP(2.95,Y=3.4,ln=-3,aL=(-3.5,3.4,1.4),aR=(3.6,3.4,-1.3),back=4,tf=.4,head=-.3))],26)
+for q in r:q['a']=2.95;q['HY']=0
+add('stop_b',r,78)
 add('wind_b',wind(3.02,16,amp=1.35,head=-.3,ln=-3),92);add('wind_fq',wind(.45,16,amp=1.2,x=None,head=-.05),92)
 # こぶしを握って前を向く
 add('resolve',fixhy([KY(0,PP(.45,ln=-1.4,head=-.16,x='surprise',**s0),0),KY(1.2,PP(.45,head=.08,cl=True,**s0),0),KY(2.4,PP(.45,ln=1,R=(6.4,33,8),head=.02,x='grim',**s0),0),KY(3.2,PP(.45,Y=3.0,ln=1.6,R=(6.0,34.4,8.4),head=.0,x='smile',fl=2,back=4,aL=(-3.8,3.4,2.4),aR=(3.8,3.4,-2.2)),0),KY(4.6,PP(.45,Y=3.3,ln=1,R=(6.0,34,8.2),x='smile',fl=-1.4,back=5,tf=1.5,aL=(-3.8,3.4,2.4),aR=(3.8,3.4,-2.2)),0)],22,.45),80)
 def close(x,n,hy=0,head=0,amp=1.,a=.42,**k):
-  r=wind(a,n,amp=amp,x=x,head=head,hy=hy,**k);return r
+  # 顔の大写し: 頭と肩は動かさず、髪と襟巻きだけが風に揺れる(目や口が動いて見えないように)
+  r=wind(a,n,amp=amp,x=x,head=head,hy=hy,**k)
+  for q in r:q.update(Y=3.4,ln=0.,h=(0,0),aL=(-3.5,3.4,1.4),aR=(3.6,3.4,-1.3),R=(8.6,24.6,.6),L=(-8.6,24.6,.4))
+  return r
 C={}
 C['c_look']=([*close('sad',12,hy=.1,amp=.55)],110);C['c_blink']=([dict(q,blink=True) for q in close('sad',2,hy=.1,amp=.55)],90);C['c_wide']=(close('surprise',12,hy=.05,amp=.8,head=-.05),100);C['c_awe']=(close('surprise',12,hy=-.05,amp=1.2,head=-.18),100);C['c_smile']=(close('smile',12,amp=1.3,head=-.04),96);C['c_grim']=(close('grim',12,amp=.7,hy=.08),100)
 for _v in C.values():
   for _q in _v[0]:_q['el']=.06
 K_=1.6;KC=2.0
-def stl(nm):head2.SMALL[0]=False;sc_.EDGE[0]=.6
+import dotface
+def stl(nm):dotface.SNAP[0]=True;sc_.INTO[0]=True;head2.SMALL[0]=False;sc_.EDGE[0]=.6
 def f1(q):p,ups=q;return fr5((p,'base',ups))
 if __name__=='__main__':
   if sys.argv[1]=='view':
-    N=sys.argv[2].split(',');stl('pv_hero2')
+    N=sys.argv[2].split(',');stl('pv_hero3')
     with Pool(2) as pl:im=[pl.map(fr5,[(q,'base',1.) for q in (G.get(n) or C[n])[0]]) for n in N]
     W,H=112,120;CC=26;rows=sum(-(-len(x)//CC) for x in im);o=Image.new('RGB',(W*CC,H*rows),(70,96,84));y=0
     for x in im:
@@ -82,13 +91,13 @@ if __name__=='__main__':
       y+=-(-len(x)//CC)
     o.save('/tmp/qa/pvh.png');print(o.size)
   else:
-    for nm,D,ups in(('pv_hero2',G,K_),('pv_close2',C,KC)):
+    for nm,D,ups in(('pv_hero3',G,K_),('pv_close3',C,KC)):
       if len(sys.argv)>2 and sys.argv[2]!=nm:continue
       F,L,M=[],{},{}
       for n,(ps,ms) in D.items():L[n]=list(range(len(F),len(F)+len(ps)));M[n]=ms;F+=ps
       t=time.time();stl(nm)
       with Pool(2) as pl:o=pl.map(fr5,[(q,'base',ups) for q in F],4)
-      if nm=='pv_close2':  # (版2: 新しい顔と髪)
+      if nm=='pv_close3':  # (版2: 新しい顔と髪)
          # 胸から上だけ残す
         o=[(r[:int(ay-26*1.5*ups*.44)],ax,ay) for r,ax,ay in o]
       n=hatlas.atlas(nm,o,L,1.5*ups);j=json.load(open(hatlas.OUT+nm+'.atlas.json'));j['ms']=M;open(hatlas.OUT+nm+'.atlas.json','w').write(json.dumps(j,separators=(',',':')));print(nm,len(o),n,round(time.time()-t),flush=True)

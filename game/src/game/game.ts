@@ -130,7 +130,7 @@ export class Game {
   async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
   startTutorial(i: number) { Tutorial.cur?.end(false); const go = () => { new Tutorial(this, i); }; if (this.mode === 'train') go(); else { this.enterTraining(); setTimeout(go, 2800); } }
   async talkGuideTrain() { const c = await this.ui.dialog('案内人ミルラ', ['ここは訓練場。人形は何度でも起き上がるよ。', '奥の棚に近づけば、武器を持ち替えられる。溜め攻撃も試してみて。'], ['拠点に戻る', 'もう少し練習する']); if (c === 0) this.enterLobby(); }
-  enterTraining() { this.ui.wipe(() => { Amb.play('hall'); this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; this.party.spawn([]); H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
+  enterTraining() { this.ui.wipe(() => { Amb.play('hall'); Bgm.play('hall'); this.mode = 'train'; this.buildTraining(); const H = this.W.hero; H.x = this.W.room.x0 + 2.4; H.z = 1.5; this.party.spawn([]); H.state = 'free'; H.lock = false; this.R.follow(H.x, H.z, 1, true); this.ui.setFloor('訓練場', '武器を試す場所'); }).then(() => this.ui.banner('訓練場', 'TRAINING GROUND')); }
   async talkGuide() {
     const c = await this.ui.dialog('案内人ミルラ', ['ようこそ、ひまつぶしの塔へ。わたしはミルラ。', '何を聞きたい?'], ['訓練場へ連れて行って', '遊び方', '武器のこと', 'SPと成長', 'お供', 'チュートリアル', 'なんでもない']);
     if (c === 0) { await this.ui.dialog('案内人ミルラ', ['いいよ。ランタンについてきて。']); this.enterTraining(); return; }
@@ -159,7 +159,9 @@ export class Game {
     return this.ep = makePlan({ R, fl: kind === 'endless' ? Math.max(1, pool[0]?.floor || 1) : fl, kind, biome: B.id, seed: seed ^ Math.imul(fl, 2654435761), base, pool, far, cnt, mobile: Platform.mobile, best: Math.max(Save.d.bestFloor || 0, fl) }); }
   epF = 0; ep: any = null;
   edef(id: string) { return resolve(this.RS, id); }
-  async playIntro() { this.paused = true; const am = Amb.cur; Amb.stop(); await playIntro(this); if (am) Amb.play(am); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play('lobby'); }
+  async playIntro() { this.paused = true; const am = Amb.cur; Amb.stop(); await playIntro(this); if (am) Amb.play(am); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play(this.mode === 'train' ? 'hall' : 'lobby'); }
+  // その場所の曲: 地下と果てなき塔には専用の曲、塔は層の景色ごと
+  songHere() { return this.run.kind === 'basement' ? 'under' : this.run.kind === 'endless' ? 'endless' : this.biomeOf(this.run.floor).bgm || 'dungeon'; }
   async chooseWeapon() { const w = await this.ui.weaponSelect(ownedWeapons(Save.d.weapons).map(x => x.id), Save.d.weapon, id => this.W.hero.ensureWeapon(id)); if (!w) return false; await this.W.hero.setWeapon(w); return true; }
   async enterTower(kind: 'tower' | 'basement' | 'endless' = 'tower') {
     const pid = roll(); const p: PetDef | null = PETS.find(x => x.id === pid) || null; Party.run = p ? [p.id] : []; Save.d.runs++; Save.d.firstClear = true; Save.write();
@@ -204,8 +206,8 @@ export class Game {
     const tl = this.run.kind === 'basement' ? `地下${fl}層` : this.run.kind === 'endless' ? `果てなき${fl}層` : roof ? '屋上' : `第${fl}層`;
     this.ui.setFloor(tl, `${roof ? '天つ風の頂' : B.name}　・　${big ? '主の間' : `部屋 ${this.run.room + 1} / ${this.run.rooms - 1}`}`); this.ui.setBoss(null);
     Amb.play(roof ? 'forest' : ambOf(B.id));
-    Bgm.play(big ? (roof ? 'rest' : fl === 100 || (this.run.kind === 'basement' && fl === 100) ? 'final' : this.run.kind === 'basement' ? 'boss2' : fl >= 80 ? 'boss3' : 'boss') : (B.bgm || 'dungeon'));
-    if (this.resumeData) { const D = this.resumeData; this.resumeData = null; if (big && roof && D.enemies.some((e: any) => e.rest)) { this.restingHero(); const r = this.W.enemies[this.W.enemies.length - 1]; const s = D.enemies[0]; if (r && s) r.hp = s.hp; } else { this.applyResume(D); if (big && roof) this.duelCam(this.W.enemies.find(e => e.d.id === 'roof')); } return; }
+    Bgm.play(big ? (roof ? 'summit' : fl === 100 ? 'final' : this.run.kind === 'basement' ? 'boss2' : fl >= 80 ? 'boss3' : 'boss') : this.songHere());
+    if (this.resumeData) { const D = this.resumeData; this.resumeData = null; if (big && roof && D.enemies.some((e: any) => e.rest)) { this.restingHero(); const r = this.W.enemies[this.W.enemies.length - 1]; const s = D.enemies[0]; if (r && s) r.hp = s.hp; } else { this.applyResume(D); if (big && roof) Bgm.play('duel'); if (big && roof) this.duelCam(this.W.enemies.find(e => e.d.id === 'roof')); } return; }
     if (big && roof) { this.restingHero(); return; }
     if (big) { this.W.after(.9, () => this.spawnGuard(guardId!)); return; }
     if (this.run.room > 0 && Math.random() < .3) { this.makeTrial(R); return; }
@@ -218,7 +220,7 @@ export class Game {
       await this.ui.dialog('元英雄 アステル', ['名前なんて、もう誰も呼ばないよ。', 'さあ、最後に少しだけ付き合ってくれ。きみの剣が、退屈を斬れるかどうか。']);
       e.rise = 0; await new Promise(r => setTimeout(r, 1900)); this.fx.shock(e.x, e.z, 2.4, 0xe8e0d0); Sfx.play('slam'); this.R.shake = .15;
       this.duelCam(e);
-      e.seat = 0; e.rise = -1; e.state = 'chase'; e.t = 0; e.gcd = 1.2; this.ui.banner('元英雄 アステル', '頂で待っていた人'); Bgm.play('final'); } }); }
+      e.seat = 0; e.rise = -1; e.state = 'chase'; e.t = 0; e.gcd = 1.2; this.ui.banner('元英雄 アステル', '頂で待っていた人'); Bgm.play('duel'); } }); }
   summonDefOf(base: string) { const B = this.biomeOf(this.run.floor); const E = this.RS.enemies; const hit = Object.values(E).filter((e: any) => e.base === base && !e.boss && !!e.basement === (this.run.kind === 'basement')) as any[]; return hit.find(e => e.id.startsWith(B.id)) || hit[0] || null; }
   waveIdx = 0; waveLeft = 0;
   // 陣形をつくって出現させる
@@ -287,7 +289,7 @@ export class Game {
     if (roof) { this.ui.quiet(); await new Promise(r => setTimeout(r, 2600)); if (this.R.focus) this.R.focus.tk = 0; H.inv = 0; }
     else { this.ui.defeat(e.d.name, big); await new Promise(r => setTimeout(r, big ? 2200 : 1600)); } if (gone()) return;
     if (this.R.focus) this.R.focus.tk = 0; H.inv = 0;
-    Bgm.play(roof ? 'rest' : this.biomeOf(fl).bgm || 'dungeon');
+    Bgm.play(roof ? 'summit' : this.songHere());
     H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .35)); const bonus = Math.round(5 + fl * .5); this.gainXp(bonus, 0);
     const lines = [roof ? `${e.d.name}は、静かに目を閉じた。` : `${e.d.name}を倒した！`, `経験 +${bonus}・体力が回復した`];
     if (this.run.kind === 'tower') { const nw = NEW_WEAPONS.find(w => w.floor === fl && !Save.d.weapons.includes(w.id)); if (nw) { Save.d.weapons.push(nw.id); lines.push(`新しい武器「${nw.name}」を手に入れた！ 塔に入るときに選べる。`); }

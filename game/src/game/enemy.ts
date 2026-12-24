@@ -22,13 +22,15 @@ type Tele = { m: THREE.Mesh; mat: THREE.ShaderMaterial; x: number; z: number; sh
 const ST_NAME: Record<string, string> = { burn: '火傷', poison: '毒', bleed: '出血', slow: '鈍足', root: '拘束', shock: '感電', curse: '呪い', silence: '封印', freeze: '凍結' };
 export { ST_NAME };
 
+// 全ての敵(主・お供・地下・果てなき塔も)の体力と攻撃を、少しだけ底上げする
+const FOE_UP = 1.07;
 export class Enemy {
   a: Actor; hp: number; max: number; shield = 0; seat = 0; rise = -1; state: 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest' = 'spawn'; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
   hb: THREE.Mesh; hbBg: THREE.Mesh; boss: boolean; flyY = 0; cds = new Map<string, number>(); gcd = .8; mv: Move | null = null; teles: Tele[] = []; tx = 0; tz = 0; ang = 0; phase = 0; slowT = 0; rootT = 0;
   atkMul: number; spdMul = 1; leapFrom = [0, 0]; leapT = 0; summoned = 0; parentSummon: Enemy | null = null; lastHitT = 0; hx0 = NaN; hz0 = NaN; stunRes = 0; d: EDef;
   constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
     this.d = d; this.x = x; this.z = z; this.boss = !!d.boss || d.ai === 'boss'; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2; const em = W.endless ? kf(W.endless * 1.4) / kf(d.floor || 1) : 1; const am = W.endless ? (5 + .55 * W.endless * 1.4) / (5 + .55 * (d.floor || 1)) : 1;
-    this.max = this.hp = Math.round(d.hp * em); this.atkMul = (d.atk || 8) / 8 * am;
+    const up = d.atk ? FOE_UP : 1; this.max = this.hp = Math.round(d.hp * em * up); this.atkMul = (d.atk || 8) / 8 * am * up;
     const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.dummy;
     const anims = sh.rects ? heroAnimsFor(sh, d.sheet === '@exhero' ? 'exhero' : 'sword') : undefined;
     this.a = new Actor(sh, W.R.scene, d.scale || .82, anims); this.a.play('idle'); this.a.mat.uniforms.uEmerge.value = 0;

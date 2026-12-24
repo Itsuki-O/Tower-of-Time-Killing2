@@ -8,6 +8,7 @@ A=lambda *a:np.array(a,float)
 FUR,SCALE,ROCK,PLATE,CLOTH,BARK,WART,FEATH,NOISE,CRACK,RIB=1,2,3,4,5,6,7,8,9,10,11
 SPOTS,STRIPE,DOTS,VEIN,FLECK,VSTR,CHECK,GRAD,LINES=1,2,3,4,5,6,7,8,9
 pi=math.pi;sin=math.sin;cos=math.cos
+INTO=[False]
 def rx(a):c,s=cos(a),sin(a);return np.array([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(a):c,s=cos(a),sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(a):c,s=cos(a),sin(a);return np.array([[c,-s,0],[s,c,0],[0,0,1]])
@@ -71,6 +72,7 @@ def bounds(P,yaw,elev):
 EDGE=[.8]
 def render(s,yaw=pi/4,elev=.38,sc=1.5,tones=9):
   P,M=s.arr();x0,x1,y0,y1=bounds(P,yaw,elev);W=int((x1-x0)*sc)+6;H=int((y1-y0)*sc)+6;ox=-x0*sc+3;oy=y1*sc+3
+  if INTO[0]:ox=float(np.ceil(ox));oy=float(np.ceil(oy));W+=1;H+=1  # コマごとに点の格子がずれないよう、基準を整数にそろえる
   out=np.zeros((H,W,4),np.uint8);P=np.ascontiguousarray(P);M=np.ascontiguousarray(M)
   L.setedge(EDGE[0]);px=getattr(s,'px',None)
   if getattr(s,'face',None):b,w,h,u,v_,pp,m,r=s.face;L.setface(b,w,h,u,v_,pp,m.ctypes.data_as(fp),r)

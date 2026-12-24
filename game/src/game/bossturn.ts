@@ -13,6 +13,7 @@ import { Build } from './build';
 import { rmObj } from '../engine/dispose';
 import { BossIntro } from './bossintro';
 import { FieldUlt, ultFor } from './fieldult';
+import { ROOF } from './roofult';
 
 type Pat = 'meteor' | 'rings' | 'cross' | 'lanes' | 'checker' | 'safe' | 'spiral' | 'ringshot' | 'wave' | 'chain' | 'half';
 const ALL: Pat[] = ['meteor', 'rings', 'cross', 'lanes', 'checker', 'safe', 'spiral', 'ringshot', 'wave', 'chain', 'half'];
@@ -21,11 +22,14 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 interface Haz { t: number; warn: number; m: THREE.Mesh; mat: THREE.ShaderMaterial; test: (x: number, z: number) => boolean; fx: () => void; soft: boolean }
 
 export class BossTurn {
-  ult: FieldUlt | null = null; misc: THREE.Object3D[] = []; on = false; e: Enemy | null = null; t = 0; hits = 0; seq: Pat[] = []; seg = -1; emit = 0; ang = 0; haz: Haz[] = []; lk: Look = { o: 'rock', f: 'rock', k: '', h: .5, h2: .5, h3: .5, w: '' };
+  dur = DUR; ult: FieldUlt | null = null; misc: THREE.Object3D[] = []; on = false; e: Enemy | null = null; t = 0; hits = 0; seq: Pat[] = []; seg = -1; emit = 0; ang = 0; haz: Haz[] = []; lk: Look = { o: 'rock', f: 'rock', k: '', h: .5, h2: .5, h3: .5, w: '' };
   ban: HTMLElement | null = null; banT = 0; auraT = 0;
   constructor(public W: World) { }
   get col() { return this.e ? (this.e.d.col || 0xff4a5a) : 0xff4a5a; }
-  dmg(k: number) { const e = this.e!; return Math.max(4, (e.d.atk || 10) * k * ((e as any).atkMul || 1)); }
+  // 予告の色。元英雄は床が夜色になるので、見落とさない赤にする
+  get tcol() { return this.dur !== DUR ? new THREE.Color(1, .16, .16) : new THREE.Color(this.col).lerp(new THREE.Color(1, .25, .15), .5); }
+  // 元英雄の必殺は手数が多いので、1回で倒れきらないようにする(3〜4回当たると倒れる重さ)
+  dmg(k: number) { const e = this.e!; const v = Math.max(4, (e.d.atk || 10) * k * ((e as any).atkMul || 1)); return this.dur !== DUR ? Math.min(v, this.W.hero.maxHp * .36 * k) : v; }
   hex(c: number) { return '#' + c.toString(16).padStart(6, '0'); }
   // ---- 表示 ----
   banner(big: string, sub: string, col: number, bar: boolean, hold: number) { if (!this.ban) { this.ban = document.createElement('div'); this.ban.className = 'dtban'; document.body.appendChild(this.ban); }
@@ -51,17 +55,17 @@ export class BossTurn {
     if (!this.on) { if (!inTower || !boss || (boss as any).quiet) return; const e = boss; const n = (e as any).dtN || 0; if (n >= 2 || e.gim?.active || e.gim?.invuln || W.hero.state === 'dead') return; if (e.hp / e.max <= [.66, .33][n]) this.start(e); return; }
     const e = this.e!; if (!e || e.state === 'dying' || !inTower) { this.end(true); return; }
     this.t += dt; e.state = 'rest'; (e as any).seatH = 0; e.vx = e.vz = 0; e.a.mat.uniforms.uFlash.value = .05 + .05 * Math.sin(W.time * 10); (e.a.mat.uniforms.uFlashCol.value as THREE.Color).set(this.col);
-    const bar = this.ban?.querySelector('.bar i') as HTMLElement | null; if (bar) bar.style.width = Math.max(0, 100 * (1 - this.t / DUR)) + '%';
-    if (this.t >= DUR) { this.end(false); return; }
+    const bar = this.ban?.querySelector('.bar i') as HTMLElement | null; if (bar) bar.style.width = Math.max(0, 100 * (1 - this.t / this.dur)) + '%';
+    if (this.t >= this.dur) { this.end(false); return; }
     // フィールド全体の必殺(主ごとに固有)。最後の3秒だけ、主の型をひとつ重ねる
-    this.ult?.update(dt); const h = this.t - 6; if (h >= 0 && (e as any).dtN > 1) { if (this.seg !== 2) { this.seg = 2; this.emit = 0; const H = W.hero; this.ang = Math.atan2(H.z - e.z, H.x - e.x); this.pattern(this.seq[0], true); } if (h > .45) this.pattern(this.seq[0], false, dt, h); }
+    this.ult?.update(dt); const h = this.t - 6; if (h >= 0 && (e as any).dtN > 1 && this.dur === DUR) { if (this.seg !== 2) { this.seg = 2; this.emit = 0; const H = W.hero; this.ang = Math.atan2(H.z - e.z, H.x - e.x); this.pattern(this.seq[0], true); } if (h > .45) this.pattern(this.seq[0], false, dt, h); }
     this.updHaz(dt); }
   start(e: Enemy) { const W = this.W; this.on = true; this.e = e; this.t = 0; this.hits = 0; this.seg = -1; (e as any).dtN = ((e as any).dtN || 0) + 1; (e as any).dturn = true; e.clearTeles(); W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     const k = hash(e.d.id + 'sig'); const pool = ALL.slice(); this.seq = []; let h = k; for (let i = 0; i < 3; i++) { this.seq.push(pool.splice(h % pool.length, 1)[0]); h = Math.floor(h / 7) + 13 * i; }
     if ((e as any).dtN > 1) this.seq.reverse();
-    const n = (e as any).dtN; const U = ultFor(e, n); const fk = (window as any).__forceUlt; if (fk) U.kind = fk; this.lk = this.lookOf(e); this.ult = new FieldUlt(this, e, U, n > 1 ? 1 : 0); this.ult.start(); this.lk = this.ult.L;
+    const n = (e as any).dtN; const U = ultFor(e, n); const fk = (window as any).__forceUlt; if (fk) U.kind = fk; const own = U.kind === 'heroA' || U.kind === 'heroB' ? ROOF[U.kind] : null; this.dur = own ? own.dur : DUR; this.lk = this.lookOf(e); this.ult = new FieldUlt(this, e, U, n > 1 ? 1 : 0); this.ult.start(); this.lk = this.ult.L;
     W.R.shake = .6; Sfx.play('boss');
-    const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${U.text}<span class="q">(約${DUR}秒しのげば隙)</span>`, this.col, true, 99); }
+    const nm = own ? own.text : (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${U.text}<span class="q">(約${Math.round(this.dur)}秒しのげば隙)</span>`, this.col, true, 99); }
   end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; for (const z of this.haz) { z.m.parent?.remove(z.m); z.mat.dispose(); } this.haz = []; for (const m of this.misc) rmObj(m); this.misc = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }
     const perfect = this.hits === 0; e.state = 'stun'; (e as any).breakT = perfect ? 4 : 2; if ((e as any).dtN >= 2) { (e as any).rage = true; (e as any).atkMul = ((e as any).atkMul || 1) * 1.12; }
@@ -71,7 +75,7 @@ export class BossTurn {
   lookOf(e: Enemy): Look { const p = ultFor(e, 1); return { o: p.o, f: p.f, k: e.d.id, h: SO.hs(e.d.id, 1), h2: SO.hs(e.d.id, 2), h3: SO.hs(e.d.id, 3), w: '' }; }
   onHeroHurt() { if (this.on) this.hits++; }
   // ---- 予告つきの床の危険 ----
-  addHaz(shape: number, w: number, h: number, x: number, z: number, rot: number, warn: number, test: (x: number, z: number) => boolean, fx: () => void, inner = .6, soft = false) { const { m, mat } = teleMesh(shape, w, h, new THREE.Color(this.col).lerp(new THREE.Color(1, .25, .15), .5), { inner }); m.position.x = x; m.position.z = z; m.rotation.z = rot; this.W.R.scene.add(m); this.haz.push({ t: 0, warn, m, mat, test, fx, soft }); }
+  addHaz(shape: number, w: number, h: number, x: number, z: number, rot: number, warn: number, test: (x: number, z: number) => boolean, fx: () => void, inner = .6, soft = false) { const { m, mat } = teleMesh(shape, w, h, this.tcol, { inner }); m.position.x = x; m.position.z = z; m.rotation.z = rot; this.W.R.scene.add(m); this.haz.push({ t: 0, warn, m, mat, test, fx, soft }); }
   updHaz(dt: number) { const W = this.W, H = W.hero; for (let i = this.haz.length - 1; i >= 0; i--) { const z = this.haz[i]; if (!z) continue; z.t += dt; z.mat.uniforms.uT.value = z.t; z.mat.uniforms.uP.value = Math.min(1, z.t / z.warn);
       if (z.t >= z.warn) { this.haz.splice(i, 1); z.m.parent?.remove(z.m); z.mat.dispose(); W.guard('haz', z.fx); W.R.shake = Math.max(W.R.shake, .15); if (!z.soft && z.test(H.x, H.z)) H.hurt(this.dmg(1.1), z.m.position.x, z.m.position.z); } } }
   // fx を渡さないときは、主の必殺にちなんだ物が出る

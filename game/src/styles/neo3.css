@@ -39,3 +39,23 @@
 .intro.pv{background:none}.inpv #ui{visibility:hidden}.intro.pv .ild{position:absolute;left:50%;bottom:16%;width:120px;height:3px;margin-left:-60px;background:rgba(255,255,255,.14);overflow:hidden;z-index:4}.intro.pv .ild i{position:absolute;inset:0;width:40%;background:var(--gold);animation:ild 1.1s linear infinite}@keyframes ild{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 .nd>span{left:50%!important;width:max-content!important;max-width:116px;transform:translateX(-50%);padding:0 6px;background:rgba(8,10,18,.82);border-radius:2px;z-index:2}.nd>em{z-index:3}.nd:has(>em)>span{color:#ffb48a}
 .mobile .tut{max-height:calc(100vh - var(--st) - 66px);overflow:auto;touch-action:pan-y}
+
+/* ---- 会話の選択肢: 名前とせりふのすぐ上に積む。下を基準に伸びるので、多くても画面の上へはみ出さない。5つ以上は2列 ---- */
+.dialog .choices{position:static;right:auto;bottom:auto;max-width:none;min-width:0;width:min(440px,100%);align-self:flex-end;gap:8px;flex:0 1 auto;min-height:0;overflow:hidden auto;touch-action:pan-y;margin-bottom:14px}
+.dialog .box{left:var(--bx,calc(max(3vw,var(--sl)) + min(31vw,430px) - 6px))}
+.dialog.pick .box{top:auto;display:flex;flex-direction:column;align-items:flex-start;max-height:calc(100vh - var(--st) - var(--sb) - 30px);max-height:calc(100dvh - var(--st) - var(--sb) - 30px)}
+.dialog.pick .who,.dialog.pick .txt{flex:none}.dialog.pick .txt{min-height:3.7em}
+.dialog.many .choices{display:grid;grid-template-columns:1fr 1fr;width:min(720px,100%)}.dialog.many .choices:empty{display:none}.dialog.many .choices .btn:last-child:nth-child(odd){grid-column:1/3}
+.dialog.ask::before{inset:-100vh 0 0;background:linear-gradient(180deg,rgba(6,7,13,.42) 40%,rgba(6,7,13,.8) 72%,rgba(6,7,13,.95))}.dialog.ask .nx{display:none}
+@media (orientation:landscape) and (max-height:520px){.dialog .box{left:var(--bx,calc(var(--sl) + 28vw))}.dialog.solo .box{left:max(8vw,var(--sl));right:max(8vw,var(--sr))}.dialog.pick .box{bottom:calc(var(--sb) + 6px);max-height:calc(100vh - var(--st) - var(--sb) - 10px);max-height:calc(100dvh - var(--st) - var(--sb) - 10px)}.dialog.pick .txt{min-height:3.4em}.dialog .choices{gap:7px;margin-bottom:10px;width:min(400px,100%)}.dialog.many .choices{width:100%}}
+/* 会話やメニューの後ろに、体力や場所の名前を透かさない */
+body:has(>.dialog) .hud,body:has(.scr) .hud,body:has(.dialog) .hud,body:has(.pickm) .hud{opacity:0;transition:opacity .15s}
+/* 力の三択: 印と説明を札のまん中に置く */
+.pk .gl{margin-top:auto}.pk .tx{flex:0 1 auto;min-height:0;margin-bottom:auto}
+/* 武器選択: 技を試す丸は、横幅が足りなくても1段に収める */
+@media (max-height:520px){.wse .acts{flex-wrap:nowrap;gap:clamp(8px,1.4vw,16px)}.wse .acts button{flex:0 1 44px;width:auto;height:auto;aspect-ratio:1;min-width:0}}
+.pmn .mrow b{flex:none;white-space:nowrap}.pmn .mrow small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media (max-height:520px){.pmn .mrow{gap:12px;padding-left:28px;padding-right:4px}.pmn .mrow b{letter-spacing:.06em}}
+/* 小さいスマホ: 立ち絵を少し小さくして、左はしを切らさない。武器の説明は、後ろの人形に負けないように下地をしく */
+@media (orientation:landscape) and (max-height:520px) and (max-width:780px){.dialog .bst{height:70vh}}
+@media (max-height:520px){.wse .wi{position:relative;isolation:isolate}.wse .wi::before{content:"";position:absolute;inset:-6px -8px -6px -22px;z-index:-1;background:linear-gradient(90deg,transparent,rgba(8,9,24,.72) 16%)}}
+body:has(.pickm) .touch,body:has(.ask2) .touch{visibility:hidden}

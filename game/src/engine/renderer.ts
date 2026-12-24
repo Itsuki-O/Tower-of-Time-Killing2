@@ -80,7 +80,8 @@ export class Renderer {
   // 使い終わった描画プログラムを捨てさせない: 捨てると、次に同じ技が出た瞬間に作り直しでカクつく
   busyT = 90; wake(n = 40) { this.busyT = Math.max(this.busyT, n); }
   pinT = 0; pin() { const P = this.r.info.programs as any[] | null; if (P) for (const p of P) if (!p.__pin) { p.__pin = 1; p.usedTimes++; } }
-  render() { this.adapt(); if (++this.pinT % 20 === 0) this.pin(); /* 影は、動くものがあるときだけこまめに描き直す */ if (this.busyT > 0 ? this.pinT % (Platform.mobile ? 3 : 2) === 0 : this.pinT % 24 === 0) this.r.shadowMap.needsUpdate = true; this.busyT--; (this.hd.uniforms.uTime.value as number) += .016; const S = this.alt?.scene || this.scene, C = this.alt?.cam || this.cam; this.pass.scene = S; this.pass.camera = C; if (this.nopost) this.r.render(S, C); else this.comp.render(); }
+  lastS: any = null;
+  render() { this.adapt(); if (++this.pinT % 20 === 0) this.pin(); /* 影は、動くものがあるときだけこまめに描き直す */ if (this.busyT > 0 ? this.pinT % (Platform.mobile ? 3 : 2) === 0 : this.pinT % 24 === 0) this.r.shadowMap.needsUpdate = true; this.busyT--; (this.hd.uniforms.uTime.value as number) += .016; /* 場面が替わった最初のコマは必ず影を描く(影の絵がまだ無いと、地面が一瞬抜けて見える) */ const S = this.alt?.scene || this.scene; if (S !== this.lastS) { this.lastS = S; this.r.shadowMap.needsUpdate = true; } const C = this.alt?.cam || this.cam; this.pass.scene = S; this.pass.camera = C; if (this.nopost) this.r.render(S, C); else this.comp.render(); }
   // ワールド座標→画面座標(ダメージ数字など)
   toScreen(v: THREE.Vector3) { const p = v.clone().project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, vis: p.z < 1 }; }
 }

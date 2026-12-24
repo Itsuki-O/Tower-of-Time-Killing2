@@ -80,3 +80,5 @@ h1,h2,h3,h4,h5,p{margin:0;font-weight:400}small{font-size:.8em;color:var(--sub)}
 @media (orientation:landscape) and (max-height:520px){.title .jp{font-size:min(6.4vw,13.5vh);white-space:nowrap}.title .en{display:block;margin-top:0}.title .logo{top:12vh}}
 @media (orientation:portrait){.title .jp{font-size:14.5vw;max-width:none}.title .jp i{display:block}.bossintro .ti b{font-size:min(34px,calc(80vw/var(--n)))!important;white-space:nowrap!important;letter-spacing:.02em}}
 .title .jp .two{display:inline-block;line-height:.9}@media (min-aspect-ratio:1/1){.title .jp{white-space:nowrap;max-width:none}}
+
+.title .en{text-shadow:0 1px 0 #1a0f26,0 0 6px #1a0f26,0 0 10px rgba(20,8,32,.9)}

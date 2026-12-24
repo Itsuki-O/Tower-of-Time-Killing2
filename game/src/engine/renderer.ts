@@ -40,14 +40,17 @@ export class Renderer {
   // 別の舞台(星脈の回路の中央など)を代わりに映す
   pass!: RenderPass; alt: { scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
   resize() { this.busyT = 90; const w = innerWidth, h = innerHeight; this.r.setSize(w, h, false); if (this.fixed) { const b = this.fixed.box; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.fitRoom(b[0], b[1], b[2], b[3], b[4]); } this.comp.setSize(w, h); if (this.hd) (this.hd.uniforms.uRes.value as THREE.Vector2).set(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-  fixed: { x: number; z: number; zoom: number; box: number[] } | null = null;
+  fixed: { x: number; z: number; zoom: number; box: number[]; pan?: boolean } | null = null;
   // 部屋全体が収まる固定カメラ(床の四隅と奥の壁の上端が画面に入る距離を探す)
-  fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
+  fitRoom(x0: number, x1: number, z0: number, z1: number, wallH = 4) {
+    // 縦向きの画面では部屋全体を入れると小さすぎるので、主人公を追う(幅およそ12mが見える)
+    if (innerWidth / innerHeight < .85) { const cz = (z0 + z1) / 2 + 1.2; const hw = Math.tan(this.cam.fov * Math.PI / 360) * (innerWidth / innerHeight); const zoom = 6.1 / hw / this.camOff.length(); this.fixed = { x: (x0 + x1) / 2, z: cz, zoom, box: [x0, x1, z0, z1, wallH], pan: true }; this.zoom = zoom; return; }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 + 1.2; let zoom = .6; const pts = [[x0, 0, z1 + .6], [x1, 0, z1 + .6], [x0, wallH * .55, z0], [x1, wallH * .55, z0], [cx, wallH * .8, z0]];
     for (let i = 0; i < 80; i++) { this.camTarget.set(cx, 0, cz); const o = this.camOff.clone().multiplyScalar(zoom); this.cam.position.set(cx + o.x, o.y, cz + o.z); this.cam.lookAt(cx, .6, cz - 2.6); this.cam.updateMatrixWorld(); let ok = true; for (const p of pts) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.cam); if (Math.abs(v.x) > .97 || v.y > .9 || v.y < -.93) { ok = false; break; } } if (ok) break; zoom += .02; }
     this.fixed = { x: cx, z: cz, zoom, box: [x0, x1, z0, z1, wallH] }; this.zoom = zoom; this.camTarget.set(cx, 0, cz); }
   focus: { x: number; z: number; zoom: number; k: number; tk: number } | null = null;
   follow(x: number, z: number, dt: number, snap = false) {
-    if (this.fixed) { x = this.fixed.x; z = this.fixed.z; this.zoom = this.fixed.zoom; snap = true; }
+    if (this.fixed?.pan) { const b = this.fixed.box; const m = Math.min(5.2, (b[1] - b[0]) / 2); x = Math.max(b[0] + m, Math.min(b[1] - m, x)); z = Math.max(b[2] + 7.4, Math.min(b[3] - 1, z)) + 1.7; this.zoom = this.fixed.zoom; } else if (this.fixed) { x = this.fixed.x; z = this.fixed.z; this.zoom = this.fixed.zoom; snap = true; }
     if (this.focus) { const F = this.focus; F.k += (F.tk - F.k) * Math.min(1, dt * 2.5); x += (F.x - x) * F.k; z += (F.z + 1.5 - z) * F.k; this.zoom += (F.zoom - this.zoom) * F.k; if (F.tk === 0 && F.k < .01) this.focus = null; }
     const k = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.camTarget.x += (x - this.camTarget.x) * k; this.camTarget.z += (z - this.camTarget.z) * k;

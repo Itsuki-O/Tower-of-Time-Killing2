@@ -11,6 +11,7 @@ import { teleMesh } from '../engine/tele';
 import { areaHit, ringWall } from './foefx';
 import { Build } from './build';
 import { rmObj } from '../engine/dispose';
+import { BossIntro } from './bossintro';
 import { FieldUlt, ultFor } from './fieldult';
 
 type Pat = 'meteor' | 'rings' | 'cross' | 'lanes' | 'checker' | 'safe' | 'spiral' | 'ringshot' | 'wave' | 'chain' | 'half';
@@ -30,20 +31,17 @@ export class BossTurn {
   banner(big: string, sub: string, col: number, bar: boolean, hold: number) { if (!this.ban) { this.ban = document.createElement('div'); this.ban.className = 'dtban'; document.body.appendChild(this.ban); }
     this.ban.style.setProperty('--c', this.hex(col)); this.ban.innerHTML = `<div class="b">${big}</div><div class="s">${sub}</div>${bar ? '<div class="bar"><i></i></div>' : ''}`; this.ban.classList.remove('on'); void this.ban.offsetWidth; this.ban.classList.add('on'); this.banT = hold; }
   // 部屋を移るとき: 必殺の途中でも全部片づける
-  reset() { if (this.on) { const e = this.e; this.end(true); if (e) (e as any).dturn = false; } this.on = false; this.e = null; this.clearAura(); this.ban?.classList.remove('on'); this.banT = 0; document.querySelectorAll('.bossintro').forEach(x => x.remove()); }
+  reset() { if (this.show) { this.show.finish(); this.show.el.remove(); this.show = null; } if (this.on) { const e = this.e; this.end(true); if (e) (e as any).dturn = false; } this.on = false; this.e = null; this.clearAura(); this.ban?.classList.remove('on'); this.banT = 0; document.querySelectorAll('.bossintro').forEach(x => x.remove()); }
   // ---- 主の登場 ----
-  intro(e: Enemy, title: string) { const W = this.W, R = W.R as any, H = W.hero; const sig = e.d.sig || '';
-    R.focus = { x: e.x, z: e.z, zoom: (R.fixed?.zoom || 1) * .58, k: 0, tk: 1 }; H.lock = true; W.freezeT = 1.6;
-    const el = document.createElement('div'); el.className = 'bossintro'; el.style.setProperty('--c', this.hex(e.d.col || 0xff6a5a)); el.innerHTML = `<i class="lb t"></i><i class="lb b"></i><div class="ti"><small>${title}</small><b>${e.d.name}</b>${sig ? `<em>必殺 ―【${sig}】</em>` : ''}</div>`; document.body.appendChild(el);
-    this.W.after(.45, () => { Sfx.play('phase'); W.R.shake = .9; W.fx.shock(e.x, e.z, 5, e.d.col || 0xff6a5a); BG.heave(e.x, e.z, 4.5, .9); this.lk = this.lookOf(e); SO.ring(this.lk, e.x, e.z, 3.4, 9, .9); });
-    this.W.after(1.7, () => { if (R.focus) R.focus.tk = 0; H.lock = false; el.classList.add('out'); setTimeout(() => el.remove(), 500); }); }
+  show: BossIntro | null = null;
+  intro(e: Enemy, title: string) { this.show?.finish(); this.lk = this.lookOf(e); if ((window as any).__noIntro) return; try { this.show = new BossIntro(this.W, e, title, this.lk); } catch (er) { console.error(er); this.W.hero.lock = false; document.body.classList.remove('cine'); } }
   // ---- 足もとの気配(主のあいだずっと): 重みを出す濃い影と、ときどき舞う砂ぼこり ----
   shadeM: THREE.Mesh | null = null;
   aura(e: Enemy, dt: number) { if (!this.shadeM) this.shadeM = SO.shade(e.x, e.z, 1); const m = this.shadeM; const rage = (e as any).rage; const br = (e as any).breakT > 0; const s = (e.d.r || 1) * 3.6; m.scale.set(s, s * .62, 1); m.position.set(e.x, .032, e.z + .1); (m.material as THREE.MeshBasicMaterial).opacity = .55 * Math.max(.25, 1 - e.h * .16);
     this.auraT -= dt; if (this.auraT <= 0) { this.auraT = rage ? .12 : .4; const a = Math.random() * 6.28, r = (e.d.r || 1) * 1.1; SO.trail(rage ? 'lava' : 'rock', e.x + Math.cos(a) * r, e.z + Math.sin(a) * r * .6, 1.2); } if (br && Math.random() < dt * 5) SO.bits(e.x + (Math.random() - .5), e.h + 2.4, e.z, 2, 'light', .22, 1.2, 'star', .7); }
   clearAura() { if (this.shadeM) { const m = this.shadeM; m.parent?.remove(m); (m.material as THREE.Material).dispose(); this.shadeM = null; } }
   // ---- 毎フレーム ----
-  tick(dt: number, inTower: boolean) { const W = this.W;
+  tick(dt: number, inTower: boolean) { const W = this.W; if (this.show) { try { this.show.tick(dt); } catch (er) { console.error(er); this.show.finish(); } if (this.show.done) this.show = null; else return; }
     if (this.banT > 0) { this.banT -= dt; if (this.banT <= 0) this.ban?.classList.remove('on'); }
     const boss = W.enemies.find(e => e.boss && e.state !== 'dying' && e.state !== 'spawn' && e.d.id !== 'dummy') || null;
     if (boss && inTower) this.aura(boss, dt); else this.clearAura();

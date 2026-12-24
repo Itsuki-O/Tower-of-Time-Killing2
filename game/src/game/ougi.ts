@@ -11,7 +11,7 @@ type Kind = 'rain' | 'giant' | 'cut' | 'split' | 'storm' | 'clones' | 'pierce' |
 type Spec = [Kind, string?, Fam?, number?]; // 仕掛け・物・系統・変化の番号
 export const OUGI: Record<string, Spec> = {
   千影斬: ['clones', 'sword', 'blade', 1], 返し鏡: ['cage', 'crystal', 'ice', 1], 天断: ['cut', 'sword', 'blade', 0], 万剣: ['rain', 'sword', 'blade', 0], 双月: ['cut', 'moon', 'light', 2],
-  首刈り幻舞: ['clones', 'kunai', 'petal', 2], 千毒の宴: ['pillars', 'drop', 'toxic', 0], 影千人: ['army', 'doll', 'shadow', 0], 血染めの舞: ['orbit', 'claw', 'lava', 1], 刃の嵐: ['volley', 'kunai', 'blade', 0],
+  首刈り幻舞: ['clones', 'kunai', 'petal', 2], 千毒の宴: ['pillars', 'drop', 'toxic', 0], 影千人: ['army', 'doll', 'shadow', 0], 血染めの舞: ['orbit', 'claw', 'blood', 1], 刃の嵐: ['volley', 'kunai', 'blade', 0],
   穿天: ['pierce', 'spear', 'blade', 1], 神槍投擲: ['giant', 'lance', 'light', 0], 竜巻薙ぎ: ['storm', 'spear', 'wind', 1], 三叉の裁き: ['pierce', 'trident', 'water', 3], 千槍飛来: ['rain', 'spear', 'blade', 1],
   流星群: ['rain', 'boulder', 'lava', 2], 天穿つ一矢: ['pierce', 'arrow', 'wind', 1], 蜘蛛の檻: ['cage', 'thornvine', 'blade', 0], 万弦: ['volley', 'arrow', 'wind', 1], 矢の軍勢: ['army', 'arrow', 'wind', 1],
   要塞展開: ['shells', 'turret', 'blade', 0], 群体総攻撃: ['swarm', 'drone', 'blade', 0], 連鎖大爆破: ['shells', 'bomb', 'lava', 1], 超兵器: ['pierce', 'rocket', 'lava', 1], 無人工場: ['army', 'robot', 'blade', 0],

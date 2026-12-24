@@ -29,7 +29,7 @@ function playSe(k: string, g = 1, pan = 0, dest: AudioNode = seBus) { const d = 
 function duck(k: number, sec: number) { if (!ctx) return; const t = ctx.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, .04); g.setTargetAtTime(1, t + sec, .35); }
 const DUCK: Record<string, [number, number]> = { ougi: [.5, 1.1], boss: [.55, 1], bossdown: [.35, 2.6], clear: [.25, 1.9], dead: [.15, 4.2], reveal: [.4, 1.6], phase: [.5, 1.1] };
 export const Sfx = {
-  play(k: string, g = 1, pan = 0) { if (failed) { Old.Sfx.play(k); return; } if (!ctx) return; try { playSe(k, g, pan); const q = DUCK[k]; if (q) duck(q[0], q[1]); } catch { } },
+  mute: false, play(k: string, g = 1, pan = 0) { if (this.mute) return; if (failed) { Old.Sfx.play(k); return; } if (!ctx) return; try { playSe(k, g, pan); const q = DUCK[k]; if (q) duck(q[0], q[1]); } catch { } },
   unlock() { init(); ctx!.resume(); vol(); group('core').then(() => { if (failed) { Old.Sfx.unlock(); if (Bgm.cur) Old.Bgm.play(Bgm.cur); } else { group('jingle'); group('amb').then(() => Amb.retry()); } }); Bgm.resume(); }, vol,
   // 最初の操作の前にできる準備
   preload() { loadTab(); group('core'); get('bgm_title.mp3').catch(() => { }); }, ready: () => !!buf.core, group,
@@ -39,6 +39,9 @@ export const Sfx = {
 export const songOf = (n: string) => n;
 export const Bgm = { cur: '', src: null as AudioBufferSourceNode | null, g: null as GainNode | null, on: '', tok: 0,
   play(name: string) { if (this.cur === name) return; this.cur = name; if (failed) { Old.Bgm.play(name); return; } if (ctx) this.start(); },
+  // 先に読んでおく・本当に鳴りはじめるまで待つ(映像と合わせるため)
+  async ready(n: string) { try { await loadTab(); await dec(`bgm_${n}.mp3`); } catch { } },
+  async started(n: string, max = 1500) { const t = performance.now(); while (this.on !== n && performance.now() - t < max && ctx && !failed) await new Promise(r => setTimeout(r, 8)); },
   resume() { if (this.cur && ctx && this.on !== this.cur && !failed) this.start(); },
   fade(sec: number) { const g = this.g, s = this.src; this.g = null; this.src = null; this.on = ''; if (!g || !ctx) return; const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + sec); try { s!.stop(t + sec + .05); } catch { } s!.onended = () => { s!.disconnect(); s!.buffer = null; g.disconnect(); }; },
   stop() { this.cur = ''; this.tok++; if (failed) Old.Bgm.stop(); this.fade(.8); },
@@ -54,7 +57,7 @@ export const Amb = { cur: '', src: null as AudioBufferSourceNode | null, g: null
 const WS: Record<string, [string, string]> = { sword: ['sw_blade', 'hit_blade'], dagger: ['sw_light', 'hit_pierce'], hero: ['sw_blade', 'hit_blade'], spear: ['sw_spear', 'hit_pierce'], scythe: ['sw_scythe', 'hit_blade'], axe: ['sw_axe', 'hit_blunt'], hammer: ['sw_heavy', 'hit_blunt'], gunlance: ['sw_gun', 'hit_blunt'], shield: ['sw_shield', 'hit_blunt'], fist: ['sw_fist', 'hit_blunt'], bow: ['sw_bow', 'hit_pierce'], boomerang: ['sw_boomerang', 'hit_blunt'], fan: ['sw_fan', 'hit_blade'], brush: ['sw_brush', 'hit_magic'], whip: ['sw_whip', 'hit_pierce'], kusari: ['sw_chain', 'hit_blade'], staff: ['sw_magic', 'hit_magic'], tome: ['sw_tome', 'hit_magic'], harp: ['sw_harp', 'hit_magic'], umbrella: ['sw_umbrella', 'hit_pierce'], gadget: ['sw_gadget', 'hit_blunt'] };
 export const wsnd = (w: string) => WS[w] || ['swing', 'hit'];
 // 技の素材ごとの音: 炎なら燃えあがる音、氷なら砕ける音…
-const FS: Record<string, string> = { lava: 'el_fire', ice: 'el_ice', bolt: 'el_thunder', toxic: 'el_poison', shadow: 'el_dark', thorn: 'el_plant', rock: 'el_rock', rune: 'el_soul', blade: 'slash', ink: 'el_ink', petal: 'el_plant', wind: 'el_wind', water: 'el_water', light: 'el_light' };
+const FS: Record<string, string> = { lava: 'el_fire', ice: 'el_ice', bolt: 'el_thunder', toxic: 'el_poison', shadow: 'el_dark', thorn: 'el_plant', rock: 'el_rock', rune: 'el_soul', blade: 'slash', ink: 'el_ink', petal: 'el_plant', wind: 'el_wind', water: 'el_water', light: 'el_light', blood: 'el_poison' };
 const OS: Record<string, string> = { note: 'el_music', harp: 'el_music', gear: 'el_gear', key: 'el_gear', hammer: 'el_metal', anchor: 'el_metal', shield: 'el_metal', bell: 'el_metal', soul: 'el_soul', hand: 'el_dark', page: 'sw_tome', book: 'sw_tome' };
 export const matSe = (L: { f: string; o?: string }) => (L.o && OS[L.o]) || FS[L.f] || 'skill';
 // 床の材質ごとの足音

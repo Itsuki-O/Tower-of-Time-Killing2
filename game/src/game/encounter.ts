@@ -1,0 +1,89 @@
+// 敵の編成づくり: 挑戦ごとに、階の題材・役割の噛み合い・強さの予算・最近出た敵の記録から編成を組み立てる
+// 敵の指定は文字列。「id」のほかに、別の階の強さに合わせる「@階」、精鋭の「~種類」を後ろにつけられる(保存と再開がそのまま効く)
+import { Save } from './save';
+export interface WaveMeta { form: string; gap: number; name: string; lead?: number }
+export interface Aug { w: number; when: 'half' | 'time' | 'lead' | 'fast'; t: number; ids: string[]; form: string; msg: string; done?: boolean }
+export interface RoomPlan { form: string; waves: string[][]; meta: WaveMeta[]; aug: Aug[]; name: string; rare?: string; sp?: number; types: number }
+export interface Plan { rooms: RoomPlan[]; guard: string | null; mood?: number }
+type E = any; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2, ka = (f: number) => 5 + .55 * f;
+// ---- 精鋭: 見分けのつく印と、戦い方の変わる一つの特徴 ----
+export const ELITE: Record<string, { n: string; hp: number; atk: number; spd: number; scale: number; col: number; orn: string; d: string }> = {
+  a: { n: '剛き', hp: 2.6, atk: 1.12, spd: .9, scale: 1.22, col: 0xffb040, orn: 'runes', d: '倒れにくく、ひるみにくい' }, b: { n: '疾き', hp: 1.7, atk: 1, spd: 1.35, scale: 1.1, col: 0x8affd0, orn: 'rings', d: '足が速く、技の間が短い' },
+  c: { n: '守りの', hp: 1.9, atk: .95, spd: 1, scale: 1.16, col: 0x8ac8ff, orn: 'halo', d: 'まわりの仲間を盾で守る' }, d: { n: '猛き', hp: 1.8, atk: 1.3, spd: 1.08, scale: 1.16, col: 0xff5a5a, orn: 'runes', d: '一撃が重い' }, g: { n: '黄金の', hp: 1.6, atk: 1, spd: 1.1, scale: 1.1, col: 0xffe27a, orn: 'crown', d: '倒すと多くのSPを落とす' } };
+const dc = new Map<string, E>();
+export function resolve(R: any, key: string): E { const b = R.enemies[key]; if (b) return b; let d = dc.get(key); if (d) return d; const m = /^(.*?)(?:~([a-z]))?(?:@(\d+))?$/.exec(key); const o = m && R.enemies[m[1]]; if (!o) return undefined; const f0 = o.floor || 1, f = m![3] ? +m![3] : f0, el = m![2] ? ELITE[m![2]] : null; const hk = kf(f) / kf(f0) * (el?.hp || 1), ak = ka(f) / ka(f0) * (el?.atk || 1);
+  d = { ...o, key, hp: Math.round(o.hp * hk), atk: o.atk * ak, moves: (o.moves || []).map((v: any) => el && m![2] === 'b' ? { ...v, cd: (v.cd || 3) * .72, rec: (v.rec ?? .5) * .8 } : v), floor: f, spd: o.spd * (el?.spd || 1), scale: (o.scale || .82) * (el?.scale || 1), kbRes: Math.min(.85, (o.kbRes || .1) + (el ? .35 : 0)) }; if (el) { d.elite = m![2]; d.name = el.n + o.name; d.orn = el.orn; d.col = el.col; d.sp = (o.sp || 2) * 3; d.tier = 2; if (m![2] === 'g') { d.hue = 44; d.sat = 1.5; d.bri = 1.15; d.hueMode = 'abs'; } } dc.set(key, d); return d; }
+// ---- 1体の手強さ(同じ階の中での体力と攻めの強さから) ----
+const cc = new Map<string, number>(); const ATK: Record<string, number> = { shot: 1.1, barrage: 1.5, beam: 1.3, lob: 1.1, aoe: 1.2, waves: 1.2, blink: 1.2, leap: 1.1, strikeRing: 1.2, spikeLine: 1.1, cross: 1.3, sweepWall: 1.5, pull: 1.1, wind: .8, place: .9, buff: .6 };
+export function cost(R: any, key: string, med: number): number { const id = key + '|' + Math.round(med); let c = cc.get(id); if (c !== undefined) return c; const d = resolve(R, key); const mv = (d.moves || []) as any[]; const off = mv.length ? mv.reduce((s, m) => s + (ATK[m.kind || 'melee'] ?? 1) * (m.dmg || 6) / Math.max(1.6, m.cd || 3), 0) / Math.sqrt(mv.length) / 4 : .5; c = Math.max(.45, Math.min(6.5, .62 * Math.pow(d.hp / med, .88) + .38 * off + (d.elite ? 1 : 0))); cc.set(id, c); return c; }
+// ---- 編成の型: どの役割を何割、どう並べ、どう出てくるか ----
+interface T { n: string; min: number; w: number; form: string; gap: number; mix: [string[], number][]; cap?: number }
+const TPL: T[] = [
+  { n: '寄せ集め', min: 1, w: 1.1, form: 'scatter', gap: .22, mix: [[['melee', 'assassin'], .4], [['any'], .6]] },
+  { n: '盾と射手', min: 2, w: 1.5, form: 'guard', gap: .18, mix: [[['tank', 'mid'], .45], [['ranged'], .55]] },
+  { n: '挟み撃ち', min: 3, w: 1.2, form: 'pincer', gap: .3, mix: [[['assassin', 'melee'], .75], [['ranged', 'setter'], .25]] },
+  { n: '砲列', min: 4, w: 1, form: 'arc', gap: .16, mix: [[['ranged'], .72], [['melee', 'swarm'], .28]] },
+  { n: '呪い手とその手勢', min: 5, w: 1.2, form: 'court', gap: .24, mix: [[['support', 'setter'], .3], [['swarm', 'melee'], .7]] },
+  { n: '罠と狩人', min: 6, w: 1.1, form: 'flank', gap: .3, mix: [[['setter'], .42], [['assassin'], .58]] },
+  { n: '群れ', min: 1, w: 1, form: 'swarm', gap: .1, mix: [[['swarm', 'melee'], 1]] },
+  { n: '重い歩み', min: 5, w: 1, form: 'wedge', gap: .5, mix: [[['mid', 'tank'], .72], [['support', 'ranged'], .28]] },
+  { n: '空からの群れ', min: 8, w: .9, form: 'circle', gap: .2, mix: [[['fly'], .7], [['ranged', 'setter'], .3]] },
+  { n: '矢面と影', min: 7, w: 1.1, form: 'layers', gap: .26, mix: [[['tank'], .4], [['assassin'], .4], [['ranged'], .2]] },
+  { n: '一列の行進', min: 3, w: .8, form: 'column', gap: .55, mix: [[['melee', 'mid', 'swarm'], 1]] },
+  { n: '四方の構え', min: 9, w: .9, form: 'corners', gap: .3, mix: [[['ranged', 'setter'], .5], [['melee', 'assassin'], .5]] }];
+const FORMS2 = ['line', 'scatter', 'arc', 'corners', 'flank'];
+export type Rnd = () => number; export const seeded = (s: number): Rnd => { let v = (s >>> 0) || 1; return () => { v = (v + 0x6D2B79F5) >>> 0; let t = v; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+// ---- 最近の記録: 出た敵と編成を覚えて、次の挑戦で出にくくする(出なくはならない) ----
+interface Hist { run: number; ids: Record<string, number>; sig: string[]; first: string[] }
+export const hist = (): Hist => ((Save.d as any).enc ||= { run: 0, ids: {}, sig: [], first: [] });
+export function newRun() { const h = hist(); h.run++; for (const k in h.ids) if (h.run - h.ids[k] > 4) delete h.ids[k]; if (h.sig.length > 60) h.sig.length = 60; }
+export interface Ctx { R: any; fl: number; kind: string; biome: string; seed: number; base: { rooms: { form: string; waves: string[][] }[]; guard: string | null }; pool: E[]; far: E[]; cnt: Record<string, number>; mobile: boolean; best: number }
+export function makePlan(c: Ctx): Plan { const r = seeded(c.seed), H = hist(); const { R, fl } = c; const pool = c.pool; if (!pool.length) return { rooms: c.base.rooms as any, guard: c.base.guard };
+  const pick = <X>(a: X[], w: (x: X) => number): X => { let s = 0; const W = a.map(x => { const v = Math.max(0, w(x)); s += v; return v; }); let q = r() * s; for (let i = 0; i < a.length; i++) { q -= W[i]; if (q <= 0) return a[i]; } return a[a.length - 1]; };
+  // 階の強さ: 近い階の敵を中心に。元の編成の人数と手強さを予算にする
+  const near = (d: E) => { const df = Math.abs((d.floor || 1) - fl); return Math.pow(.72, df); }; const lv = [...pool].sort((a, b) => a.hp - b.hp); const adj = (d: E) => d.floor && Math.abs(d.floor - fl) > 1 ? `${d.id}@${fl}` : d.id; const hpAt = lv.map(d => d.hp * kf(fl) / kf(d.floor || 1)).sort((a, b) => a - b); const med = hpAt[hpAt.length >> 1]; const C = (k: string) => cost(R, k, med);
+  const tg = c.base.rooms.map(q => q.waves.reduce((s, w) => s + w.length, 0)); const cap = c.mobile ? 9 : 11; const usedF: Record<string, number> = {}; const elites = Object.keys(ELITE).filter(k => k !== 'g'); let lastT = '', bestT = ''; const rooms: RoomPlan[] = [];
+  const isR = (d: E, q: string) => q === 'any' || (q === 'fly' ? d.fly || d.ai === 'flyer' : d.role === q);
+  const wt = (d: E) => { let w = near(d); const ls = H.ids[d.id]; if (ls !== undefined) { const ago = H.run - ls; w *= ago <= 0 ? .55 : ago === 1 ? .4 : ago === 2 ? .65 : .85; } w /= 1 + 1.6 * (usedF[d.id] || 0) + .3 * (c.cnt[d.id] || 0); return w; };
+  // 1つの編成を、予算いっぱいまで役割の割合どおりに埋める
+  const fill = (t: T, B: number, maxN: number, types: number): string[] => { const out: string[] = []; const kinds: Record<number, E[]> = {}; let left = B; const chosen = new Set<string>(); t.mix.forEach(([roles], i) => { let a = pool.filter(d => roles.some(q => isR(d, q))); if (!a.length) a = pool; const n = Math.max(1, Math.min(2, Math.round(types / t.mix.length + r() * .6))); kinds[i] = []; for (let k = 0; k < n; k++) { const b = a.filter(d => !chosen.has(d.id)); if (!b.length) break; const d = pick(b, wt); chosen.add(d.id); kinds[i].push(d); } });
+    let g = 0; const share = t.mix.map(m => m[1] * B); while (left > .35 && out.length < maxN && g++ < 40) { let i = 0; for (let k = 1; k < share.length; k++) if (share[k] > share[i]) i = k; const a = kinds[i].length ? kinds[i] : [pool[0]]; const d = a[Math.floor(r() * a.length)]; const key = adj(d); const q = C(key); if (q > left * 1.35 && out.length) { const s = Object.values(kinds).flat().map(adj).sort((x, y) => C(x) - C(y))[0]; if (C(s) > left * 1.35) break; out.push(s); left -= C(s); share[i] -= C(s); continue; } out.push(key); left -= q; share[i] -= q; } return out; };
+  const note = (ids: string[]) => { for (const k of ids) { const id = k.replace(/[~@].*$/, ''); usedF[id] = (usedF[id] || 0) + 1; c.cnt[id] = (c.cnt[id] || 0) + .25; H.ids[id] = H.run; } };
+  const sig = (w: string[][]) => [...new Set(w.flat().map(k => k.replace(/@.*$/, '')))].sort().join(','); const over = (ids: string[]) => { const n: Record<string, number> = {}; return ids.length > 3 && ids.some(k => (n[k] = (n[k] || 0) + 1) > Math.ceil(ids.length * .67)); };
+  for (let ri = 0; ri < c.base.rooms.length; ri++) { const n0 = tg[ri] || 6; const B = n0 * (fl < 3 ? .92 : 1) * (.95 + r() * .1); let best: RoomPlan | null = null, bs = 1e9; const hpT = B * med * 1.22;
+    for (let tr = 0; tr < 9; tr++) { const T0 = TPL.filter(t => fl >= t.min); const t = pick(T0, q => q.w * (q.n === lastT ? .15 : 1)); const types = Math.min(6, 2 + Math.floor(r() * 2) + (fl > 8 ? 1 : 0)); const w1 = Math.min(cap, Math.max(3, Math.round(n0 * .62) + 1)); let room: RoomPlan; const s = r();
+      const lastRoom = ri === c.base.rooms.length - 1; const rareP = c.best >= 5 || fl >= 6 ? .07 + Math.min(.05, fl * .0006) : 0; const el = fl >= 4 && r() < (lastRoom ? .34 : .16) + Math.min(.12, fl * .0015);
+      if (r() < rareP) room = rare(t, B, w1);
+      else if (el) { // 精鋭と取り巻き
+        const d = pick(pool.filter(q => q.role !== 'swarm' && !q.split), wt); const ek = elites[Math.floor(r() * elites.length)]; const key = `${d.id}~${ek}@${fl}`; const eb = C(key); const a = fill(t, Math.max(1.4, (B - eb) * .42), w1 - 1, 2), b = fill(t, Math.max(1.2, (B - eb) * .58), w1, types); const first = r() < .5; const W1 = first ? [b, [key, ...a]] : [[key, ...a], b]; room = { form: t.form, name: `${ELITE[ek].n}者と${t.n}`, waves: W1, meta: W1.map(w => ({ form: w[0] === key ? 'court' : t.form, gap: t.gap, name: t.n, lead: w[0] === key ? 0 : undefined })), aug: [], types: 0 }; }
+      else if (s < .4) { const a = fill(t, B * .56, w1, types), t2 = pick(T0, q => q.w * (q === t ? .2 : 1)), b = fill(t2, B * .44, w1, types); room = { form: t.form, name: t.n, waves: [a, b], meta: [{ form: t.form, gap: t.gap, name: t.n }, { form: t2.form, gap: t2.gap, name: t2.n }], aug: [], types: 0 }; }
+      else if (s < .64 && fl >= 3) { // 半分倒すと増援
+        const a = fill(t, B * .62, w1, types), b = fill(t, B * .38, Math.max(2, cap - Math.ceil(a.length / 2)), 2); room = { form: t.form, name: t.n, waves: [a], meta: [{ form: t.form, gap: t.gap, name: t.n }], aug: [{ w: 0, when: 'half', t: 0, ids: b, form: FORMS2[Math.floor(r() * FORMS2.length)], msg: '増援が来る' }], types: 0 }; }
+      else if (s < .8 && fl >= 4) { // 時間がたつと増援(早く片づければ来ない)
+        const a = fill(t, B * .5, w1, types), b = fill(t, B * .28, 4, 2), d = fill(t, B * .3, 5, 2); room = { form: t.form, name: t.n, waves: [a, d], meta: [{ form: t.form, gap: t.gap, name: t.n }, { form: 'scatter', gap: .24, name: t.n }], aug: [{ w: 0, when: 'time', t: 11 + r() * 5, ids: b, form: 'flank', msg: '時間をかけすぎた。増援が来る' }], types: 0 }; }
+      else if (s < .9 && fl >= 5) { // 呼び手を倒さないと仲間を呼ぶ
+        const L = pool.filter(q => q.role === 'support' || q.role === 'setter' || q.role === 'mid'); const ld = adj(pick(L.length ? L : pool, wt)); const a = [ld, ...fill(t, B * .55 - C(ld) * .6, w1 - 1, types)], b = fill(TPL[6], B * .24, 4, 1), d = fill(t, B * .3, 5, 2); room = { form: 'court', name: '呼び手', waves: [a, d], meta: [{ form: 'court', gap: .22, name: '呼び手', lead: 0 }, { form: t.form, gap: t.gap, name: t.n }], aug: [{ w: 0, when: 'lead', t: 8, ids: b, form: 'flank', msg: '奥の者が仲間を呼んだ' }], types: 0 }; }
+      else { const a = fill(t, B * .36, 6, types), b = fill(t, B * .32, 6, types), t2 = pick(T0, q => q.w), d = fill(t2, B * .34, 6, types); room = { form: t.form, name: '三度の襲撃', waves: [a, b, d], meta: [{ form: t.form, gap: t.gap, name: t.n }, { form: 'flank', gap: .2, name: t.n }, { form: t2.form, gap: t2.gap, name: t2.n }], aug: [], types: 0 }; }
+      // 早業のごほうび: すばやく倒すと、黄金の一体が現れることがある
+      if (!room.rare && fl >= 6 && r() < .12) { const d = pick(pool, wt); room.aug.push({ w: room.waves.length - 1, when: 'fast', t: 9 + fl * .06, ids: [`${d.id}~g@${fl}`], form: 'line', msg: '早業に誘われて、黄金の一体が現れた' }); }
+      room.types = new Set(room.waves.flat().concat(room.aug.flatMap(a => a.ids))).size; const g = sig(room.waves); const hp = [...room.waves.flat(), ...room.aug.filter(a => a.when !== 'fast').flatMap(a => a.ids)].reduce((s, k) => s + resolve(R, k).hp, 0); const sc = Math.abs(Math.log(Math.max(1, hp) / hpT)) * (room.name === '大群' ? .5 : 1) + (room.waves.some(over) ? .5 : 0) + (H.sig.includes(g) ? .6 : 0) + (room.waves.every(w => w.length) ? 0 : 5) - (room.rare ? .25 : 0); if (sc < bs) { bs = sc; best = room; bestT = t.n; } if (bs < .16) break; } lastT = bestT;
+    const rm = best!; rm.waves = rm.waves.filter(w => w.length); note(rm.waves.flat()); note(rm.aug.flatMap(a => a.ids)); H.sig.unshift(sig(rm.waves)); rooms.push(rm); }
+  if (fl === 1) H.first = rooms[0]?.waves[0] || [];
+  return { rooms, guard: c.base.guard, mood: Math.floor(r() * 4) };
+  // ---- 珍しい遭遇 ----
+  function rare(t: T, B: number, w1: number): RoomPlan { const q = r(); const mk = (name: string, desc: string, waves: string[][], form: string, sp: number, gap = .2): RoomPlan => ({ form, name, rare: desc, sp, waves, meta: waves.map(() => ({ form, gap, name })), aug: [], types: 0 });
+    if (q < .28) { const a = fill(t, B * .5, w1, 2).map(k => k.replace(/[~@].*$/, '')); return mk('黄金の行列', '黄金の者たちが迷いこんだ。倒すほどSPが増える', [a.map((k, i) => i < 2 ? `${k}~g@${fl}` : `${k}@${fl}`)], 'column', 3, .3); }
+    if (q < .5) { const d = pick(pool.filter(e => e.role !== 'swarm'), wt); return mk('双つの精鋭', '同じ顔の二体。片方は速く、片方は硬い', [[`${d.id}~a@${fl}`, `${d.id}~b@${fl}`], fill(t, Math.max(1.5, B - 5.5), w1, 2)], 'pincer', 2, .4); }
+    if (q < .74 && c.far.length > 3) { const F = c.far; const ids: string[] = []; const ks = Array.from({ length: 3 }, () => pick(F, wt).id); let left = B * .95, g = 0; while (left > .5 && ids.length < cap && g++ < 30) { const k = `${ks[g % 3]}@${fl}`; ids.push(k); left -= C(k); } const h = Math.ceil(ids.length * .55); return mk('異郷からの来訪者', 'この階にはいないはずの者たちが混じっている', [ids.slice(0, h), ids.slice(h)].filter(w => w.length), 'circle', 2); }
+    const sw = pool.filter(e => e.role === 'swarm' || e.role === 'melee'); const a = pick(sw.length ? sw : pool, wt).id, b = pick(sw.length ? sw : pool, wt).id; const n = Math.min(cap, 7 + Math.floor(fl / 20)); return mk('大群', '小さな者たちが押し寄せる', [Array.from({ length: n }, (_, i) => `${i % 2 ? a : b}@${Math.max(1, Math.round(fl * .55))}`), Array.from({ length: n - 1 }, (_, i) => `${i % 2 ? b : a}@${Math.max(1, Math.round(fl * .55))}`)], 'swarm', 2, .08); } }
+// ---- 並べ方: 主人公のすぐそばや画面の外、柱の中には出さない ----
+export function place(form: string, n: number, i: number, R: any, hx: number, hz: number, sd = 0): [number, number] { const j = (k: number) => { const s = Math.sin((i + 1) * 12.99 + k * 78.2 + sd * 3.7) * 43758.5; return (s - Math.floor(s)) - .5; }; const W = Math.min(22, R.w - 6), D = R.d, z0 = R.z0, cz = (R.z0 + R.z1) / 2 - 1.5; let x = 0, z = 0; const m = sd % 2 ? -1 : 1;
+  switch (form) { case 'line': x = -W / 2 + W * (i + .5) / n; z = z0 + 3.1 + j(1); break; case 'circle': { const a = i / n * 6.283 + sd; x = Math.cos(a) * Math.min(6.4, W / 2); z = cz + Math.sin(a) * Math.min(4, D * .26); break; }
+    case 'pincer': { const s = i % 2 ? 1 : -1; x = s * (W / 2 - .6 - j(1)); z = cz - 2.4 + Math.floor(i / 2) * 1.6; break; } case 'wedge': { const k = Math.ceil(i / 2), s = i % 2 ? 1 : -1; x = s * k * 1.7; z = z0 + 5.4 - k * .9; break; }
+    case 'guard': { const f = Math.ceil(n / 2), b = i >= f; x = (-W / 2 + W * ((b ? i - f : i) + .5) / (b ? Math.max(1, n - f) : f)) * .72; z = b ? z0 + 2.5 : z0 + 5.4; break; } case 'arc': { const a = Math.PI * (1.12 + .76 * (n > 1 ? i / (n - 1) : .5)); x = Math.cos(a) * W * .46; z = z0 + 6 + Math.sin(a) * 3.6; break; }
+    case 'court': { if (!i) { x = 0; z = z0 + 2.9; } else { const a = Math.PI * ((i - .5) / Math.max(1, n - 1)); x = Math.cos(a) * 4.4; z = z0 + 3.4 + Math.sin(a) * 3.1; } break; } case 'flank': { const s = i % 2 ? 1 : -1; x = s * m * (W / 2 - .8 - (i >> 1) * .5); z = z0 + 3.4 + (i >> 1) * 1.9; break; }
+    case 'swarm': { const a = i * 2.4 + sd, q = .7 + Math.sqrt(i) * 1.05; x = m * W * .16 + Math.cos(a) * q; z = z0 + 4.2 + Math.sin(a) * q * .7; break; } case 'layers': { const row = i % 3; const k = Math.floor(i / 3); x = (k % 2 ? 1 : -1) * (1.3 + k * 1.8) * (row === 1 ? 1.7 : 1) + (row - 1); z = z0 + 6 - row * 1.7; break; }
+    case 'column': x = m * (W * .3 - i * 1.5 * (W > 16 ? 1 : .8)); z = z0 + 3.2 + (i % 2) * .8; break; case 'corners': { const sx = i & 1 ? 1 : -1, sz = i & 2 ? 1 : 0; x = sx * (W / 2 - 1 - (i >> 2) * 1.4); z = sz ? cz + 1.2 : z0 + 2.8; break; }
+    default: x = j(2) * W; z = z0 + 2.8 + (j(3) + .5) * D * .45; }
+  x += j(5) * .7; z += j(6) * .5; const X0 = R.x0 + 1.3, X1 = R.x1 - 1.3, Z0 = R.z0 + 2, Z1 = R.z1 - 2.4;
+  for (let k = 0; k < 14; k++) { x = Math.max(X0, Math.min(X1, x)); z = Math.max(Z0, Math.min(Z1, z)); const dx = x - hx, dz = z - hz, d = Math.hypot(dx, dz); const bad = (R.cols || []).find((c: any) => x > c.x0 - .5 && x < c.x1 + .5 && z > c.z0 - .5 && z < c.z1 + .5); if (d < 4.6) { const a = d > .1 ? Math.atan2(dz, dx) : -1.57; x = hx + Math.cos(a + k * .35) * 5; z = hz + Math.sin(a + k * .35) * 5; } else if (bad) { x += (x > (bad.x0 + bad.x1) / 2 ? 1 : -1) * .8; z += k % 2 ? .6 : 0; } else break; } return [x, z]; }

@@ -5,7 +5,7 @@ export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img:
 const base = import.meta.env.BASE_URL;
 // HD-2D版のドット絵(sprites_hd/)。?oldart で改修前の絵(sprites/)に戻せる。HD版に無いものは元の絵を使う
 const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldart'); let HDM: Set<string> = new Set();
-const sp = (f: string) => (!OLD && HDM.has(f) ? 'sprites_hd/' : 'sprites/') + f;
+const sp = (f: string) => (/^(hero5|pv_)/.test(f) || (!OLD && HDM.has(f)) ? 'sprites_hd/' : 'sprites/') + f;
 export const Assets = {
   meta: {} as Record<string, SheetMeta>, sheets: {} as Record<string, Sheet>, tex: {} as Record<string, THREE.Texture>, news: [] as any[],
   // 画像の読み込み: 失敗や待ちぼうけのときは3回までやり直す(電波が途切れても進行不能にしない)
@@ -24,9 +24,13 @@ export const Assets = {
   trim(now: string[]) { this.keep = [...now, ...this.keep.filter(k => !now.includes(k))]; while (this.keep.length > Math.max(18, now.length)) { const k = this.keep.pop()!; if (k !== 'exhero' && k !== 'dummy') this.drop(k); } },
   drop(k: string) { const s = this.sheets[k]; if (!s) return; s.tex.dispose(); delete this.sheets[k]; delete this._sh[k]; },
   async atlas(name: string, key: string) { const A = await (await fetch(base + sp(name + '.atlas.json'))).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + sp(name + '_' + i + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }));
-    const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout };
-    if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
+    const S: any = { key, tex: pages[0], img: null, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout, ms: A.ms || {} };
+    if (this.sheets[key] && this.sheets[key].rects) { const O: any = this.sheets[key]; const off = O.rects.length, poff = O.pages.length; O.rects.push(...A.rects.map((r: number[]) => [r[0] + poff, ...r.slice(1)])); O.pages.push(...pages); O.pw.push(...A.pages); Object.assign(O.ms ||= {}, A.ms || {}); for (const k in A.layout) O.layout[k] = A.layout[k].map((c: number) => c + off); return O; }
     this.sheets[key] = S; return S; },
+  // 主人公: 共通の動き → 剣(見本や鏡写しの敵にも使う)。ほかの武器は、持つときに読む
+  async heroBase() { await this.heroPart('move'); await this.heroPart('sword'); },
+  // 着ている服の絵が読めないときは、はじめの服で続ける(画面が止まらないように)
+  async heroPart(w: string) { const s = this.suf(); try { await this.atlas('hero5_' + w + s, 'hero'); } catch (e) { if (!s) throw e; console.warn('服の絵が読めませんでした', w + s); await this.atlas('hero5_' + w, 'hero'); } },
   suf() { const o = Save.d.outfit; return o && o !== 'base' ? '-' + o : ''; },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {
@@ -35,9 +39,7 @@ export const Assets = {
     try { this.news = await (await fetch(base + 'data/news.json', { cache: 'no-cache' })).json(); } catch { this.news = []; }
     delete (this.meta as any).hero; const keys = Object.keys(this.meta); const fields = ['b_dungeon', 'lobby', 'train'].flatMap(k => ['fl_col', 'fl_nor', 'wl_col', 'wl_nor'].map(t => k + '_' + t + '.webp')).concat(['stone.png', 'flame.png']);
     let n = 0; const total = keys.length + fields.length;
-    const loadAtlas = (name: string, key: string) => this.atlas(name, key);
-    const _unused = async (name: string, key: string) => { const A = await (await fetch(base + 'sprites/' + name + '.atlas.json')).json(); const pages = await Promise.all(A.pages.map(async (_: any, i: number) => { const img = await this.loadImage(base + 'sprites/' + name + '_' + i + '.webp'); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })); this.sheets[key] = { key, tex: pages[0], img: null as any, cw: 1, ch: 1, ground: 0, cols: 1, rows: 1, d: A.d, rects: A.rects, pages, pw: A.pages, layout: A.layout }; };
-    await Promise.all([loadAtlas('hero3' + this.suf(), 'hero'),
+    await Promise.all([this.heroBase(),
       ...keys.map(async k => { const img = await this.loadImage(base + sp(k + '.webp')); const t = new THREE.Texture(img); t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.sheets[k] = Object.assign({ key: k, tex: t, img }, this.meta[k]); progress(++n / total); }),
       ...fields.map(async f => { const img = await this.loadImage(base + 'field/' + f); const k = f.replace(/\.(webp|png)$/, ''); const t = new THREE.Texture(img); t.colorSpace = k.endsWith('nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; if (k === 'flame') { t.magFilter = THREE.NearestFilter; t.minFilter = OLD ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; } t.needsUpdate = true; this.tex[k] = t; progress(++n / total); }),
     ]);

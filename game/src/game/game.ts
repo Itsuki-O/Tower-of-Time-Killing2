@@ -1,7 +1,7 @@
 import { Gimmick } from './gimmick';
 import { Build } from './build';
 import { Ach } from './ach';
-import { playIntro } from '../ui/intro';
+import { playIntro } from '../ui/pv';
 import * as THREE from 'three';
 import { Renderer } from '../engine/renderer';
 import { FX } from '../engine/fx';
@@ -27,6 +27,7 @@ import { setFormCtx } from '../engine/forms';
 import { setSolidCtx } from '../engine/solid';
 import { dress, frameOf } from './scenery';
 import { hallLook } from './hall';
+import { makePlan, newRun, place, resolve, type Plan, type RoomPlan } from './encounter';
 import { Stage } from '../ui/stage';
 import { TitleScene } from '../ui/titlescene';
 import { Save } from './save';
@@ -51,7 +52,7 @@ export class Game {
     this.W.onKillCb = (e) => this.onKill(e); this.W.onHeroDeadCb = () => this.onDead();
     this.buildLobby(); this.W.hero = new Hero(this.W); this.W.hero.x = 0; this.W.hero.z = 4; this.W.hero.lock = true; this.W.hero.a.place(0, 0, 4, false);
     this.titleS = new TitleScene(this); this.titleS.open();
-    this.mode = 'title'; this.ui.title(async () => { this.titleS?.close(); this.titleS = null; const first = !Save.d.seenIntro; if (first) { await playIntro(); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); if (first || !Tutorial.sv().fin && !Tutorial.sv().done.length) setTimeout(() => this.offerTutorial(), 1600); });
+    this.mode = 'title'; this.ui.title(async () => { this.titleS?.close(); this.titleS = null; const first = !Save.d.seenIntro; if (first) { await playIntro(this); Save.d.seenIntro = true; Save.write(); } this.enterLobby(true); if (first || !Tutorial.sv().fin && !Tutorial.sv().done.length) setTimeout(() => this.offerTutorial(), 1600); });
     let last = performance.now(), sm = 1 / 60; const loop = (now: number) => { const raw = Math.min(.05, (now - last) / 1000); last = now; sm = Math.abs(raw - sm) < .012 ? sm * .7 + raw * .3 : raw; requestAnimationFrame(loop); /* 次のコマを先に予約する: 途中で何か失敗しても、ゲーム全体は止まらない */ try { this.frame(sm); } catch (e) { if (this.errN++ < 20) console.error('[frame]', e); Input.endFrame(); } }; requestAnimationFrame(loop);
   }
   // 経験: 共通(キャラ)と武器。レベルが上がるとSPの上限が増える
@@ -75,19 +76,19 @@ export class Game {
   async abandonRun() { const c = await this.ui.dialog('挑戦をあきらめる', ['ここで挑戦を終える。ここまでの記録は結果として残る。', '本当にあきらめる?'], ['あきらめる', 'やめておく']); if (c === 0) { this.W.hero.lock = true; await this.endRun('放棄'); } }
   // 中断: 部屋・敵・主人公・お供・技の待ち時間・記録をまるごと保存し、ロビーへ戻る
   suspendRun() { if (this.mode !== 'tower' || this.busy || this.ending || this.W.hero.state === 'dead') return; this.W.skills.clear(); this.W.bossT.reset(); const W = this.W, H = W.hero, S = W.skills;
-    const data = { v: 1, at: Date.now(), run: { ...this.run }, waveIdx: this.waveIdx, waveLeft: this.waveLeft, cleared: this.cleared, pend: [...this.pend], guardGone: this.guardGone, stairs: !!this.stairs, ep: this.ep, epF: this.epF, trial: this.trial && !this.trial.done ? 1 : 0,
-      enemies: W.enemies.filter(e => e.state !== 'dying' && !e.parentSummon && e.d.id !== 'dummy').map(e => ({ id: e.d.id, x: e.x, z: e.z, hp: e.hp, phase: (e as any).phase || 0, rest: e.state === 'rest' })),
+    const data = { v: 1, at: Date.now(), run: { ...this.run }, waveIdx: this.waveIdx, waveLeft: this.waveLeft, cleared: this.cleared, pend: [...this.pend], guardGone: this.guardGone, stairs: !!this.stairs, ep: this.ep, epF: this.epF, trial: this.trial && !this.trial.done ? 1 : 0, waveT: this.waveT, waveN: this.waveN, lead: this.leadE ? W.enemies.indexOf(this.leadE) : -1,
+      enemies: W.enemies.filter(e => e.state !== 'dying' && !e.parentSummon && e.d.id !== 'dummy').map(e => ({ id: (e.d as any).key || e.d.id, sts: JSON.parse(JSON.stringify((e as any).sts || {})), sh: e.shield, slow: e.slowT, root: e.rootT, cds: [...e.cds], ld: e === this.leadE, fx: e.fx, x: e.x, z: e.z, hp: e.hp, phase: (e as any).phase || 0, rest: e.state === 'rest' })),
       hero: { hp: H.hp, w: H.w.id, dg: H.dg.cur }, skills: { cds: [...S.cds], gauge: S.gauge }, pet: this.pet ? { id: this.pet.id, lv: this.petLv, b: this.petBranch } : null, party: this.party?.save?.() || null, memory: { ...W.memory }, combat: JSON.parse(JSON.stringify(W.combat.s)) };
     (Save.d as any).suspend = data; Save.write(); Save.flush(); W.combat.running = false; this.ui.toast('挑戦を中断した。ロビーの扉から再開できる'); this.enterLobby(); }
   async resumeRun() { const D = (Save.d as any).suspend; if (!D) return; delete (Save.d as any).suspend; Save.write(); // 二重に再開・報酬を受け取れないよう、先に消す
     await this.W.hero.setWeapon(D.hero.w); this.run = { ...D.run }; this.ep = D.ep || null; this.epF = D.epF || 0; this.floor = D.run.floor; this.W.memory = D.memory; this.W.combat.restore(D.combat); this.W.combat.running = true; const p = D.pet ? PETS.find(x => x.id === D.pet.id) || null : null; this.petLv = D.pet?.lv || 0; this.petBranch = D.pet?.b ?? -1;
     Party.run = D.party?.map((o: any) => o.id) || (p ? [p.id] : []); this.resumeData = D; await this.ui.wipe(async () => { this.mode = 'tower'; this.setPet(p); this.party.spawn(Party.ids()); await this.buildTowerRoom(); }); this.floorBanner(); }
   applyResume(D: any) { const W = this.W, H = W.hero; H.hp = D.hero.hp; H.dg.cur = D.hero.dg; W.skills.cds = D.skills.cds; W.skills.gauge = D.skills.gauge; this.party?.load?.(D.party); this.waveIdx = D.waveIdx; this.cleared = D.cleared;
-    for (const s of D.enemies) { const d = this.edef(s.id); if (!d) continue; const e = new Enemy(W, d, s.x, s.z); e.hp = s.hp; (e as any).phase = s.phase; e.a.mat.uniforms.uEmerge.value = 1; if (s.rest) { e.state = 'rest'; } else { e.state = 'chase'; e.t = 0; e.gcd = 1; } if (d.boss) { const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') e.gim = new Gimmick(e, bid); } W.enemies.push(e); }
+    for (const s of D.enemies) { const d = this.edef(s.id); if (!d) continue; const e = new Enemy(W, d, s.x, s.z); e.hp = s.hp; (e as any).phase = s.phase; if (s.sts && (e as any).sts) Object.assign((e as any).sts, s.sts); e.shield = s.sh || 0; e.slowT = s.slow || 0; e.rootT = s.root || 0; for (const [k, v] of s.cds || []) e.cds.set(k, v); if (s.ld) this.leadE = e; e.a.mat.uniforms.uEmerge.value = 1; if (s.rest) { e.state = 'rest'; } else { e.state = 'chase'; e.t = 0; e.gcd = 1; } if (d.boss) { const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') e.gim = new Gimmick(e, bid); } W.enemies.push(e); }
     const plan = this.floorPlan(this.run.floor); const g = this.isGuardRoom() ? plan.guard : null; const pend: string[] = D.pend || [];
     if (g) { // 主の間: 倒したあとなら階段を、まだなら主を必ず出す
       if (D.cleared || D.guardGone) { this.cleared = true; this.guardGone = true; this.waveLeft = 0; if (D.cleared && !D.stairs || !D.cleared) this.W.after(.3, () => this.guardDown(this.edef(g))); else this.spawnStairs(); } else if (!D.enemies.length) this.W.after(.9, () => this.spawnGuard(g)); else this.waveLeft = 1; return; }
-    this.waveLeft = D.enemies.length + pend.length; pend.forEach((id, i) => this.W.after(.6 + i * .22, () => { const d = this.edef(id); const [x, z] = this.formPos('line', pend.length, i); if (d) W.enemies.push(new Enemy(W, d, x, z)); else this.waveLeft--; })); if (D.cleared) this.openDoor(true); else if (!D.enemies.length && !pend.length) this.W.after(.7, () => this.spawnWave()); }
+    this.augOn = true; this.waveT = D.waveT || 0; this.waveN = D.waveN || D.enemies.length; this.waveLeft = D.enemies.length + pend.length; this.pend = [...pend]; if (pend.length) this.sendIn(pend, 'line', .22, .6); if (D.cleared) this.openDoor(true); else if (!D.enemies.length && !pend.length) this.W.after(.7, () => this.spawnWave()); }
   // 拠点・訓練場の仕上げ: 動かない物をまとめて描き、明かりの数をそろえる
   finishHall(R: Room) { castRoom(R.group); fixLights(R, Platform.mobile ? 6 : 9); this.R.wake(120); }
   dropRoom() { const r = this.W.room; if (!r) return; this.R.scene.remove(r.group); disposeTree(r.group); this.R.scene.background = new THREE.Color(0x07061a); this.R.scene.fog = new THREE.Fog(0x0b0a18, 30, 70); this.R.wake(120); }
@@ -120,6 +121,7 @@ export class Game {
     this.spots.push({ x: R.x0 + .4, z: 1.5, r: 1.7, label: '拠点へ戻る', act: () => this.enterLobby() });
   }
   openBuildPanel(w: string) { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }, w); }
+  openTreeMenu() { this.openStar(); }
   openStar() { this.treeOpen = true; openPerks(() => { this.treeOpen = false; this.W.hero.refresh(); }); }
   async offerTutorial() { if (this.mode !== 'lobby' || Tutorial.cur) return; const c = await this.ui.dialog('案内人ミルラ', ['ようこそ。この塔は初めて?', '訓練場で、戦い方をひととおり練習していかない?'], ['練習する', 'あとで(メニューからいつでもできる)']); if (c === 0) this.startTutorial(0); }
   async askTutorial() { const s = Tutorial.sv(); const k = Tutorial.firstUndone(); const has = s.done.length > 0 && !s.fin; const ch = has ? ['続きから(' + (k + 1) + '番目)', '最初から', 'やめる'] : ['最初から', 'やめる']; const c = await this.ui.dialog('チュートリアル', ['訓練場で、戦い方を14の項目に分けて練習する。', 'どの項目もとばせる。'], ch); if (has && c === 0) this.startTutorial(k); else if ((has && c === 1) || (!has && c === 0)) this.startTutorial(0); }
@@ -144,20 +146,21 @@ export class Game {
   run = { kind: 'tower' as 'tower' | 'basement' | 'endless', floor: 1, room: 0, rooms: 3 };
   get RS() { return Assets.roster; }
   biomeOf(fl: number) { const R = this.RS; if (this.run.kind === 'endless') return R.biomes[(Math.floor((fl - 1) / 5)) % 12]; if (this.run.kind === 'basement') return R.biomes.find((b: any) => b.id === R.basement[fl].biome); if (fl > 100) return R.biomes.find((b: any) => b.id === 'throne'); return R.biomes.find((b: any) => b.id === R.floors[fl].biome); }
-  floorPlan(fl: number): { rooms: { form: string; waves: string[][] }[]; guard: string | null } { const R = this.RS; if (fl > 100 && this.run.kind === 'tower') return { rooms: [], guard: 'roof' };
-    if (this.run.kind === 'basement') return R.basement[fl]; if (this.run.kind === 'tower') return R.floors[fl];
-    // エンドレス: テーマの敵と主をくじ引きで(1層につき1回。引き直すと、読み込んでいない敵が出てしまう)
-    if (this.epF === fl && this.ep) return this.ep; this.epF = fl;
-    const B = this.biomeOf(fl); const pool = Object.values(R.enemies).filter((e: any) => !e.boss && !e.basement && e.id.startsWith(B.id + '_')) as any[]; const bosses = Object.values(R.enemies).filter((e: any) => e.boss && !e.basement && e.id !== 'roof' && e.id !== 'g100') as any[];
-    const rr = (n: number) => pool[(Math.random() * pool.length) | 0]?.id; const n = Math.min(10, 4 + Math.floor(fl / 6));
-    return this.ep = { rooms: [0, 1].map(() => ({ form: ['line', 'circle', 'pincer', 'wedge', 'scatter', 'guard'][(Math.random() * 6) | 0], waves: [Array.from({ length: n }, rr), Array.from({ length: Math.max(2, n - 2) }, rr)] })), guard: fl % 5 === 0 ? bosses[(Math.random() * bosses.length) | 0].id : null }; }
+  // 階の編成: 挑戦ごと・階ごとに1回だけ組み立て、中断しても同じものを使う
+  floorPlan(fl: number): Plan { const R = this.RS; if (fl > 100 && this.run.kind === 'tower') return { rooms: [], guard: 'roof' }; if (this.epF === fl && this.ep) return this.ep; this.epF = fl; const kind = this.run.kind; const B = this.biomeOf(fl); const all = Object.values(R.enemies) as any[]; const foe = (e: any) => !e.boss && e.id !== 'dummy';
+    let base: any, pool: any[], far: any[] = [];
+    if (kind === 'basement') { base = R.basement[fl]; const ids = new Set<string>(); for (let f = Math.max(1, fl - 12); f <= Math.min(100, fl + 6); f++) for (const q of R.basement[f]?.rooms || []) for (const w of q.waves) for (const id of w) ids.add(id); pool = [...ids].map(id => R.enemies[id]).filter(Boolean).filter(foe); far = all.filter(e => foe(e) && e.basement && !ids.has(e.id)); }
+    else if (kind === 'tower') { base = R.floors[fl]; const mine = (b: string) => all.filter(e => foe(e) && !e.basement && e.id.startsWith(b + '_')); pool = mine(B.id); if (!pool.length || pool.length < 6) { const ids = new Set<string>(base.rooms.flatMap((q: any) => q.waves.flat())); pool = [...new Set([...pool, ...[...ids].map(id => R.enemies[id])])]; } far = all.filter(e => foe(e) && !e.basement && !pool.includes(e) && (e.floor || 1) <= fl + 6); }
+    else { const n = Math.min(10, 4 + Math.floor(fl / 6)); pool = all.filter(e => foe(e) && !e.basement && e.id.startsWith(B.id + '_')); if (!pool.length) pool = all.filter(e => foe(e) && !e.basement && (e.floor || 0) >= 81); far = all.filter(e => foe(e) && !e.basement && !pool.includes(e)); const bosses = all.filter(e => e.boss && !e.basement && e.id !== 'roof' && e.id !== 'g100'); const dummy = pool[0].id; base = { rooms: [0, 1].map(() => ({ form: 'line', waves: [new Array(n).fill(dummy), new Array(Math.max(2, n - 2)).fill(dummy)] })), guard: fl % 5 === 0 ? bosses[(Math.random() * bosses.length) | 0].id : null }; }
+    const seed = ((this.run as any).seed ||= (Math.random() * 4294967295) >>> 0); const cnt = ((this.run as any).cnt ||= {});
+    return this.ep = makePlan({ R, fl: kind === 'endless' ? Math.max(1, pool[0]?.floor || 1) : fl, kind, biome: B.id, seed: seed ^ Math.imul(fl, 2654435761), base, pool, far, cnt, mobile: Platform.mobile, best: Math.max(Save.d.bestFloor || 0, fl) }); }
   epF = 0; ep: any = null;
-  edef(id: string) { return this.RS.enemies[id]; }
-  async playIntro() { this.paused = true; const am = Amb.cur; Amb.stop(); await playIntro(); if (am) Amb.play(am); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play('lobby'); }
+  edef(id: string) { return resolve(this.RS, id); }
+  async playIntro() { this.paused = true; const am = Amb.cur; Amb.stop(); await playIntro(this); if (am) Amb.play(am); this.paused = false; if (this.mode === 'lobby' || this.mode === 'train') Bgm.play('lobby'); }
   async chooseWeapon() { const w = await this.ui.weaponSelect(ownedWeapons(Save.d.weapons).map(x => x.id), Save.d.weapon, id => this.W.hero.ensureWeapon(id)); if (!w) return false; await this.W.hero.setWeapon(w); return true; }
   async enterTower(kind: 'tower' | 'basement' | 'endless' = 'tower') {
     const pid = roll(); const p: PetDef | null = PETS.find(x => x.id === pid) || null; Party.run = p ? [p.id] : []; Save.d.runs++; Save.d.firstClear = true; Save.write();
-    this.run = { kind, floor: 1, room: 0, rooms: 3 }; this.ep = null; this.epF = 0; Build.newRun(); this.W.combat.start(kind === 'basement' ? '地下' : kind === 'endless' ? 'エンドレス' : '塔'); delete (Save.d as any).suspend; this.floor = 1; this.roomIdx = 0; this.W.hero.refresh(); this.W.hero.hp = this.W.hero.maxHp; this.petLv = 0; this.petBranch = -1;
+    this.run = { kind, floor: 1, room: 0, rooms: 3 }; this.augOn = false; this.ep = null; this.epF = 0; newRun(); Build.newRun(); this.W.combat.start(kind === 'basement' ? '地下' : kind === 'endless' ? 'エンドレス' : '塔'); delete (Save.d as any).suspend; this.floor = 1; this.roomIdx = 0; this.W.hero.refresh(); this.W.hero.hp = this.W.hero.maxHp; this.petLv = 0; this.petBranch = -1;
     // 塔の記憶: これまでの戦い方を敵が覚えている
     const M = Save.d.mem; this.W.memory = { dodges: 0, hits: 0, dodgeRate: M.dodge * .6, ranged: false, far: M.far * .3, near: M.near * .3 };
     this.paused = true; await revealPet(pid); this.paused = false;
@@ -173,7 +176,7 @@ export class Game {
     const fl = this.run.floor, B = this.biomeOf(fl), plan = this.floorPlan(fl); const guardId = this.isGuardRoom() ? plan.guard : null; const roof = fl > 100 && this.run.kind === 'tower';
     if (!plan.rooms.length) this.run.room = this.run.rooms - 1;
     // その層で使う絵を先に読み込む
-    const ids = new Set<string>(); for (const r of plan.rooms) for (const w of r.waves) for (const id of w) ids.add(id); if (plan.guard) ids.add(plan.guard);
+    const ids = new Set<string>(); for (const r of plan.rooms) for (const w of r.waves) for (const id of w) ids.add(id); for (const r of plan.rooms) for (const a of r.aug || []) for (const id of a.ids) ids.add(id); if (plan.guard) ids.add(plan.guard);
     const sheets = [...ids].map(id => this.edef(id)?.sheet).filter(Boolean) as string[]; for (const id of ids) for (const m of this.edef(id)?.moves || []) if (m.kind === 'summon' && m.type) { const sd = this.summonDefOf(m.type); if (sd) sheets.push(sd.sheet); }
     Assets.trim(sheets);
     await Promise.all([Assets.field(roof ? 'b_summit' : B.field), Assets.sheetsFor(sheets), roof ? this.loadExHero() : Promise.resolve()]);
@@ -224,10 +227,17 @@ export class Game {
       default: return [(Math.random() - .5) * W, R.z0 + 3 + Math.random() * D2]; } }
   spawnWave() {
     if (this.mode !== 'tower') return; const plan = this.floorPlan(this.run.floor); const room = plan.rooms[Math.min(plan.rooms.length - 1, this.run.room)]; if (!room) { this.roomClear(); return; }
-    const list = room.waves[this.waveIdx] || []; this.W.formMode = room.form === 'pincer' || room.form === 'circle';
-    if (this.waveIdx > 0) this.ui.toast(`第${this.waveIdx + 1}波`);
-    this.waveLeft = list.length; this.pend = [...list]; if (!list.length) { this.waveIdx++; if (this.waveIdx < room.waves.length) this.spawnWave(); else this.roomClear(); return; }
-    list.forEach((id, i) => this.W.after(.3 + i * .22, () => { if (this.mode !== 'tower') return; const k = this.pend.indexOf(id); if (k >= 0) this.pend.splice(k, 1); const d = this.edef(id); const [x, z] = this.formPos(room.form, list.length, i); if (!d || !this.W.guard('spawn ' + id, () => this.W.enemies.push(new Enemy(this.W, d, x, z)))) this.waveLeft--; })); }
+    const list = room.waves[this.waveIdx] || []; const me = room.meta?.[this.waveIdx]; const form = me?.form || room.form; this.W.formMode = ['pincer', 'circle', 'flank', 'corners', 'swarm'].includes(form);
+    if (this.waveIdx > 0) this.ui.toast(`第${this.waveIdx + 1}波`); else if (room.rare && !this.trial) { this.ui.banner(room.name, room.rare); Sfx.play('reveal'); }
+    this.augOn = true; this.waveT = 0; this.waveN = list.length; this.leadE = null; this.waveLeft = list.length; this.pend = [...list]; if (!list.length) { this.waveIdx++; if (this.waveIdx < room.waves.length) this.spawnWave(); else this.roomClear(); return; }
+    this.sendIn(list, form, me?.gap ?? .22, .3, me?.lead); }
+  // 出現: 予兆の印が出てから姿を現す。出る順と間隔は編成で変わる
+  sendIn(list: string[], form: string, gap: number, wait: number, lead?: number) { const sd = Math.floor(Math.random() * 97); const H = this.W.hero; list.forEach((id, i) => this.W.after(wait + i * gap, () => { if (this.mode !== 'tower') return; const k = this.pend.indexOf(id); if (k >= 0) this.pend.splice(k, 1); const d = this.edef(id); const [x, z] = place(form, list.length, i, this.W.room, H.x, H.z, sd); if (!d || !this.W.guard('spawn ' + id, () => { const e = new Enemy(this.W, d, x, z); if (lead === i) this.leadE = e; this.W.enemies.push(e); })) this.waveLeft--; })); }
+  // 増援: 半分倒したとき・時間がたったとき・呼び手を残したとき・すばやく倒したとき
+  augOn = false; waveT = 0; waveN = 0; leadE: Enemy | null = null;
+  updAug(dt: number, last = false) { if (this.mode !== 'tower' || this.cleared || !this.augOn || this.isGuardRoom() && !this.run || this.trial) return false; const room = this.floorPlan(this.run.floor).rooms[this.run.room] as RoomPlan | undefined; if (!room?.aug) return false; const W = this.W; this.waveT += dt; let hit = false; const alive = W.enemies.filter(e => e.state !== 'dying' && !e.parentSummon && e.d.id !== 'dummy').length;
+    for (const a of room.aug) { if (a.done || a.w !== this.waveIdx) continue; const ok = a.when === 'half' ? !this.pend.length && alive <= Math.floor(this.waveN / 2) : a.when === 'time' ? this.waveT > a.t && alive > 0 : a.when === 'lead' ? this.waveT > a.t && !!this.leadE && this.leadE.state !== 'dying' && this.leadE.hp > 0 : last && this.waveT < a.t; if (!ok) continue; a.done = true; hit = true; this.waveLeft += a.ids.length; this.pend.push(...a.ids); this.ui.toast(a.msg); Sfx.play(a.when === 'fast' ? 'reveal' : 'swell'); if (a.when === 'lead' && this.leadE) this.fx.pillar(this.leadE.x, this.leadE.z, this.leadE.col); this.sendIn(a.ids, a.form, .26, a.when === 'fast' ? .9 : 1); }
+    return hit; }
   pend: string[] = []; guardGone = false; idleT = 0;
   // 進行の見張り: 敵も出番待ちもいないのに片づいていないときは、次の波・片づけ・階段へ進める
   watchRun(dt: number) { if (this.mode !== 'tower' || this.busy || this.ending || this.W.hero.state === 'dead') { this.idleT = 0; return; } const W = this.W; const foe = W.enemies.some(e => e.d.id !== 'dummy'); if (foe || W.timers.length || W.skills.ougiOn || (this.W as any).test?.stay) { this.idleT = 0; return; }
@@ -235,8 +245,8 @@ export class Game {
     if (this.spots.some(s => s.label === '試練の装置を起動') && !this.trial) return; this.idleT += dt; if (this.idleT < 4) return; this.idleT = 0; console.warn('[進行の見張り] 立て直し', this.run, this.waveIdx, this.waveLeft); (window as any).__fixRun = ((window as any).__fixRun || 0) + 1;
     const plan = this.floorPlan(this.run.floor); const g = this.isGuardRoom() ? plan.guard : null; if (g) { if (this.guardGone) { this.cleared = true; this.spawnStairs(); } else if (g === 'roof') this.restingHero(); else this.spawnGuard(g); return; }
     const room = plan.rooms[Math.min(plan.rooms.length - 1, this.run.room)]; if (!this.trial && room && this.waveIdx < room.waves.length - 1) { this.waveIdx++; this.spawnWave(); } else this.roomClear(); }
-  spawnGuard(id: string) { if (this.mode !== 'tower') return; const d = this.edef(id); const R = this.W.room; this.fx.flash(.4); this.R.shake = .6;
-    const ge = new Enemy(this.W, d, 0, R.z0 + 6); const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') ge.gim = new Gimmick(ge, bid); this.W.enemies.push(ge); this.waveLeft = 1; const title = this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`; Sfx.play('slam'); this.W.after(.7, () => { if (this.mode === 'tower' && ge.state !== 'dying') this.W.bossT.intro(ge, title); }); }
+  spawnGuard(id: string) { if (this.mode !== 'tower') return; const d = this.edef(id); const R = this.W.room; 
+    const ge = new Enemy(this.W, d, 0, R.z0 + 6); const bid = this.biomeOf(this.run.floor).id; if (bid === 'water' || bid === 'magma') ge.gim = new Gimmick(ge, bid); ge.mood = this.floorPlan(this.run.floor).mood ?? 0; this.W.enemies.push(ge); this.waveLeft = 1; const title = this.run.floor > 100 ? '塔の頂に立つ者' : d.id === 'g100' ? '塔を治める者' : d.id === 'bg100' ? '塔の根に巣食うもの' : `${this.run.kind === 'basement' ? '地下' : '第'}${this.run.floor}層の主`; this.W.bossT.intro(ge, title); }
   testSpawn(id: string, ox = 0) { const d = this.edef(id); if (!d) return; Assets.sheetsFor([d.sheet]).then(() => { const R = this.W.room; const e = new Enemy(this.W, d, Math.max(R.x0 + 1, Math.min(R.x1 - 1, ox)), R.z0 + 5); const bid = this.biomeOf(this.run?.floor || 1).id; if (d.boss && (bid === 'water' || bid === 'magma')) e.gim = new Gimmick(e, bid); this.W.enemies.push(e); }); }
   petLv = 0; petBranch = -1;
   // 試練の部屋: 真ん中の装置を起動すると戦闘。条件を満たせば報酬、失敗なら無し。無視して先へ進んでもよい。
@@ -258,10 +268,11 @@ export class Game {
     if (!silent) { this.fx.pillar(D.x, D.z - .6, 0xa88bff); Sfx.play('door'); this.ui.toast('奥の門が開いた'); } }
   closeDoor() { const D = this.W.room.door; if (!D) return; this.R.wake(240); D.open = false; if (D.mat) D.mat.uniforms.uOn.value = 0; D.heavy?.close(); }
   onKill(e: Enemy) {
-    if (e.d.id === 'dummy' || e.d.id === 'dummyk') { this.W.combat.kill(); return; } this.W.combat.kill(); Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const base = e.boss ? (this.run?.floor > 100 ? 50 : 15) : (e.d.tier || 0) >= 2 ? 3 : 1; const gain = Math.max(1, Math.round(base * (1 + .03 * (this.run?.floor || 0)) * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); this.gainXp(gain, e.boss ? 15 : (e.d.tier || 0) >= 2 ? 3 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (this.mode === 'tower' && Build.hasTag(this.W.hero.w.id, 'killSp') && Math.random() < .1) { Build.addC(1); this.ui.spGain(1, 0); } if (e.boss) this.W.stat('boss', 1); Save.write();
+    if (e.d.id === 'dummy' || e.d.id === 'dummyk') { this.W.combat.kill(); return; } this.W.combat.kill(); Save.d.kills++; Save.d.dex[e.d.id] = (Save.d.dex[e.d.id] || 0) + 1; const eld = (e.d as any).elite; const base = e.boss ? (this.run?.floor > 100 ? 50 : 15) : eld === 'g' ? 9 : eld ? 6 : (e.d.tier || 0) >= 2 ? 3 : 1; const gain = Math.max(1, Math.round(base * (1 + .03 * (this.run?.floor || 0)) * this.W.hero.st.sp * (this.pet?.id === 'kogane' && this.petBranch === 0 ? 1.3 : 1))); this.gainXp(gain, e.boss ? 15 : (e.d.tier || 0) >= 2 ? 3 : 1); this.W.stat('kill_' + this.W.hero.w.id, 1); if (this.mode === 'tower' && Build.hasTag(this.W.hero.w.id, 'killSp') && Math.random() < .1) { Build.addC(1); this.ui.spGain(1, 0); } if (e.boss) this.W.stat('boss', 1); Save.write();
     if (this.mode !== 'tower') return; if (e.parentSummon) return; this.waveLeft--;
     if (e.boss && this.isGuardRoom() && !this.guardGone) { this.guardGone = true; this.waveLeft = 0; for (const k in this.W.hero.sts) delete this.W.hero.sts[k]; for (const h of this.W.hazards) h.life = Math.min(h.life, h.t + .4); this.W.projs.forEach(p => { if (!p.hero) p.t = 99; }); this.W.enemies.forEach(x => { if (x !== e && x.state !== 'dying') x.die(); }); this.ui.setBoss(null); const roof = this.run.kind === 'tower' && this.run.floor > 100; e.quiet = roof; e.fallDir = e.x > this.W.hero.x ? -1 : 1; this.R.focus = { x: e.x, z: e.z, zoom: (this.R.fixed?.zoom || 1) * (roof ? .7 : .62), k: 0, tk: 1 }; if (!roof) { this.slowmo = 1.1; this.fx.flash(.8); } this.W.hero.inv = 99; const run = this.run, rm = this.W.room; setTimeout(() => { if (this.run === run && this.W.room === rm && this.mode === 'tower') this.guardDown(e.d); }, roof ? 6200 : 3800); return; }
     const alive = this.W.enemies.filter(x => x.state !== 'dying' && x !== e && !x.parentSummon).length;
+    if (alive <= Math.floor(this.waveN / 2)) this.updAug(0, alive === 0 && this.waveLeft <= 0);
     if (alive === 0 && this.waveLeft <= 0 && !this.cleared) { const plan = this.floorPlan(this.run.floor); const room = plan.rooms[this.run.room]; if (!this.trial && room && this.waveIdx < room.waves.length - 1) { this.waveIdx++; this.W.after(.42, () => this.spawnWave()); } else { this.slowmo = Math.max(this.slowmo, .32); this.fx.hitstop = Math.max(this.fx.hitstop, .06); this.fx.flash(.18); this.R.shake = Math.max(this.R.shake, .25); this.fx.shock(e.x, e.z, 2.6, 0xffffff); Sfx.play('crit'); this.W.after(.1, () => this.roomClear()); } }
   }
   // 層の主を倒した: ごほうび(武器・鍵・回復)と次の層へ
@@ -295,6 +306,7 @@ export class Game {
   maybePick() { if (this.mode !== 'tower' || this.busy || this.paused || this.treeOpen || this.ui.modal || this.W.bossT.on || this.W.hero.state === 'dead' || document.querySelector('.dialog,.dlg,.perks,.tree,.pickm,.summon')) return; const w = this.W.hero.w.id; const list = rollPick(w); if (!list.length) return; this.paused = true; showPick(w, list, { onDone: () => { this.paused = false; }, onTree: () => { this.paused = false; this.openStar(); } }); }
   roomClear() {
     if (this.cleared) return; this.cleared = true; this.party.roomClear(); const H = this.W.hero; setTimeout(() => H.pose('win', .95), 380); if (this.mode === 'tower') this.gainXp(3, 2); if (H.st.regen) { H.hp = Math.min(H.maxHp, H.hp + H.st.regen); }
+    { const rp = this.mode === 'tower' && !this.isGuardRoom() ? this.floorPlan(this.run.floor).rooms[this.run.room] as RoomPlan | undefined : undefined; if (rp?.rare && rp.sp && !this.trial) { this.gainXp(Math.round((3 + this.floor * .5) * rp.sp), 2 * rp.sp); H.hp = Math.min(H.maxHp, H.hp + H.maxHp * .15); this.ui.banner('珍しい遭遇を突破', `SPと体力を得た`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); } }
     if (this.mode === 'tower' && Build.hasTag(H.w.id, 'roomSp') && Math.random() < .2) { Build.addC(1); this.ui.spGain(1, 0); }
     if (this.trial && !this.trial.done) { this.trial.done = true; const bonus = 4 + this.floor; this.gainXp(bonus, 0); H.hp = Math.min(H.maxHp, H.hp + 30); Save.write(); this.ui.banner('試練 達成', `経験 +${bonus}・体力回復`); this.fx.pillar(H.x, H.z, 0xffd25a); Sfx.play('unlock'); }
     if (this.pet?.id === 'kogane' && this.petBranch === 1) { H.hp = Math.min(H.maxHp, H.hp + Math.round(H.maxHp * .1)); this.fx.sparks(H.x, 1.2, H.z, 0x9aff9a, 12, 3); }
@@ -326,7 +338,7 @@ export class Game {
   titleS: TitleScene | null = null; stage: Stage | null = null; getStage() { return this.stage ||= new Stage(this); }
   // ---------- 毎フレーム ----------
   frame(dt: number) {
-    const W = this.W; if (!W) return; let gdt = dt;
+    const W = this.W; if (!W) return; if ((window as any).__pv) { this.R.render(); Input.endFrame(); return; } let gdt = dt;
     if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * .08; }
     if (this.slowmo > 0) { this.slowmo -= dt; gdt *= .22; } if (this.mode === 'tower' && !this.paused) this.W.combat.tick(gdt); else if (this.mode === 'train' && this.dps?.on) this.W.combat.tick(gdt); if ((W as any).test) gdt *= (W as any).test.slow;
     const blocked = this.ui.modal || this.ui.dlgOpen || this.treeOpen || this.busy || this.loading > 0;
@@ -342,7 +354,7 @@ export class Game {
     if (!blocked && W.hero.state === 'free' && Input.attackHit()) { let best: Spot | null = null, bd = 1e9; for (const s of this.spots) { const dd = Math.hypot(W.hero.x - s.x, W.hero.z - s.z); if ((!s.when || s.when()) && dd < s.r && dd < bd) { best = s; bd = dd; } }
       const foe = W.enemies.some(e => e.d.id !== 'dummy' && e.state !== 'dying' && Math.hypot(e.x - W.hero.x, e.z - W.hero.z) < 4.5); if (best && !foe) { Input.eatAttack(); Sfx.play('ui'); this.ui.prompt(null); best.act(); } }
     const held = blocked || this.paused; if (!held) W.update(gdt);
-    if (!held && !W.skills.ougiOn) W.guard('boss', () => W.bossT.tick(gdt, this.mode === 'tower' && !this.busy)); if (!held) W.guard('run', () => this.watchRun(gdt));
+    if (!held && !W.skills.ougiOn) W.guard('boss', () => W.bossT.tick(gdt, this.mode === 'tower' && !this.busy)); if (!held) W.guard('run', () => { this.watchRun(gdt); this.updAug(gdt); });
     // 会話・演出中も部屋の動き(扉・炎・光)は止めない
     if (held) { W.time += dt; for (const f of W.room.anim) f(W.time, dt); }
     // 人形は倒れない
@@ -357,13 +369,16 @@ export class Game {
     if (this.mode === 'tower' && !held && !W.skills.ougiOn && W.hero.state !== 'dead' && W.room.door?.open && (W.room.door.heavy ? W.room.door.heavy.passable : true) && !this.busy && (this.cleared || this.trial === null) && Math.hypot(W.hero.x - W.room.door.x, W.hero.z - W.room.door.z) < 1.3) this.nextRoom();
     if (this.mode === 'tower' && !held && !W.skills.ougiOn && W.hero.state !== 'dead' && this.stairs && !this.busy && Math.abs(W.hero.x - this.stairs.x) < 1.5 && Math.abs(W.hero.z - this.stairs.z) < 1.2) this.nextRoom(true);
     if (near && !blocked) { const p = this.R.toScreen(new THREE.Vector3(near.x, 2.6, near.z)); this.ui.prompt(near.label, p.x, p.y); if (Input.hit(Input.K.act, 'act')) { Sfx.play('ui'); this.ui.prompt(null); near.act(); } } else this.ui.prompt(null);
+    if (blocked !== this.uiOn) { this.uiOn = blocked; document.body.classList.toggle('uion', blocked); if (blocked) Input.releaseAll(); else dispatchEvent(new Event('t2resume')); }
+    if (this.ui.touchC) { const foe2 = W.enemies.some(e => e.d.id !== 'dummy' && e.state !== 'dying' && Math.hypot(e.x - W.hero.x, e.z - W.hero.z) < 4.5); this.ui.touchC.setAct(!!near && !blocked && !foe2); }
+    if (this.R.fixed?.pan && this.mode === 'tower') this.ui.updOff(W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn').map(e => ({ ...this.R.toScreen(this.v1.set(e.x, 1, e.z)), boss: e.boss }))); else if (this.ui.hud) this.ui.updOff([]);
     // ボスの体力
-    const b = W.enemies.find(e => e.boss && e.state !== 'rest'); if (b) this.ui.setBoss(b.d.name, b.hp / b.max);
+    const b = W.enemies.find(e => e.boss && e.state !== 'rest' && e.state !== 'spawn'); if (b) this.ui.setBoss(b.d.name, b.hp / b.max);
     this.achT -= dt; if (this.achT <= 0) { this.achT = 1.5; Ach.check(a => this.ui.achToast(a)); }
     if (this.mode === 'train' && this.dps?.on) this.updDps(); if (Tutorial.cur && !this.paused && !this.ui.modal) Tutorial.cur.update(dt); if (this.ui.hud) { this.ui.updParty(this.party.list); this.ui.updHud(W.hero); this.ui.updSkills(W.skills, W.hero.w.id); }
     this.R.follow(W.hero.x, W.hero.z, dt); this.R.focusOn(W.hero.x, 1, W.hero.z, dt); if (this.fx.list.length) this.R.wake(6); this.fx.update(held ? dt : gdt, held && this.mode === 'tower'); this.R.render(); Input.endFrame();
   }
-  petCd = 0; dps: any = null; party!: Party;
+  uiOn = false; v1 = new THREE.Vector3(); petCd = 0; dps: any = null; party!: Party;
   petAct(dt: number) { const W = this.W, p = this.pet!, b = this.petBranch, lv = 1 + this.petLv * .06; this.petCd -= dt; if (this.petCd > 0) return; const col = new THREE.Color(p.col).getHex(); const H = W.hero;
     const foes = W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.d.id !== 'dummy'); const tgt = foes.sort((a, c) => Math.hypot(a.x - this.petX, a.z - this.petZ) - Math.hypot(c.x - this.petX, c.z - this.petZ))[0];
     const base = 7 * H.st.pet * lv * (1 + this.run.floor * .05);

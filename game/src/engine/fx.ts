@@ -4,7 +4,8 @@ import { busy } from './forms';
 import { VS, MIST_FS, MISTCOL_FS, SLASH_FS, SHOCK_FS, INK_FS } from './shaders';
 import { Renderer } from './renderer';
 import { spriteLightTick } from './sprite';
-import { erupt, famOfCol, rockSpears, ice as iceForm, puffT } from './forms';
+import { famOfCol, puffT } from './forms';
+import { erupt } from './erupt';
 // 粒子(加算合成の光の粒): 1つのPointsでまとめて描く
 const MAXP = 2000;
 class Particles {
@@ -99,7 +100,7 @@ export class FX {
   // 炸裂: ふくらむ光の半球・飛び散る石・焦げ跡
   burst(x: number, z: number, r: number, col: number) { this.shock(x, z, r, col); erupt(famOfCol(col), x, z, r * .8, 'burst' + col, Math.min(1.4, .7 + r * .15)); }
   // 床から突き出る岩(連鎖・帯・柱の攻撃)
-  spikes(x: number, z: number, r: number, col: number) { const f = famOfCol(col); if (f === 'ice') iceForm(x, z, r, 'sp' + col, 1, 1.2); else { const hsl = { h: 0, s: 0, l: 0 }; new THREE.Color(col).getHSL(hsl); rockSpears(x, z, r, 'sp' + col, 1, 1.2, hsl.s > .35 ? col : undefined); } this.shock(x, z, r, col); this.scorch(x, z, r * 1.8, r * 1.8); }
+  spikes(x: number, z: number, r: number, col: number) { const f = famOfCol(col); erupt(f === 'ice' || f === 'shadow' || f === 'thorn' || f === 'lava' ? f : 'rock', x, z, r, 'sp' + col, 1); this.shock(x, z, r, col); this.scorch(x, z, r * 1.8, r * 1.8); }
   // 敵の斬撃: 厚みのある刃の弧
   slab(x: number, z: number, ang: number, arc: number, r: number, col: number) { solidSlash(x, z, ang, Math.min(6.28, arc), r, famCol(col), { col, w: .42 }); }
   // 地面から突き上げる一撃(連鎖・輪の攻撃)

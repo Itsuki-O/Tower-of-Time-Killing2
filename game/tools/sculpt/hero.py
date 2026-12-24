@@ -101,14 +101,17 @@ def build(s,p,O):
   hy=p['HY'];hc=T((0,43.6,1.0+p['head']*-4),.8);s.g('nk');s.cap(T((0,36,.2)),hc+A(0,-3,-.6),1.8,1.7,sk);female=O in('mage','kimono')
   s.push(hc,ry(tw*.6+hy)@rx(-p['head']*.9+ln*.012),1.56);x_=p['x'];closed=p['blink'] or x_=='close' or ty=='sit'
   dk=s.mat(0x1c1020,spec=0);wh=s.mat(0xfaf6f2,sh=0xb8b0c4,sss=.6,spec=0);s.g('head');s.el((0,1,0),(4.2,4.3,4.2),sk,k=1);s.el((0,-1.6,1.1),(2.9,2.4,2.8),sk,k=1.8);s.el((0,-2.9,2.0),(1.2,.9,1.1),sk,k=1.1);s.el((0,-.6,4.2),(.4,.6,.5),sk,k=.5)
-  ir=s.mat(shade(C['eye'],.8),sh=shade(C['eye'],.45),hi=C['eye'],spec=0);sh_=x_ in('shout','surprise');e_=1.15 if x_=='surprise' else 1.
+  ir=s.mat(shade(C['eye'],.8),sh=shade(C['eye'],.45),hi=C['eye'],spec=0);sh_=x_ in('shout','surprise');e_=1.15 if x_=='surprise' else .8 if x_ in('grim','grimt') else 1.;bt={'grim':.6,'grimt':.6,'sad':-.55,'sadt':-.55}.get(x_,0);by=.5 if x_=='surprise' else 0
   for x in(-1,1):
     s.el((x*4.1,.1,-.2),(.6,1.2,.9),sk,k=.4)
     if closed:s.bez((x*.95,.35,4.05),(x*1.8,-.15,3.9),(x*2.75,.45,3.2),.22,.2,dk)
     else:
       s.el((x*1.8,.35,3.45),(.98,1.05*e_,.7),wh);s.el((x*1.72,.2,3.95),(.72,1.0*e_,.42),ir);s.el((x*1.7,.0,4.22),(.4,.62,.22),dk);s.el((x*1.5,.75,4.3),(.26,.26,.12),wh);s.cap((x*.85,1.3*e_,4.05),(x*2.8,1.2*e_,3.15),.32,.38,dk)
-    s.cap((x*.8,2.4 if not sh_ else 2.2,3.95),(x*2.7,2.6,3.2),.2,.16,s.mat(shade(C['hair'],.6)))
+    s.cap((x*.8,(2.4 if not sh_ else 2.2)-bt*.7+by,3.95),(x*2.7,2.6+bt*.4+by,3.2),.2,.16,s.mat(shade(C['hair'],.6)))
   if sh_:s.el((0,-2.0,3.75),(.6,.6,.35),s.mat(0x641420))
+  elif x_ in('talk','grimt','sadt'):s.el((0,-1.98,3.78),(.62,.34,.32),s.mat(0x7a2430))
+  elif x_=='smile':s.bez((-.95,-1.72,3.62),(0,-2.35,3.95),(.95,-1.72,3.62),.14,.14,s.mat(0x9a3a40))
+  elif x_=='smilet':s.bez((-.95,-1.66,3.62),(0,-2.5,3.95),(.95,-1.66,3.62),.32,.32,s.mat(0x7a2430))
   else:s.bez((-.5,-1.95,3.78),(0,-1.98,4.0),(.5,-1.95,3.78),.1,.1,s.mat(0xb8645c,sss=.5))
   hr=s.mat(C['hair'],sh=C['hs'],spec=.35,gloss=16);HD=dict(k=.55);t2=(p['tf'] if p['tf'] is not None else fl*1.2+(2 if p['walk'] else 0)+(-tw*3 if ty=='atk' else 0))*.45;s.g('hair')
   def lk(a,m,b,r0=1.4,r1=.1):s.bez(a,m,b,r0,r1,hr,**HD)

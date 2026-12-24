@@ -5,8 +5,7 @@ import { TREE, TNode, BRANCHES } from '../game/startree';
 import { Sfx } from '../engine/audio';
 import { skillGlyph } from './ui';
 import { Platform } from '../platform';
-import { stoneURL, orbURL } from './treecard';
-let _st = false; export function ensureStone() { if (_st) return; _st = true; document.documentElement.style.setProperty('--stone', `url(${stoneURL()})`); }
+export function ensureStone() { }
 
 type Cand = { tree: 'c' | 'w'; n: TNode | WNode; s: number };
 const KN: Record<string, string> = { skill: '新しい技', pass: '受け身', stat: '能力', up: '技の強化', key: '要の力', ougi: '奥義', oup: '奥義の強化', dodge: '回避の型', style: '流派', mod: '改造' };
@@ -20,15 +19,15 @@ export function roll(w: string): Cand[] { const c = candidates(w); if (!c.length
   if (pick.length === 3 && pick.every(p => p.tree === pick[0].tree)) { const other = c.find(x => x.tree !== pick[0].tree); if (other) pick[2] = other; }
   return pick; }
 export function showPick(w: string, list: Cand[], o: { onDone: () => void; onTree: () => void }) {
-  ensureStone(); const el = document.createElement('div'); el.className = 'pickm'; let sel = 0; let done = false;
+  const el = document.createElement('div'); el.className = 'pickm'; let sel = 0; let done = false;
   const wname = (window as any).GAME?.W?.hero?.w?.name || '武器';
   const col = (c: Cand) => c.tree === 'c' ? (BRANCHES[(c.n as TNode).br]?.col || '#ffe6a0') : ((c.n as WNode).col || Build.tree(w)?.br[(c.n as WNode).b]?.col || '#9ad8ff');
   const kind = (c: Cand) => c.tree === 'c' ? `星脈の回路 ・ ${BRANCHES[(c.n as TNode).br]?.name || ''}の道${(c.n as TNode).kind === 'fork' ? ' ・ 分かれ道' : (c.n as TNode).kind === 'key' ? ' ・ 要の星' : (c.n as TNode).kind === 'hyb' ? ' ・ 合わせ星' : ''}` : `${wname}のツリー ・ ${(c.n as WNode).derived ? '派生技' : (c.n as WNode).fork ? '技の分かれ道' : (c.n as WNode).bk ? '道の極意' : KN[(c.n as WNode).k] || '強化'}`;
   const nm = (c: Cand) => c.tree === 'c' ? (c.n as TNode).name : ((c.n as WNode).k === 'ougi' ? (c.n as WNode).name || (c.n as WNode).n : (c.n as WNode).n);
   const desc = (c: Cand) => c.tree === 'c' ? (c.n as TNode).desc : (c.n as WNode).d;
-  const draw = () => { el.innerHTML = `<div class="pk"><h2>強化をひとつ選ぶ</h2><div class="sub">空きSP 共通 <b>${Build.cfree()}</b> ・ ${wname} <b>${Build.free(w)}</b> ― 時間は止まっています</div>
-    <div class="cards">${list.map((c, i) => { const n: any = c.n; const g = c.tree === 'w' && (n.k === 'skill' || n.k === 'ougi') ? skillGlyph(n.k === 'ougi' ? { ...n, k: 'ougi' } : n, col(c)) : ''; return `<button class="card ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${col(c)}">${Platform.mobile ? '' : `<i class="no">${i + 1}</i>`}<small class="kd">${kind(c)}</small>${g ? `<span class="gl">${g}</span>` : `<span class="gl orb"><img src="${orbURL(col(c), 'avail', n.kind === 'key' || n.k === 'key' || n.k === 'oup')}"></span>`}<b>${nm(c)}</b><p>${desc(c)}</p><span class="cs">${c.n.cost} SP</span></button>`; }).join('')}</div>
-    <div class="bts"><button data-p="later">あとで(SPを残す)${Platform.mobile ? '' : ' [Esc]'}</button><button data-p="tree">ツリーで選ぶ${Platform.mobile ? '' : ' [Tab]'}</button></div></div>`; };
+  let first = true; const draw = () => { el.innerHTML = `<div class="pk ${first ? 'first' : ''}"><header><h2>力をひとつ選ぶ</h2><p>残りSP 共通 <b>${Build.cfree()}</b> ・ ${wname} <b>${Build.free(w)}</b><small>時間は止まっています</small></p></header>
+    <div class="cards">${list.map((c, i) => { const n: any = c.n; const g = c.tree === 'w' && (n.k === 'skill' || n.k === 'ougi') ? skillGlyph(n.k === 'ougi' ? { ...n, k: 'ougi' } : n, col(c)) : ''; return `<button class="card ${i === sel ? 'sel' : ''}" data-i="${i}" style="--c:${col(c)};--i:${i}">${Platform.mobile ? '' : `<i class="no">${i + 1}</i>`}<span class="gl">${g || `<b>${[...nm(c).replace(/[「」のをに]/g, '')][0] || '力'}</b>`}</span><span class="tx"><small>${kind(c)}</small><strong>${nm(c)}</strong><span class="ds">${desc(c)}</span></span><span class="cs">${c.n.cost}<small>SP</small></span></button>`; }).join('')}</div>
+    <footer><button class="btn" data-p="later">あとで決める${Platform.mobile ? '' : '<span class="kbd">Esc</span>'}</button><button class="btn" data-p="tree">星脈の回路で選ぶ${Platform.mobile ? '' : '<span class="kbd">Tab</span>'}</button></footer></div>`; first = false; };
   draw(); document.body.appendChild(el); Sfx.play('ui');
   const close = () => { if (done) return; done = true; removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 220); };
   const choose = (i: number) => { const c = list[i]; if (!c) return; const ok = c.tree === 'c' ? Build.learnC(c.n.id) : Build.learn(w, c.n.id); if (!ok) { Sfx.play('denied'); close(); o.onDone(); return; /* もう覚えている・足りない: 画面に閉じこめない */ } Sfx.play('levelup'); const card = el.querySelectorAll('.card')[i] as HTMLElement; card?.classList.add('got'); const G = (window as any).GAME; G?.W?.hero?.refresh(); G?.fx?.pillar?.(G.W.hero.x, G.W.hero.z, parseInt(col(c).slice(1), 16)); setTimeout(() => { close(); o.onDone(); }, 380); };

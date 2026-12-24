@@ -201,15 +201,26 @@ def h_hood(s,P,m,eye=0xff4040,face=None,peak=1.,dark=True):
   s.el((0,3.9,4.6),(3.3,4,3.4),dk,op=1,k=.5);s.g('face');s.el((0,3.8,1.6),(3.3,3.9,2.6),face if face is not None else dk);s.g('eyes')
   if eye is not None:
     for x in(-1,1):s.el((x*1.35,4.3,4.05),(.75,.5,.5),s.glow(eye),R=rz(x*.25))
+X={} # 表情: eye(開き) brow(眉の傾き) m(口の形)
 def face(s,P,skin,iris=0x4a80d0,mouth=True,brow=0x3a2a28,k=1.,female=False,closed=False,ear=True):
+  if X:closed=X.get('closed',closed)
+  eo=X.get('eye',1.);bt=X.get('brow',0.);by=X.get('by',0.);ms=X.get('m')
   dk=s.mat(0x181018,spec=0);w=s.mat(0xf6f2ec);s.g('head');s.el((0,5.3,0),(4.4,4.7,4.5),skin,k=1);s.el((0,2.6,1.2),(3.1,2.7,3.1),skin,k=1.8);s.el((0,1.2,2.4),(1.4,1.1,1.4),skin,k=1.2);s.el((0,3.5,4.5),(.55,.8,.7),skin,k=.6)
   for x in(-1,1):
     if ear:s.el((x*4.3,4.2,-.2),(.7,1.3,1),skin,k=.4)
     if closed:s.cap((x*1.0,4.3,4.25),(x*2.7,4.35,3.5),.24,.24,dk)
     else:
-      s.el((x*1.85,4.4,3.75),(1.05,1.05 if female else .8,.7),w);s.el((x*1.8,4.35,4.2),(.68,.9 if female else .72,.45),s.mat(iris,hi=0xc8f0ff));s.el((x*1.8,4.3,4.5),(.33,.45,.25),dk);s.el((x*1.55,4.75,4.62),(.24,.24,.15),s.glow(0xffffff));s.cap((x*.9,5.35,4.35),(x*2.85,5.2,3.4),.27,.3,dk)
-    s.cap((x*.8,6.3,4.3),(x*2.9,6.6,3.3),.26,.2,s.mat(brow))
-  if mouth:s.el((0,1.9,3.9),(.85,.12+P.j*.7,.35),s.mat(0x7a2430))
+      s.el((x*1.85,4.4,3.75),(1.05,(1.05 if female else .8)*eo,.7),w);s.el((x*1.8,4.35,4.2),(.68,(.9 if female else .72)*min(eo,1.1),.45),s.mat(iris,hi=0xc8f0ff));s.el((x*1.8,4.3,4.5),(.33,.45,.25),dk);s.el((x*1.55,4.75,4.62),(.24,.24,.15),s.glow(0xffffff));s.cap((x*.9,4.4+.95*eo,4.35),(x*2.85,4.4+.8*eo,3.4),.27,.3,dk)
+    s.cap((x*.8,6.3+by-bt*.7,4.3),(x*2.9,6.6+by+bt*.5,3.3),.26,.2,s.mat(brow))
+  if ms:
+    mm=s.mat(0x7a2430)
+    if ms=='o':s.el((0,1.8,3.95),(.62,.72,.35),mm)
+    elif ms=='t':s.el((0,1.85,3.95),(.85,.42,.35),mm)
+    elif ms=='smile':s.bez((-1.25,2.2,3.7),(0,1.35,4.2),(1.25,2.2,3.7),.16,.16,mm)
+    elif ms=='grin':s.bez((-1.25,2.3,3.7),(0,1.2,4.2),(1.25,2.3,3.7),.36,.36,mm)
+    elif ms=='flat':s.cap((-.8,1.85,3.95),(.8,1.85,3.95),.13,.13,mm)
+    elif ms=='frown':s.bez((-1.0,1.6,3.75),(0,2.2,4.1),(1.0,1.6,3.75),.15,.15,mm)
+  elif mouth:s.el((0,1.9,3.9),(.85,.12+P.j*.7,.35),s.mat(0x7a2430))
 def crown(s,m,y=9,r=3.6,n=6,h=3.4,gem=None,z=-.2):
   s.g('crown');s.cone((0,y,z),(0,y+1.6,z),r,r*1.08,m,o=.2);s.el((0,y+1.8,z),(r*.86,1.2,r*.86),m,op=1)
   for i in range(n):

@@ -39,8 +39,8 @@ export class Enemy {
     this.hbBg = new THREE.Mesh(new THREE.PlaneGeometry(bw + .06, .12), bm(0x0a0610)); this.hb = new THREE.Mesh(new THREE.PlaneGeometry(bw, .07), bm(d.tier >= 2 ? 0xffb040 : 0xff5d73)); this.hb.geometry.translate(bw / 2, 0, 0); this.hb.position.set(-bw / 2, 0, .001);
     this.hbBg.add(this.hb); this.hbBg.renderOrder = 12; this.hb.renderOrder = 13; this.hbBg.visible = false; if (!this.boss) W.R.scene.add(this.hbBg);
     for (const m of d.moves || []) this.cds.set(m.id, (m.cd || 3) * (.3 + Math.random() * .5));
-    if (this.boss && d.orn) this.ornament(d.orn);
-    if (d.id !== 'dummy') { W.fx.mist(x, z, Math.max(.7, d.r * 1.3) * (this.boss ? 1.6 : 1)); Sfx.play('spawn'); }
+    if ((this.boss || d.elite) && d.orn) this.ornament(d.orn);
+    if (d.id !== 'dummy' && !this.boss) { W.fx.mist(x, z, Math.max(.7, d.r * 1.3) * (this.boss ? 1.6 : 1)); Sfx.play('spawn'); }
   }
   orn: THREE.Group | null = null; ornUp: ((t: number) => void) | null = null;
   // 主の飾り: 光輪・漂う光・冠・光の翼・足もとの紋・炎・浮かぶ破片・回る輪
@@ -53,6 +53,8 @@ export class Enemy {
     this.W.R.scene.add(g); this.orn = g;
     this.ornUp = (t) => { g.position.set(this.x, this.h, this.z); items.forEach((o, i) => { if (kind === 'shards') { const a = t * 1.5 + i; o.position.set(Math.cos(a) * 1.1, H * .6 + Math.sin(t * 2 + i) * .3, Math.sin(a) * .7); o.rotation.y = t * 3; } else if (kind === 'wings') o.rotation.y = o.userData.s * (.3 + Math.sin(t * 4) * .25); else if (kind === 'runes' || kind === 'rings') o.rotation.z = t * (i ? -.8 : .6); else if (kind === 'halo') o.rotation.z = t; else if (kind === 'crown') o.position.y = H + .45 + Math.sin(t * 3 + i) * .03; });
       if ((kind === 'motes' || kind === 'flames') && Math.random() < .6) this.W.fx.p.emit({ x: this.x + (Math.random() - .5) * 1.6, y: this.h + Math.random() * H, z: this.z + (Math.random() - .5), vy: kind === 'flames' ? 2 : .6, c, s: kind === 'flames' ? .3 : .15, life: .8 }); }; }
+  // 主の気分: 挑戦ごとに、好む技の傾向と出だしが変わる(強さは変えない)
+  mood = 0; opened = 0; guardT = 0;
   seatH = 0; get h() { return this.state === 'rest' ? this.seatH : this.state === 'leap' ? Math.sin(Math.min(1, this.leapT) * Math.PI) * 3.2 : (this.d.fly ? .9 + Math.sin(this.W.time * 3 + this.x) * .15 : 0); }
   get col() { return this.d.col || 0xffa060; }
   // ---- 毎フレーム ----
@@ -75,12 +77,16 @@ export class Enemy {
         let b: Move | null = null, bc = 1e9; for (const m of this.d.moves || []) { const c = Math.max(0, this.cds.get(m.id) ?? 0) + (dist > (m.range || 3) ? .4 : 0); if (c < bc) { bc = c; b = m; } } if (b) { want = Math.max(.7, (b.range || 3) * .8); if (b.min && dist < b.min * 1.1) back = 1; } }
       let mvx = 0, mvz = 0; if (back) { mvx = -this.fx; mvz = -this.fz; } else if (ai !== 'static') { if (dist > want) { mvx = this.fx; mvz = this.fz; } else if (ai === 'ranged' && dist < want * .6) { mvx = -this.fx; mvz = -this.fz; } }
       if (ai === 'flyer' || this.d.fly) { const s = Math.sin(this.t * 3 + this.x) * .9; mvx += -this.fz * s; mvz += this.fx * s; }
+      // 役割の連携: 盾役は、撃ち手や支え手と主人公のあいだに立つ。支え手は仲間の後ろへ下がる
+      if (!this.boss && dist > this.reach * .95 && this.hunger < 4) { const rl = (this.d as any).role; if (rl === 'tank') { let a: Enemy | null = null, ad = 1e9; for (const o of W.enemies) if (o !== this && o.state !== 'dying' && ((o.d as any).role === 'ranged' || (o.d as any).role === 'support')) { const q = Math.hypot(o.x - this.x, o.z - this.z); if (q < ad) { ad = q; a = o; } } if (a && ad < 9) { const ax = H.x - a.x, az = H.z - a.z, al = Math.hypot(ax, az) || 1; const px = a.x + ax / al * Math.min(2.6, al * .5) - this.x, pz = a.z + az / al * Math.min(2.6, al * .5) - this.z, pl = Math.hypot(px, pz); if (pl > .5) { mvx = mvx * .35 + px / pl * .8; mvz = mvz * .35 + pz / pl * .8; } } } else if (rl === 'support' && dist < 4.5) { mvx = -this.fx * .8; mvz = -this.fz * .8; } }
+      if ((this.d as any).elite === 'c') { this.guardT -= dt; if (this.guardT <= 0) { this.guardT = 9; for (const o of W.enemies) if (o !== this && !o.boss && o.state !== 'dying' && Math.hypot(o.x - this.x, o.z - this.z) < 6) { o.shield = Math.max(o.shield, o.max * .14); SO.wreath(() => [o.x, o.z], { o: 'shield', f: 'blade', k: 'elc', h: .4, h2: .3, h3: .2, w: '' }, 5, 1, .9); } } }
       if (W.formMode && !this.boss && dist > 3) { const sd = this.W.enemies.indexOf(this) % 2 ? 1 : -1; mvx += -this.fz * sd * .45; mvz += this.fx * sd * .45; } // 挟みこむように回りこむ
       for (const o of W.enemies) if (o !== this && o.d.id !== 'dummy') { const ox = this.x - o.x, oz = this.z - o.z, od = Math.hypot(ox, oz); if (od < (this.d.r + o.d.r) * 1.2 && od > .01) { mvx += ox / od * .8; mvz += oz / od * .8; } }
       // 柱や段差に引っかかったら、壁ぞいに回りこむ
       if (this.side > 0) { this.side -= dt; const c = Math.cos(1.25 * this.sideD), s = Math.sin(1.25 * this.sideD); const ax = this.fx * c - this.fz * s, az = this.fx * s + this.fz * c; mvx = ax; mvz = az; }
       const l = Math.hypot(mvx, mvz); if (l > 1) { mvx /= l; mvz /= l; } this.wish = Math.min(1, l) * sp;
       this.vx = mvx * sp; this.vz = mvz * sp; this.a.play(l > .1 ? 'walk' : 'idle');
+      if (this.gcd <= 0 && !this.boss && this.hunger < 4) { let n = 0; for (const o of W.enemies) if (o.state === 'wind' && !o.boss) n++; if (n >= Math.min(5, 3 + Math.floor((W.floor || 1) / 30))) this.gcd = .12 + Math.random() * .18; }
       if (this.gcd <= 0) { const m = this.pick(dist); if (m) this.startMove(m); else if (this.hunger > 5 && dist > this.reach && !(this.rootT > 0)) this.hopTo(H.x - this.fx * this.reach * .6, H.z - this.fz * this.reach * .6); }
     } else if (this.state === 'wind') {
       this.vx = this.vz = 0; const m = this.mv!; const T = m.wind * (W.memory.dodgeRate > .55 ? 1.2 : 1) * (this.phase >= 2 ? .85 : 1);
@@ -133,10 +139,12 @@ export class Enemy {
       if (M.dodgeRate > .5 && ['aoe', 'strikeRing', 'spikeLine', 'barrage', 'sweepWall'].includes(k)) w += 1.2; // よく避ける → 面で押さえる
       if (M.far > M.near * 1.5 && ['blink', 'leap', 'shot', 'beam'].includes(k)) w += 1.2; // 遠くにいる → 飛びこむ・撃つ
       if (M.near > M.far * 1.5 && ['wind', 'aoe', 'melee'].includes(k)) w += .8;
+      if (this.boss && this.mood) { const g = ['melee', 'leap', 'pull', 'wind'].includes(k) ? 1 : ['shot', 'beam', 'barrage', 'lob', 'waves'].includes(k) ? 2 : 3; if (g === this.mood) w += .9; if (this.opened < 2 && g === (this.mood % 3) + 1) w += 1.4; if (this.lastK === m.id) w -= .7; }
       if (k === 'summon' && this.summoned >= (m.max || 3)) w = -1; if (k === 'buff' && this.hp > this.max * .8 && m.buff !== 'shield') w *= .3;
       if (w > bw) { bw = w; best = m; } }
-    return best;
+    if (best) { this.opened++; this.lastK = best.id; } return best;
   }
+  lastK = '';
   // ---- 予兆の床 ----
   tele(shape: number, w: number, h: number, delay = 0, arc = 1, inner = .6, col?: number) {
     const { m, mat } = teleMesh(shape, w, h, new THREE.Color(col ?? this.mv?.tcol ?? this.mv?.col ?? this.col).lerp(new THREE.Color(1, .25, .15), .5), { arc, inner }); this.W.R.scene.add(m); const T: Tele = { m, mat, x: 0, z: 0, shape, w, h, ang: 0, r: 0, delay }; this.teles.push(T); return T;

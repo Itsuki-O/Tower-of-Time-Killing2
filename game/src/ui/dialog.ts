@@ -1,0 +1,22 @@
+// 会話: 大きな立ち絵(まばたき・口の動き・表情・しぐさ)と、画面の下いっぱいの帯。選択肢は立ち絵と反対側に積む
+import { h, UIP, menuKeys } from './kit';
+import { Sfx } from '../engine/audio';
+import { Save } from '../game/save';
+import { Platform } from '../platform';
+type Mood = 'n' | 's' | 'g' | 'd' | 'u'; const WHO: [RegExp, string][] = [[/ミルラ/, 'guide'], [/アステル|^\?\?\?$|？？？/, 'exhero'], [/主人公|^ぼく$|^俺$/, 'hero']];
+const ims = new Map<string, HTMLImageElement>(); const img = (w: string, e: string) => { const k = w + '_' + e; let i = ims.get(k); if (!i) { i = new Image(); i.src = `${UIP}bust/${k}.webp`; ims.set(k, i); } return i; };
+export const preBust = (w: string) => { for (const e of ['n', 'b', 't', 's', 'st', 'g', 'gt', 'd', 'dt', 'u']) img(w, e).decode?.().catch(() => { }); };
+// 言葉から表情を決める。行頭に [笑][真][悲][驚] と書けば、それを優先する
+export function moodOf(s: string): [Mood, string] { const m = /^\[(笑|真|悲|驚|普)\]/.exec(s); if (m) return [({ 笑: 's', 真: 'g', 悲: 'd', 驚: 'u', 普: 'n' } as any)[m[1]], s.slice(3)]; if (/！？|!\?|まさか|なんと|驚/.test(s)) return ['u', s]; if (/危|気をつけ|覚悟|恐|戻れ|強い|主が|倒れ|斬れ|敵/.test(s)) return ['g', s]; if (/寂|悲|退屈|忘れ|誰も|失|ため息|……$/.test(s)) return ['d', s]; if (/よく来|ようこそ|嬉|楽し|いい|ふふ|ほほ|おめでとう|よくやった|頼も|大丈夫|待って/.test(s)) return ['s', s]; return ['n', s]; }
+export function openDialog(ui: { dlgOpen: boolean; add: (e: HTMLElement) => HTMLElement }, who: string, lines: string[], choices?: string[]) { return new Promise<number>(res => { ui.dlgOpen = true; const w = WHO.find(([r]) => r.test(who))?.[1] || '';
+  const el = h(`<div class="dialog ${w ? '' : 'solo'}">${w ? '<div class="bst"><img alt=""></div>' : ''}<div class="box"><div class="who">${who}</div><div class="txt"></div><div class="nx">${Platform.mobile ? '触れて進む ▼' : '▼'}</div></div><div class="choices"></div></div>`); ui.add(el); if (w) preBust(w);
+  const tx = el.querySelector('.txt') as HTMLElement, ch = el.querySelector('.choices') as HTMLElement, bs = el.querySelector('.bst') as HTMLElement | null, pic = bs?.querySelector('img') as HTMLImageElement | null; let i = 0, typing = 0 as any, full = '', mood: Mood = 'n', open = false, alive = true, blink = 0 as any, asked = false; let stopK: (() => void) | null = null;
+  const face = (e: string) => { if (pic) { const im = img(w, e); if (pic.src !== im.src) pic.src = im.src; } }; const rest = () => face(mood === 'n' ? 'n' : mood); const talkF = () => face(mood === 'u' ? 'u' : mood === 'n' ? 't' : mood + 't');
+  const wink = () => { if (!alive) return; blink = setTimeout(() => { if (!alive) return; if (mood !== 'u' && !open) { face('b'); setTimeout(() => { if (alive && !typing) rest(); }, 120); } wink(); }, 1900 + Math.random() * 2600); }; if (pic) wink();
+  const act = () => { if (!bs) return; bs.classList.remove('jump', 'shk', 'nod'); void bs.offsetWidth; bs.classList.add(mood === 'u' ? 'jump' : mood === 'g' ? 'shk' : 'nod'); };
+  const done = () => { clearInterval(typing); typing = 0; open = false; rest(); el.classList.add('wait'); if (i === lines.length - 1 && choices && !asked) ask(); };
+  const show = () => { const [m, s] = moodOf(lines[i]); const was = mood; mood = m; full = s; let k = 0; tx.textContent = ''; el.classList.remove('wait'); if (i === 0 || was !== m) act(); clearInterval(typing); typing = setInterval(() => { k++; tx.textContent = full.slice(0, k); const c = full[k - 1] || ''; const q = /[、。…！？\s]/.test(c); if (k % 3 === 0) { open = !open && !q; open ? talkF() : rest(); } if (k % 2 === 0 && !q) Sfx.play('ui', .5); if (k >= full.length) done(); }, 28 / (Save.d.settings.textSpeed || 1)); };
+  const ask = () => { asked = true; el.classList.add('ask'); ch.innerHTML = ''; choices!.forEach((c, j) => { const b = h(`<button class="btn" style="--i:${j}">${c}</button>`); b.onclick = e => { e.stopPropagation(); Sfx.play('ok'); close(j); }; ch.appendChild(b); }); stopK = menuKeys(ch, '.btn'); };
+  const close = (r: number) => { if (!alive) return; alive = false; clearInterval(typing); clearTimeout(blink); stopK?.(); removeEventListener('keydown', key); el.classList.add('out'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 150); ui.dlgOpen = false; setTimeout(() => res(r), 50); };
+  const next = () => { if (typing) { tx.textContent = full; done(); return; } if (i === lines.length - 1) { if (!choices) close(0); return; } i++; Sfx.play('tab', .5); show(); };
+  const key = (e: KeyboardEvent) => { if (['KeyE', 'Enter', 'Space', 'KeyJ'].includes(e.code)) { e.preventDefault(); next(); } }; el.onclick = next; setTimeout(() => { if (alive) addEventListener('keydown', key); }, 80); rest(); show(); }); }

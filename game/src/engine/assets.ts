@@ -5,7 +5,7 @@ export interface Sheet extends SheetMeta { key: string; tex: THREE.Texture; img:
 const base = import.meta.env.BASE_URL;
 // HD-2D版のドット絵(sprites_hd/)。?oldart で改修前の絵(sprites/)に戻せる。HD版に無いものは元の絵を使う
 const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldart'); let HDM: Set<string> = new Set();
-const sp = (f: string) => (/^(hero6|pv_)/.test(f) || (!OLD && HDM.has(f)) ? 'sprites_hd/' : 'sprites/') + f;
+const sp = (f: string) => (/^(hero7|pv_)/.test(f) || (!OLD && HDM.has(f)) ? 'sprites_hd/' : 'sprites/') + f;
 export const Assets = {
   meta: {} as Record<string, SheetMeta>, sheets: {} as Record<string, Sheet>, tex: {} as Record<string, THREE.Texture>, news: [] as any[],
   // 画像の読み込み: 失敗や待ちぼうけのときは3回までやり直す(電波が途切れても進行不能にしない)
@@ -30,7 +30,7 @@ export const Assets = {
   // 主人公: 共通の動き → 剣(見本や鏡写しの敵にも使う)。ほかの武器は、持つときに読む
   async heroBase() { await this.heroPart('move'); await this.heroPart('sword'); },
   // 着ている服の絵が読めないときは、はじめの服で続ける(画面が止まらないように)
-  async heroPart(w: string) { const s = this.suf(); const L = [...new Set(['hero6_' + w + s, 'hero6_' + w])]; for (let i = 0; i < L.length; i++) try { await this.atlas(L[i], 'hero'); return; } catch (e) { if (i === L.length - 1) throw e; console.warn('主人公の絵が読めませんでした', L[i]); } },
+  async heroPart(w: string) { const s = this.suf(); const L = [...new Set(['hero7_' + w + s, 'hero7_' + w])]; for (let i = 0; i < L.length; i++) try { await this.atlas(L[i], 'hero'); return; } catch (e) { if (i === L.length - 1) throw e; console.warn('主人公の絵が読めませんでした', L[i]); } },
   suf() { const o = Save.d.outfit; return o && o !== 'base' ? '-' + o : ''; },
   sheetsFor(keys: string[]) { return Promise.all([...new Set(keys)].map(k => this.sheet(k))); },
   async init(progress: (p: number) => void) {

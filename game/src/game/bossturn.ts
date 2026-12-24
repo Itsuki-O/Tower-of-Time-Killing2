@@ -29,7 +29,8 @@ export class BossTurn {
   hex(c: number) { return '#' + c.toString(16).padStart(6, '0'); }
   // ---- 表示 ----
   banner(big: string, sub: string, col: number, bar: boolean, hold: number) { if (!this.ban) { this.ban = document.createElement('div'); this.ban.className = 'dtban'; document.body.appendChild(this.ban); }
-    this.ban.style.setProperty('--c', this.hex(col)); this.ban.innerHTML = `<div class="b">${big}</div><div class="s">${sub}</div>${bar ? '<div class="bar"><i></i></div>' : ''}`; this.ban.classList.remove('on'); void this.ban.offsetWidth; this.ban.classList.add('on'); this.banT = hold; }
+    this.ban.style.setProperty('--c', this.hex(col)); this.ban.innerHTML = `<div class="b">${big}</div><div class="s">${sub}</div>${bar ? '<div class="bar"><i></i></div>' : ''}`; this.ban.classList.remove('on', 'min'); void this.ban.offsetWidth; this.ban.classList.add('on'); this.banT = hold; this.banS = bar ? 2.6 : 0; }
+  banS = 0;
   // 部屋を移るとき: 必殺の途中でも全部片づける
   reset() { if (this.show) { this.show.finish(); this.show.el.remove(); this.show = null; } if (this.on) { const e = this.e; this.end(true); if (e) (e as any).dturn = false; } this.on = false; this.e = null; this.clearAura(); this.ban?.classList.remove('on'); this.banT = 0; document.querySelectorAll('.bossintro').forEach(x => x.remove()); }
   // ---- 主の登場 ----
@@ -42,6 +43,7 @@ export class BossTurn {
   clearAura() { if (this.shadeM) { const m = this.shadeM; m.parent?.remove(m); (m.material as THREE.Material).dispose(); this.shadeM = null; } }
   // ---- 毎フレーム ----
   tick(dt: number, inTower: boolean) { const W = this.W; if (this.show) { try { this.show.tick(dt); } catch (er) { console.error(er); this.show.finish(); } if (this.show.done) this.show = null; else return; }
+    if (this.banS > 0) { this.banS -= dt; if (this.banS <= 0) this.ban?.classList.add('min'); }
     if (this.banT > 0) { this.banT -= dt; if (this.banT <= 0) this.ban?.classList.remove('on'); }
     const boss = W.enemies.find(e => e.boss && e.state !== 'dying' && e.state !== 'spawn' && e.d.id !== 'dummy') || null;
     if (boss && inTower) this.aura(boss, dt); else this.clearAura();
@@ -59,7 +61,7 @@ export class BossTurn {
     if ((e as any).dtN > 1) this.seq.reverse();
     const n = (e as any).dtN; const U = ultFor(e, n); const fk = (window as any).__forceUlt; if (fk) U.kind = fk; this.lk = this.lookOf(e); this.ult = new FieldUlt(this, e, U, n > 1 ? 1 : 0); this.ult.start(); this.lk = this.ult.L;
     W.R.shake = .6; Sfx.play('boss');
-    const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${U.text}(約${DUR}秒しのげば隙)`, this.col, true, 99); }
+    const nm = (e.d.sig || e.d.name + 'の猛攻') + ((e as any).dtN > 1 ? '・終' : ''); this.banner('避けろ!', `【${nm}】 ${U.text}<span class="q">(約${DUR}秒しのげば隙)</span>`, this.col, true, 99); }
   end(abort: boolean) { const W = this.W; const e = this.e; this.on = false; this.e = null; this.ult?.end(); this.ult = null; for (const z of this.haz) { z.m.parent?.remove(z.m); z.mat.dispose(); } this.haz = []; for (const m of this.misc) rmObj(m); this.misc = []; W.projs.filter(p => !p.hero).forEach(p => p.t = 99);
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }
     const perfect = this.hits === 0; e.state = 'stun'; (e as any).breakT = perfect ? 4 : 2; if ((e as any).dtN >= 2) { (e as any).rage = true; (e as any).atkMul = ((e as any).atkMul || 1) * 1.12; }

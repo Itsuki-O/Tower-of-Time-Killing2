@@ -16,7 +16,7 @@ export class Renderer {
   low = new URLSearchParams(location.search).has('lowgfx'); camTarget = new THREE.Vector3(); camOff = new THREE.Vector3(0, 13.8, 22); shake = 0; zoom = 1;
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: !Platform.mobile, powerPreference: 'high-performance' });
-    this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2));
+    this.r.setPixelRatio(this.low ? .5 : Math.min(devicePixelRatio, 2));
     _pr = (this.r as any).properties;
     this.r.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow'); this.r.shadowMap.type = Platform.mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
     this.cam = new THREE.PerspectiveCamera(38, 1, 0.5, 950);
@@ -76,9 +76,9 @@ export class Renderer {
   sway = 0;
   nopost = new URLSearchParams(location.search).has('nopost');
   // 自動の画質合わせ: 重いときは解像度を少し下げ、余裕があれば戻す(なめらかさ優先)
-  ft = 16; fT = 0; last = performance.now(); prMax = Math.min(devicePixelRatio, Platform.mobile ? 1.5 : 2); auto = true;
+  ft = 16; fT = 0; last = performance.now(); prMax = Math.min(devicePixelRatio, 2); prMin = Math.min(devicePixelRatio, Platform.mobile ? 1.1 : .85); auto = true;
   adapt() { const now = performance.now(); const d = Math.min(100, now - this.last); this.last = now; this.ft = this.ft * .95 + d * .05; this.fT += d; if (!this.auto || this.low || this.fT < 1500) return; this.fT = 0; const pr = this.r.getPixelRatio();
-    if (this.ft > 21 && pr > .7) { this.setPR(Math.max(.7, pr * .85)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
+    if (this.ft > 21 && pr > this.prMin) { this.setPR(Math.max(this.prMin, pr * .88)); if (this.ft > 30 && this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.scene.traverse(o => { const m = (o as any).material; if (m) m.needsUpdate = true; }); } } else if (this.ft < 14.5 && pr < this.prMax) this.setPR(Math.min(this.prMax, pr * 1.1)); }
   setPR(pr: number) { this.r.setPixelRatio(pr); this.comp.setPixelRatio(pr); this.resize(); }
   // 使い終わった描画プログラムを捨てさせない: 捨てると、次に同じ技が出た瞬間に作り直しでカクつく
   busyT = 90; wake(n = 40) { this.busyT = Math.max(this.busyT, n); }

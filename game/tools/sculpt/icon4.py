@@ -1,0 +1,100 @@
+# アプリの絵(アイコン)6代目: 夕陽を背にした主人公と塔。頭身を上げ、剣を構えて見据える。顔と髪は、この絵のために作り直す
+from icon2 import *
+from icon import tower as tower_a
+import hero as hero_m
+head2.SMALL[0]=False
+YAW,EL,SC=.50,-.06,6.5
+def hair_i(s,O,C,t2,back,g):
+  # 風を受けて流れる、とがった毛束。画面の右うしろへなびく
+  h=head2.Hair(s,0x2348c0,0x0a1450,hi=0x6fa4ff,band=5.2);lk=h.lk;h.cap((0,2.7,-1.75),(4.7,4.35,4.1))
+  h.g('bk')
+  for a,m,b,r0 in(((-1.6,5.2,-3.0),(-6.2,5.6,-3.0),(-8.8,1.6,-2.6),1.9),((-2.4,3.4,-3.2),(-6.6,2.0,-2.8),(-9.6,-2.2,-3.0),1.9),((-2.6,1.0,-3.2),(-5.8,-1.6,-2.6),(-9.4,-5.0,-3.4),1.8),((-2.0,-.8,-3.2),(-4.2,-3.8,-2.8),(-7.2,-7.0,-3.4),1.6),((0,-1.0,-3.8),(-1.0,-4.4,-4.4),(-3.6,-7.2,-4.6),1.6),((2.6,.4,-3.0),(3.8,-2.8,-3.4),(2.8,-6.2,-3.6),1.6),((3.6,2.4,-2.2),(5.4,-.4,-2.0),(4.8,-4.4,-2.2),1.6)):lk(a,m,b,r0,.06)
+  h.g('sd')
+  for a,m,b,r0 in(((3.7,4.2,.8),(5.3,1.4,1.4),(4.7,-3.6,1.9),1.35),((3.6,4.4,-1.2),(5.9,1.4,-1.0),(6.2,-2.0,-1.4),1.5),((-3.7,4.2,.8),(-5.1,1.6,1.2),(-5.0,-2.6,1.3),1.2),((-3.5,4.6,-1.2),(-6.2,2.4,-1.6),(-7.4,-.6,-2.8),1.4)):lk(a,m,b,r0,.05)
+  h.g('fr')
+  for a,m,b,r0 in(((2.2,6.0,1.4),(4.5,4.8,3.4),(4.3,-.6,3.3),1.15),((1.9,6.3,1.8),(3.4,5.6,4.7),(2.9,.5,4.7),1.25),((1.6,6.5,1.9),(1.9,6.3,5.3),(1.05,.4,5.2),1.2),((1.4,6.5,1.9),(-.2,6.6,5.4),(-.75,1.5,5.2),1.15),((1.2,6.5,1.8),(-2.1,6.5,4.8),(-2.35,.6,4.9),1.25),((1.0,6.4,1.6),(-3.8,6.2,3.6),(-4.15,-.2,3.5),1.25)):lk(a,m,b,r0,.05)
+  h.g('top')
+  for a,m,b,r0 in(((1.8,6.3,-.4),(.0,8.0,-1.2),(-3.8,7.6,-2.6),1.0),((.4,6.6,-.2),(-2.4,8.0,-.4),(-6.6,6.4,-1.2),1.05),((2.6,5.8,-1.0),(2.4,7.6,-2.0),(-.4,8.6,-3.6),.8)):lk(a,m,b,r0,.05)
+def body():
+  p=idle0('sword','s');p.update(ty='anim',w='hero',a=YAW,HY=.02,Y=3.4,ln=-1.5,tw=-.26,hip=[0,25.4,0],ank=[[-5,3.4,2],[5,3.4,-2]],fl=-8,back=9,tf=-5.5,head=.04,x=None,capeV=[-30,-14,-20],capeS=7.,hs=1.26,hcy=42.6)
+  out(p,V(12.2,29.5,10),V(-9.4,23,4),nzz((.225,.97,.03)),None);s=S();o=head2.hair;head2.hair=hair_i
+  try:hero_m.build(s,p,'base')
+  finally:head2.hair=o
+  return s
+def grid(s,yaw=YAW,el=EL,sc=SC,tones=7):
+  s.px=None;r,ox,oy=render(s,yaw,el,sc,tones=tones);r=r.copy();a=r[...,3]>110;r[~a]=0;r[a,3]=255;return r,ox,oy
+NE=['K.................','KKKK..............','.KKKKKKKK.........','..KKKKKKKKKKKK....','...KKKKKKKKKKKKKK.','...vvDDDDDDDvvKKKK','...wwDWWDDDDDw..KK','....wDWWPPPDDw....','....wDDPPPPEDw....','....wDEEPPEEDw....','.....wEEEEEEw.....','.....wwELLLEw.....','......wwLLLw......','.......wwww.......','.......KKKKK......']
+FE=['............K','.........KKKK','.....KKKKKKK.','..KKKKKKKKKK.','KKKKKKKKKKK..','KKvDDDDDDvv..','K.wDWWDDDDw..','..wDWWPPDDw..','..wDPPPPEDw..','..wDEPPEEDw..','...wEEEEEw...','...wELLLEw...','....wLLLw....','.....www.....','.....KKKK....']
+NB=['BBB..............','BBBBBBBB.........','..BBBBBBBBBBB....','......BBBBBBBBBB.','............BBBBB'];FB=['..........BBB','......BBBBBBB','..BBBBBBBBB..','BBBBBBB......','BBB..........']
+CO={'K':(20,14,44),'D':(18,44,120),'P':(10,18,66),'E':(46,124,226),'L':(142,224,255),'W':(255,255,255),'w':(246,244,252),'v':(176,178,214),'B':(18,26,84),'m':(140,58,58),'n':(222,150,122),'r':(196,96,90),'o':(228,178,150)}
+def face(r,ox,oy):
+  """目・眉・口を1ドットずつ打つ。髪がかかる所は髪を残す"""
+  a=r.astype(int);sk=(a[...,3]>0)&(a[...,0]>150)&(a[...,0]>=a[...,1])&(a[...,1]>a[...,2]-6)&(a[...,2]>90);P=lambda q:q
+  def put(rows,x,y,force=False):
+    for j,l in enumerate(rows):
+      for i,c in enumerate(l):
+        if c!='.':
+          v,u=y+j,x+i
+          if force or sk[v,u]:r[v,u,:3]=CO[c]
+  return put
+def rim(im,col,w=2,dx=1,dy=0,k=.85,only=None):
+  """右うしろの夕陽が、輪郭の右がわだけを光らせる"""
+  a=np.asarray(im).astype(np.float32).copy();m=a[...,3]>0;o=np.zeros_like(m)
+  for q in range(1,w+1):s_=np.roll(np.roll(m,-dx*q,1),-dy*q,0);o|=m&~s_
+  l=a[...,:3].mean(-1)>18
+  z=o&l;a[z,:3]=a[z,:3]*(1-k)+np.array(col)*k;return Image.fromarray(a.clip(0,255).astype(np.uint8))
+def outline_(im,c=(24,10,40,255)):
+  a=im.split()[3];o=a.filter(ImageFilter.MaxFilter(3));b=Image.new('RGBA',im.size,c);b.putalpha(o);b.alpha_composite(im);return b
+def hero_im():
+  S_=body();r,ox,oy=grid(S_);F=S_.face[6];M=np.array(F[:9],float).reshape(3,3);o=np.array(F[9:12],float);q=float(F[12]);ca,sa,ce,se=cos(YAW),sin(YAW),cos(EL),sin(EL);ex=np.array([-ca,0,sa]);ey=np.array([-se*sa,ce,-se*ca])
+  W=lambda *h:(lambda p:(ox+p@ex*SC,oy-p@ey*SC))(o+M@np.array(h,float)*q);put=face(r,ox,oy)
+  def at(rows,h,dx=0,dy=0,**k):x,y=W(*h);put(rows,int(round(x-len(rows[0])/2+dx)),int(round(y-len(rows)/2+dy)),**k)
+  a=r[...,:3].astype(int);sk=(a[...,0]>215)&(a[...,1]>185)&(a[...,2]>165)&(a[...,0]>a[...,2]+14)
+  cx,cy=W(0,-.8,4.2);yy,xx=np.mgrid[0:r.shape[0],0:r.shape[1]];z=sk&(np.abs(yy-cy)<26)&(xx<cx+40)&(((xx-cx)*.55+(yy-cy))<-99)
+  # ほおの左がわとあごの下に、髪と首巻きの影を落とす
+  left=sk&(yy<cy+17)&(yy>cy-26)&(xx>cx-42)&((xx<cx-31+np.clip(yy-cy+6,0,99)*1.15-np.clip(yy-cy-13,0,9)*0)|(yy>cy+13+np.clip(cx-6-xx,0,9)*0-(xx<cx-9)*3));r[left,:3]=(236,190,158);left&=(xx<cx-35+np.clip(yy-cy+2,0,99)*1.1);r[left,:3]=(214,158,136)
+  # 髪: 上は光を受けて明るく、毛先へ向かって深い紺へ
+  hr=(a[...,2]>a[...,0]+40)&(a[...,2]>a[...,1]+24)&(r[...,3]>0)&(yy<cy+34)&(xx>cx-64);t=np.clip((yy-(cy-52))/80,0,1);t=np.round(t*6+np.tile(BA,(r.shape[0]//4+1,r.shape[1]//4+1))[:r.shape[0],:r.shape[1]]*.8)/6;f=(1.22-.52*np.clip(t,0,1))[...,None];v=r[...,:3].astype(np.float32)*f+np.array([10,14,0])*(1-np.clip(t,0,1))[...,None];r[hr,:3]=v[hr].clip(0,255)
+  ne,fe=W(1.95,-.55,4.0),W(-1.95,-.55,4.0)
+  at(NB,(1.95,-.55,4.0),-1,-11);at(FB,(-1.95,-.55,3.8),0,-11);at(NE,(1.95,-.55,4.0),-1);at(FE,(-1.95,-.55,3.8),0)
+  at(['.n','nn'],(-.1,-1.75,4.6),1);at(['mmmmm...','...mmmmm'],(-.05,-2.75,4.3),-1);at(['ooo'],(-.05,-3.15,4.3),0)
+  return r,ox,oy
+HX,HY_=96,398
+def art4(k=1.):
+  sx,sy,sr=170,104,80;d=np.hypot(X-sx,Y-sy)
+  bg=ramp(np.clip(Y/N*.86+np.clip(1-d/170,0,1)*.24,0,1),[(20,14,58),(64,24,98),(150,40,112),(236,88,92),(255,164,96),(255,214,140)],14);a=bg
+  u=np.arctan2(Y-sy,X-sx);ray=((np.sin(u*11+.9)>.55)&(d>sr+4))*np.clip(1-(d-sr)/170,0,1);a=a+(np.round(ray*4)/4)[...,None]*np.array([44,22,20])
+  for w,g in((14,20),(7,32)):a[d<sr+w]+=np.array([g,g*.7,g*.3])
+  sun=ramp(np.clip((Y-sy+sr)/(2*sr),0,1),[(255,252,226),(255,232,164),(255,196,104),(255,146,92)],8);m=d<sr
+  for i,(y0,h) in enumerate(((112,2),(124,3),(137,4),(151,5),(166,7))):m=m&~((Y>=y0)&(Y<y0+h))  # 夕陽を横切る、細い雲のすじ
+  a[m]=sun[m];I=Image.fromarray(a.clip(0,255).astype(np.uint8)).convert('RGBA');D=ImageDraw.Draw(I);R=np.random.RandomState(3)
+  for _ in range(34):x,y=int(R.randint(0,N)),int(R.randint(0,84));(np.hypot(x-sx,y-sy)>sr+16) and D.point((x,y),fill=(255,226,240,255))
+  for x,y,q in((20,26,2),(46,60,1),(238,14,2)):star(D,x,y,q,(255,232,244,255))
+  # 塔: 夕陽の中の影絵に近い色で、窓だけが灯る
+  t,ox,oy=lay(tower_a(),.5,-.08,1.62,8);ta=np.asarray(t).astype(np.float32).copy();c=ta[...,:3];l=c.mean(-1,keepdims=True);lit=(c[...,0]>225)&(c[...,1]>195)
+  g=np.clip(l/200,0,1);n=np.array([44,18,72])*(1-g)+np.array([196,96,120])*g;n[lit]=c[lit];ta[...,:3]=n;t=rim(Image.fromarray(ta.clip(0,255).astype(np.uint8)),(255,206,140),2,-1);T=Image.new('RGBA',(N,N));T.alpha_composite(t,(max(0,208-ox),max(0,246-oy)));I.alpha_composite(T)
+  I=cloudband(I,218,[(255,190,150),(214,92,116),(140,46,112),(84,28,92)],8,10,30)
+  R=np.random.RandomState(11);D=ImageDraw.Draw(I)
+  for _ in range(34):  # 風に流れる火の粉(人物のうしろ)
+    x,y=int(R.randint(4,250)),int(R.randint(60,250));D.line((x,y,x+R.randint(1,4),y-R.randint(0,2)),fill=[(255,236,170,255),(255,196,110,255)][R.randint(2)])
+  r,ox,oy=hero_im();im=Image.fromarray(r)
+  a=np.asarray(im).astype(np.float32).copy();yy=np.mgrid[0:a.shape[0],0:a.shape[1]][0]+(HY_-int(oy));g=np.clip((yy-168)/90,0,1)[...,None]*.62;a[...,:3]=a[...,:3]*(1-g)+a[...,:3]*np.array([.62,.30,.62])*g  # 足もとへ向かって、夕闇に沈める
+  im=Image.fromarray(a.clip(0,255).astype(np.uint8));im=rim(im,(255,196,120),2,1);im=outline_(im);F=Image.new('RGBA',(N,N));x0,y0=HX-int(ox),HY_-int(oy);F.alpha_composite(im.crop((max(0,-x0),max(0,-y0),im.width,min(im.height,N-y0))),(max(0,x0),max(0,y0)))
+  sh=F.split()[3].filter(ImageFilter.GaussianBlur(6));w=Image.new('RGBA',(N,N),(40,8,60,0));w.putalpha(sh.point(lambda v:int(v*.5)));I.alpha_composite(w);I.alpha_composite(F)
+  tip=np.argwhere(np.asarray(F)[...,3]>0);tip=tip[tip[:,1]<60][0];gx,gy=int(tip[1])+6,int(tip[0])+22  # 刃のきらめき
+  for q,al in((9,70),(5,130)):
+    z=Image.new('RGBA',(N,N));ImageDraw.Draw(z).ellipse((gx-q,gy-q,gx+q,gy+q),fill=(255,244,214,al));I.alpha_composite(z)
+  D=ImageDraw.Draw(I);[D.line(l,fill=(255,255,255,255)) for l in((gx-13,gy,gx+13,gy),(gx,gy-15,gx,gy+15))];D.polygon([(gx-3,gy),(gx,gy-5),(gx+3,gy),(gx,gy+5)],fill=(255,255,255,255))
+  return I.convert('RGB')
+def cloudband(I,y0,c,seed,amp,step):
+  import icon3;return icon3.cloudband(I,y0,c,seed,amp,step)
+if __name__=='__main__':
+  m=big(art4());m.save('/tmp/qa/icon.png')
+  if 'make' in sys.argv:
+    sm=m.crop((40,70,700,730))
+    for n in(1024,512,384,256,192,180,167,152,120,96,72,48,32,16):
+      q=m if n==1024 else m.resize((n,n),Image.NEAREST if n in(512,256) else Image.LANCZOS)
+      if n<=48:q=sm.resize((n,n),Image.LANCZOS).filter(ImageFilter.UnsharpMask(.6,80,0))
+      q.save(OUT+f'icon-{n}.png')
+    for n in(192,512):m.resize((n,n),Image.LANCZOS if n<512 else Image.NEAREST).save(OUT+f'maskable-{n}.png')
+    sm.resize((48,48),Image.LANCZOS).save(OUT+'favicon.ico',sizes=[(16,16),(32,32),(48,48)])

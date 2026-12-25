@@ -100,8 +100,8 @@ def build(s,p,O):
     s.g('cls');s.el((-1.8,-1.6,5.4),1.15,g);s.pop()
   if O=='kimono':s.g('scf');s.push(T((0,37.4,.4)),RT);s.tor((0,0,0),3.0,1.3,top,k=1);s.pop()
   # --- 頭
-  hy=p['HY'];hc=T((0,43.6,1.0+p['head']*-4),.8);s.g('nk');s.cap(T((0,36,.2)),hc+A(0,-3,-.6),1.8,1.7,sk);female=O in('mage','kimono')
-  s.push(hc,ry(tw*.6+hy)@rx(-p['head']*.9+ln*.012-(.13 if head2.SMALL[0] else 0)),1.56);x_=p['x'];closed=p['blink'] or x_=='close' or ty=='sit'
+  hy=p['HY'];hc=T((0,p.get('hcy',43.6),1.0+p['head']*-4),.8);s.g('nk');s.cap(T((0,36,.2)),hc+A(0,-3,-.6),1.8,1.7,sk);female=O in('mage','kimono')
+  s.push(hc,ry(tw*.6+hy)@rx(-p['head']*.9+ln*.012-(.13 if head2.SMALL[0] else 0)),p.get('hs',1.56));x_=p['x'];closed=p['blink'] or x_=='close' or ty=='sit'
   t2=(p['tf'] if p['tf'] is not None else fl*1.2+(2 if p['walk'] else 0)+(-tw*3 if ty=='atk' else 0))*.45
   head2.head(s,O,C,'close' if closed else x_,t2,back,g)
   s.pop()

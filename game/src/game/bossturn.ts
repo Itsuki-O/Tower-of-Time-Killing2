@@ -30,7 +30,7 @@ export class BossTurn {
   // 予告の色。元英雄は床が夜色になるので、見落とさない赤にする
   get tcol() { return this.dur !== DUR ? new THREE.Color(1, .16, .16) : new THREE.Color(this.col).lerp(new THREE.Color(1, .25, .15), .5); }
   // 元英雄の必殺は手数が多いので、1回で倒れきらないようにする(3〜4回当たると倒れる重さ)
-  dmg(k: number) { const e = this.e!; const v = Math.max(4, (e.d.atk || 10) * k * ((e as any).atkMul || 1)); return this.dur !== DUR ? Math.min(v, this.W.hero.maxHp * .36 * k) : v; }
+  dmg(k: number) { const e = this.e!; const v = Math.max(4, k * 12.7 * ((e as any).atkMul || 1)); /* 主の攻撃力に比例させる(以前は二重に掛かっていて、奥の層で跳ね上がっていた)。atkMul に層・底上げ・怒りが入っている */ return this.dur !== DUR ? Math.min(v, this.W.hero.maxHp * .36 * k) : v; }
   hex(c: number) { return '#' + c.toString(16).padStart(6, '0'); }
   // ---- 表示 ----
   banner(big: string, sub: string, col: number, bar: boolean, hold: number) { if (!this.ban) { this.ban = document.createElement('div'); this.ban.className = 'dtban'; document.body.appendChild(this.ban); }
@@ -52,7 +52,7 @@ export class BossTurn {
     if (this.banT > 0) { this.banT -= dt; if (this.banT <= 0) this.ban?.classList.remove('on'); }
     const boss = W.enemies.find(e => e.boss && e.state !== 'dying' && e.state !== 'spawn' && e.d.id !== 'dummy') || null;
     if (boss && inTower) this.aura(boss, dt); else this.clearAura();
-    for (const e of W.enemies) if ((e as any).breakT > 0) { (e as any).breakT -= dt; if ((e as any).breakT <= 0) { e.state = 'chase'; e.t = 0; } else { e.state = 'stun'; e.t = 0; e.vx = e.vz = 0; } }
+    for (const e of W.enemies) if ((e as any).breakT > 0) { if (e.state === 'dying' || e.hp <= 0) { (e as any).breakT = 0; continue; } /* 倒れた主を起こさない */ (e as any).breakT -= dt; if ((e as any).breakT <= 0) { e.state = 'chase'; e.t = 0; } else { e.state = 'stun'; e.t = 0; e.vx = e.vz = 0; } }
     if (!this.on) { if (!inTower || !boss || (boss as any).quiet) return; const e = boss; const n = (e as any).dtN || 0; if (n >= 2 || e.gim?.active || e.gim?.invuln || W.hero.state === 'dead') return; if (e.hp / e.max <= [.66, .33][n]) this.start(e); return; }
     const e = this.e!; if (!e || e.state === 'dying' || !inTower) { this.end(true); return; }
     this.t += dt; e.state = 'rest'; (e as any).seatH = 0; e.vx = e.vz = 0; e.a.mat.uniforms.uFlash.value = .05 + .05 * Math.sin(W.time * 10); (e.a.mat.uniforms.uFlashCol.value as THREE.Color).set(this.col);
@@ -71,7 +71,7 @@ export class BossTurn {
     if (!e) return; (e as any).dturn = false; e.a.mat.uniforms.uFlash.value = 0; if (abort || e.state === 'dying') { this.ban?.classList.remove('on'); if (e.state !== 'dying') e.state = 'chase'; return; }
     const perfect = this.hits === 0; e.state = 'stun'; (e as any).breakT = perfect ? 4 : 2; if ((e as any).dtN >= 2) { (e as any).rage = true; (e as any).atkMul = ((e as any).atkMul || 1) * 1.12; }
     W.R.shake = .4; W.fx.shock(e.x, e.z, 3, 0xffffff); SO.bits(e.x, 1.4, e.z, 10, 'light', .3, 5, 'star', .9);
-    let bonus = ''; if (perfect) { const G = (window as any).GAME; const fl = G?.run?.floor || 1; const n = (3 + Math.round(fl * .08)) * (Build.hasTag(W.hero.w.id, 'perfectSp') ? 2 : 1); Build.addC(n); Build.addW(W.hero.w.id, n); G?.ui?.spGain?.(n, n); bonus = `・SP +${n}`; Sfx.play('unlock'); }
+    let bonus = ''; if (perfect) { const G = (window as any).GAME; const n = Build.hasTag(W.hero.w.id, 'perfectSp') ? 2 : 1; const [gc, gw] = G?.gainSp?.(n, n) || [0, 0]; if (gc || gw) bonus = `・SP +${Math.max(gc, gw)}`; Sfx.play('unlock'); }
     this.banner(perfect ? '完璧!' : 'しのいだ!', perfect ? `無傷 ― 大きな隙(4秒間 与ダメージ×1.5)${bonus}` : `被弾 ${this.hits}回 ― 隙(2秒間 与ダメージ×1.5)`, perfect ? 0xffe27a : 0x9fe8ff, false, 2.4); }
   lookOf(e: Enemy): Look { const p = ultFor(e, 1); return { o: p.o, f: p.f, k: e.d.id, h: SO.hs(e.d.id, 1), h2: SO.hs(e.d.id, 2), h3: SO.hs(e.d.id, 3), w: '' }; }
   onHeroHurt() { if (this.on) this.hits++; }

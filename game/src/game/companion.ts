@@ -48,13 +48,13 @@ export class Comp { swingN = 0;
   once(n: string) { if (this.act1 === n && !this.a.done) return; this.act1 = n; this.a.play(n, false, true); }
   get lvNow() { return petInfo(this.d.id).lv; }
   maxHp() { const fl = this.W.floor || 1; return Math.round(70 * aiOf(this.d.id).hp * starMul(this.star) * (1 + .06 * (this.lvNow - 1)) * (1 + fl * .04) * (Build.hasTag(this.W.hero.w.id, 'petDef') ? 1.5 : 1)); }
-  power() { const fl = this.W.floor || 1; return 6 * starMul(this.star) * (1 + .08 * (this.lvNow - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
+  power() { const fl = this.W.floor || 1; return 5.1 * starMul(this.star) * (1 + .08 * (this.lvNow - 1)) * (1 + fl * .05) * (this.W.hero.st.pet || 1); }
   dispose() { this.a.dispose(); rmObj(this.bar); }
   hurt(dmg: number) { if (!this.alive) return; const d = Math.max(1, Math.round(dmg * (Build.hasTag(this.W.hero.w.id, 'petDef') ? .6 : 1) * (this.d.id === 'gaogao' ? .8 : 1))); this.hp -= d; this.flash = 1; if (this.hp > 0 && this.act1 !== 'skill') this.once('hurt'); this.W.combat.taken(d, this.key); this.W.fx.dmg(this.x, 1.4, this.z, d, 'hero');
     if (this.hp <= 0) { this.hp = 0; this.downT = 12; this.act1 = ''; this.a.play('down', false, true); if (Build.hasTag(this.W.hero.w.id, 'petDown')) this.W.skills.buffs.push({ k: 'atk', v: 1.3, t: 10 }); this.W.fx.mist(this.x, this.z, .8); this.W.ui.toast(`${this.d.name}が倒れた…(しばらくすると起き上がる)`); Sfx.play('hurt'); } }
   revive(r = .4) { this.downT = 0; this.hp = Math.max(this.hp, Math.round(this.max * r)); this.W.fx.pillar(this.x, this.z, new THREE.Color(this.d.col).getHex()); }
   foes() { return this.W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.state !== 'rest' && e.d.id !== 'dummy' || e.d.id === 'dummy'); }
-  hitE(e: Enemy, mul: number, o: { st?: string; root?: number; slow?: number; stun?: number } = {}) { hitFam(this.W, e.x, e.h * .5 + .8, e.z, PFAM[this.d.id] || 'light'); const W = this.W; W.combat.setSrc(this.src, this.key); W.combat.attempt(this.key); const crit = Math.random() < .08; const d = Math.max(1, Math.round(this.power() * mul * (crit ? 1.5 : 1) * (.9 + Math.random() * .2))); e.hit(d, crit, 0, 0); (e as any).markT = 4;
+  hitE(e: Enemy, mul: number, o: { st?: string; root?: number; slow?: number; stun?: number } = {}) { if (e.dead) return; hitFam(this.W, e.x, e.h * .5 + .8, e.z, PFAM[this.d.id] || 'light'); const W = this.W; W.combat.setSrc(this.src, this.key); W.combat.attempt(this.key); const crit = Math.random() < .08; const d = Math.max(1, Math.round(this.power() * mul * (crit ? 1.5 : 1) * (.9 + Math.random() * .2))); e.hit(d, crit, 0, 0); (e as any).markT = 4;
     if (o.st) W.skills.status(e, o.st, 1); if (o.root && !e.boss) e.rootT = Math.max(e.rootT, o.root); if (o.slow) e.slowT = Math.max(e.slowT, o.slow); if (o.stun && !e.boss) e.rootT = Math.max(e.rootT, o.stun); W.fx.sparks(e.x, 1, e.z, new THREE.Color(this.d.col).getHex(), 6, 4);
     if (Build.hasTag(W.hero.w.id, 'petSyn')) (W.hero as any).petSynT = 3; }
   near(r: number, x = this.x, z = this.z) { return this.foes().filter(e => Math.hypot(e.x - x, e.z - z) < r + e.d.r); }

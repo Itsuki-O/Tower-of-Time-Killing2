@@ -26,13 +26,19 @@ export { ST_NAME };
 
 // 全ての敵(主・お供・地下・果てなき塔も)の体力と攻撃を、少しだけ底上げする
 const FOE_UP = 1.07;
+// 敵の攻撃と固さの底上げ。固さは層が進むほど少しずつ増え、主はさらに固い(受けるダメージの割合を減らす)
+export type FoeState = 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest';
+// 入口の数層はツリーがまだ育っていないので、10層までかけて段階的に効かせる
+const ramp = (f: number) => Math.min(1, Math.max(0, f - 1) / 9); const foeAtk = (f: number) => 1 + .12 * ramp(f); const foeDef = (floor: number, boss: boolean) => Math.min(.2, (.07 + (boss ? .03 : 0)) * ramp(floor) + .0008 * Math.max(0, floor - 1));
 export class Enemy {
-  a: Actor; hp: number; max: number; shield = 0; seat = 0; rise = -1; state: 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest' = 'spawn'; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
+  // 一度倒れたら(HPが0になったら)、だれがどう書きかえても「倒れる途中」のまま。起き上がらない・当たらない・ごほうびは一度だけ
+  dead = false; private st0: FoeState = 'spawn'; get state(): FoeState { return this.dead ? 'dying' : this.st0; } set state(v: FoeState) { if (!this.dead) this.st0 = v; } def = 0;
+  a: Actor; hp: number; max: number; shield = 0; seat = 0; rise = -1; t = 0; x: number; z: number; vx = 0; vz = 0; fx = -1; fz = 0;
   hb: THREE.Mesh; hbBg: THREE.Mesh; boss: boolean; flyY = 0; cds = new Map<string, number>(); gcd = .8; mv: Move | null = null; teles: Tele[] = []; tx = 0; tz = 0; ang = 0; phase = 0; slowT = 0; rootT = 0;
   atkMul: number; spdMul = 1; leapFrom = [0, 0]; leapT = 0; summoned = 0; parentSummon: Enemy | null = null; lastHitT = 0; hx0 = NaN; hz0 = NaN; stunRes = 0; d: EDef;
   constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
     this.d = d; this.x = x; this.z = z; this.boss = !!d.boss || d.ai === 'boss'; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2; const em = W.endless ? kf(W.endless * 1.4) / kf(d.floor || 1) : 1; const am = W.endless ? (5 + .55 * W.endless * 1.4) / (5 + .55 * (d.floor || 1)) : 1;
-    const up = d.atk ? FOE_UP : 1; this.max = this.hp = Math.round(d.hp * em * up); this.atkMul = (d.atk || 8) / 8 * am * up;
+    const up = d.atk ? FOE_UP : 1; this.max = this.hp = Math.round(d.hp * em * up); this.atkMul = (d.atk || 8) / 8 * am * up * (d.atk ? foeAtk(W.floor || d.floor || 1) : 1); this.def = d.atk ? foeDef(W.floor || d.floor || 1, this.boss) : 0;
     const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.dummy;
     const anims = sh.rects ? heroAnimsFor(sh, d.sheet === '@exhero' ? 'exhero' : 'sword') : undefined;
     this.a = new Actor(sh, W.R.scene, d.scale || .82, anims); this.a.play('idle'); this.a.mat.uniforms.uEmerge.value = 0;
@@ -71,7 +77,7 @@ export class Enemy {
   updLate(dt: number) { for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]; if (this.state === 'dying') { this.dropTele(q.T); this.late.splice(i, 1); continue; } q.t -= dt; q.T.mat.uniforms.uT.value = this.W.time; q.T.mat.uniforms.uP.value = Math.min(1, Math.max(.6, 1 - q.t / 1)); const L = (q.T as any).L as Look; if (q.cv && q.t <= LEAD) { q.cv = false; this.coverOf(q.T, L, Math.max(.05, q.t)); } if (q.t <= 0) { this.late.splice(i, 1); this.strike(q.T, L); q.f(); this.dropTele(q.T); } } }
   dropTele(T: Tele) { T.m.parent?.remove(T.m); T.mat.dispose(); }
   inT(T: Tele, g = .12) { const H = this.W.hero; return inArea(T.m, H.x, H.z, g); }
-  update(dt: number) { if (this.late.length) this.updLate(dt); if (this.squash > 0) this.squash = Math.max(0, this.squash - dt);
+  update(dt: number) { if (!this.dead && this.hp <= 0 && this.d.id !== 'dummy') this.die(); if (this.late.length) this.updLate(dt); if (this.squash > 0) this.squash = Math.max(0, this.squash - dt);
     if (this.d.id === 'dummy') { if (isNaN(this.hx0)) { this.hx0 = this.x; this.hz0 = this.z; } this.x = this.hx0; this.z = this.hz0; this.vx = this.vz = 0; this.state = 'chase'; this.hp = 99999; this.a.update(dt); if (this.a.cur === 'hit' && this.a.done) this.a.play('idle'); this.a.place(this.x, 0, this.z, false); const u = this.a.mat.uniforms.uFlash; if (u.value > 0) u.value = Math.max(0, u.value - dt * 6); return; }
     if (this.gim && this.state !== 'dying') { const G = this.gim; G.cd -= dt; if (G.vulnT > 0) G.vulnT -= dt; if (G.active) { this.t += dt; G.update(dt); this.a.update(dt); return; } if (this.phase >= 1 && G.cd <= 0 && G.done < 1 + this.phase && this.state === 'chase') { G.start(); return; } }
     const W = this.W, H = W.hero; this.t += dt; this.gcd -= dt; this.slowT -= dt; this.rootT -= dt; for (const [k, v] of this.cds) this.cds.set(k, v - dt);
@@ -134,7 +140,7 @@ export class Enemy {
     if (me.dturn && !W.bossT.on) me.dturn = false;
     if (this.gim?.active && this.gim.t > 45) { this.gim.stop(); this.recover(); return; }
     if (this.state === 'chase' && this.wish > .4) { const mv = Math.hypot(this.x - this.ox, this.z - this.oz) / Math.max(dt, 1e-4); if (mv < this.wish * .25 && this.rootT <= 0) { this.jam += dt; if (this.jam > .3 && this.side <= 0) { this.jam = 0; this.sideD = Math.random() < .5 ? 1 : -1; this.side = .55 + Math.random() * .4; } } else this.jam = Math.max(0, this.jam - dt); } this.ox = this.x; this.oz = this.z; }
-  recover() { if (this.state === 'dying') return; this.fixes++; (window as any).__fix = ((window as any).__fix || 0) + 1; this.clearTeles(); this.state = 'chase'; this.t = 0; this.gcd = .4; this.vx = this.vz = 0; this.mv = null; this.a.mesh.visible = true; this.a.mat.uniforms.uEmerge.value = 1; this.a.play('idle'); }
+  recover() { if (this.dead) return; this.fixes++; (window as any).__fix = ((window as any).__fix || 0) + 1; this.clearTeles(); this.state = 'chase'; this.t = 0; this.gcd = .4; this.vx = this.vz = 0; this.mv = null; this.a.mesh.visible = true; this.a.mat.uniforms.uEmerge.value = 1; this.a.play('idle'); }
   // 届く所まで跳んで間合いを詰める(攻撃ではない)
   hopTo(x: number, z: number) { [x, z] = this.W.collide(x, z, x, z, this.d.r * .8); this.hunger = 3; this.mv = { id: 'hop', wind: 0, cd: 0, range: 0, flight: .45, rec: .15, hop: 1 } as any; this.leapFrom = [this.x, this.z]; this.tx = x; this.tz = z; this.state = 'leap'; this.t = 0; this.leapT = 0; this.a.play('walk'); }
   // 動いた結果を画面に反映する
@@ -234,7 +240,7 @@ export class Enemy {
     for (const T of teles) if (!used.has(T)) this.dropTele(T);
   }
   land(m: Move) { if ((m as any).hop) { this.W.fx.sparks(this.x, .1, this.z, 0xa89880, 6, 2); return; } const W = this.W; const T0 = this.teles[0]; const hitL = !!T0 && this.inT(T0); if (T0) this.strike(T0, lookFoe(this, m)); this.clearTeles(); heave(this.x, this.z, m.rad || 3, .7); SO.bits(this.x, .3, this.z, 8, 'rock', .24, 5, 'rock', .9); W.R.shake = Math.max(W.R.shake, .45); Sfx.play('slam'); if (hitL) this.hurtHero(m, this.x, this.z); }
-  hit(dmg: number, crit: boolean, kx: number, kz: number) { const me = this as any; if (me.dturn) { if (!me.dtTxt || this.W.time - me.dtTxt > .6) { me.dtTxt = this.W.time; this.W.fx.dmgText(this.x, this.h + 2.6, this.z, '今は避けろ!'); } this.W.fx.sparks(this.x, 1, this.z, 0xffffff, 3, 2); return; } if (me.breakT > 0) dmg = Math.round(dmg * 1.5);
+  hit(dmg: number, crit: boolean, kx: number, kz: number) { const me = this as any; if (this.dead) return; if (this.hp <= 0 && this.d.id !== 'dummy') { this.die(); return; } if (this.def) dmg = Math.max(1, Math.round(dmg * (1 - this.def))); if (me.dturn) { if (!me.dtTxt || this.W.time - me.dtTxt > .6) { me.dtTxt = this.W.time; this.W.fx.dmgText(this.x, this.h + 2.6, this.z, '今は避けろ!'); } this.W.fx.sparks(this.x, 1, this.z, 0xffffff, 3, 2); return; } if (me.breakT > 0) dmg = Math.round(dmg * 1.5);
     if (this.state === 'dying' || this.state === 'spawn' || this.state === 'rest') return; if (this.gim?.invuln) { this.W.fx.sparks(this.x, .3, this.z, 0x8ad8ff, 3, 2); return; } if (this.gim && this.gim.vulnT > 0) dmg = Math.round(dmg * 1.5); if (this.shield > 0) { const s = Math.min(this.shield, dmg); this.shield -= s; dmg -= s; this.W.fx.sparks(this.x, 1.2, this.z, 0x8ad8ff, 6, 4); if (dmg <= 0) return; }
     this.W.combat.dealt(dmg, crit); this.W.skills.onDealt?.(this, dmg); this.hp -= dmg; this.a.mat.uniforms.uFlash.value = .5; (this.a.mat.uniforms.uFlashCol.value as THREE.Color).setRGB(.62, .62, .68);
     this.W.fx.dmg(this.x, this.h + 1.6, this.z, dmg, crit ? 'crit' : ''); this.W.fx.impact(this.x - kx * .3, this.h * .5 + .7, this.z - kz * .3, kx, kz, crit ? 0xffd35a : this.col, crit); this.squash = .18; if (!this.boss && this.state !== 'act' && this.state !== 'leap') { const wgt = Math.max(.6, (this.d.scale || 1) * (this.d.tier >= 2 ? 1.6 : 1)); const push = (crit ? .3 : .16) / wgt; const [nx, nz] = this.W.collide(this.x, this.z, this.x + kx * push, this.z + kz * push, this.d.r * .8); this.x = nx; this.z = nz; }
@@ -245,7 +251,7 @@ export class Enemy {
     if (this.state !== 'act' && this.state !== 'leap' && (this.d.kbRes || 0) < .9) { if (this.state === 'wind' && this.d.tier >= 2 && Math.random() < .6) return; this.clearTeles(); this.state = 'stun'; this.t = 0; this.a.play('stun', false, true); this.vx = 0; this.vz = 0; }
   }
   squash = 0;
-  die() { const W = this.W; if (this.state === 'dying') return; this.clearTeles(); this.state = 'dying'; this.t = 0; if (this.a.anims.die) this.a.play('die', false, true); (this.a.mat.uniforms.uEdgeCol.value as THREE.Color).set(this.col); W.fx.kill(this.x, this.h, this.z, this.col, this.boss || this.d.tier >= 2); this.hbBg.visible = false; Sfx.play(this.boss ? 'bossdown' : 'kill'); if (this.parentSummon) this.parentSummon.summoned--; W.onKill(this); }
+  die() { const W = this.W; if (this.dead) return; this.dead = true; this.hp = Math.min(this.hp, 0); this.shield = 0; (this as any).breakT = 0; (this as any).dot = null; this.clearTeles(); this.t = 0; if (this.a.anims.die) this.a.play('die', false, true); (this.a.mat.uniforms.uEdgeCol.value as THREE.Color).set(this.col); W.fx.kill(this.x, this.h, this.z, this.col, this.boss || this.d.tier >= 2); this.hbBg.visible = false; Sfx.play(this.boss ? 'bossdown' : 'kill'); if (this.parentSummon) this.parentSummon.summoned--; W.onKill(this); }
   // 主が倒れる: よろめく→傾いて倒れ伏す→地面に響く→しばらく伏したあと光の粒になって昇る
   fallDir = 1; quiet = false;
   bossFall(dt: number) { const W = this.W, t = this.t, m = this.a.mesh, U = this.a.mat.uniforms; const q = this.quiet; this.a.update(dt * .3);
@@ -260,6 +266,6 @@ export class Enemy {
   dispose() { this.gim?.stop(); this.a.dispose(); this.clearTeles(); for (const q of this.late) this.dropTele(q.T); this.late = []; if (this.orn) { rmObj(this.orn); this.orn = null; } rmObj(this.hbBg); }
 }
 // 人型の敵(もう一人のあなた・元英雄)は主人公の動きを使う
-function heroAnimsFor(sh: any, w: string) { const L = sh.layout; const A: Record<string, [number, number][]> = {}; const pick = (k: string) => (L[w + '|' + k] || L['sword|' + k] || [0]).map((c: number) => [c, 100] as [number, number]);
-  A.idle = pick('idle_s'); A.walk = pick('walk_s').map(([c]: [number, number]) => [c, 80]); A.wind = pick((w === 'exhero' ? 'exhero' : 'sword') + '_3_s').slice(0, 2).map(([c]: [number, number]) => [c, 9000]);
-  A.atk = pick((w === 'exhero' ? 'exhero' : 'sword') + '_0_s').slice(1, 3); A.rec = pick((w === 'exhero' ? 'exhero' : 'sword') + '_0_s').slice(3); A.stun = pick('idle_s').slice(0, 1); A.hit = A.stun; if (L[w + '|sit_f']) A.sit = L[w + '|sit_f'].map((c: number) => [c, 700] as [number, number]); return A; }
+function heroAnimsFor(sh: any, w: string) { const L = sh.layout; const A: Record<string, [number, number][]> = {}; const aw = w === 'exhero' && L['exhero|exhero_0_s'] ? 'exhero' : 'sword'; /* 元英雄の絵が読めなかったときは、剣の動きで戦う */ const pick = (k: string) => (L[w + '|' + k] || L['sword|' + k] || [0]).map((c: number) => [c, 100] as [number, number]);
+  A.idle = pick('idle_s'); A.walk = pick('walk_s').map(([c]: [number, number]) => [c, 80]); A.wind = pick(aw + '_3_s').slice(0, 2).map(([c]: [number, number]) => [c, 9000]);
+  A.atk = pick(aw + '_0_s').slice(1, 3); A.rec = pick(aw + '_0_s').slice(3); A.stun = pick('idle_s').slice(0, 1); A.hit = A.stun; if (L[w + '|sit_f']) A.sit = L[w + '|sit_f'].map((c: number) => [c, 700] as [number, number]); return A; }

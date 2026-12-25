@@ -1,6 +1,6 @@
 declare const __BUILD__: string;
 import { dodgeOf } from '../game/dodge';
-import { ACHS, SKINS, WCOLS, OUTFITS, Ach } from '../game/ach';
+import { ACHS, SKINS, WCOLS, OUTFITS, Ach, achSp } from '../game/ach';
 import { Build } from '../game/build';
 import { openBuild } from './buildui';
 import { Assets, uiArt, wIco } from '../engine/assets';
@@ -46,7 +46,7 @@ export class UI {
   news(onClose?: () => void) { newsScreen(this, onClose); }
   settings(extra?: any) { if (this.modal) return; if (extra) pauseScreen(this, extra); else { this.modal = true; settingsScreen(() => { this.modal = false; }); } }
   // 実績達成の知らせ
-  achToast(a: any) { const rw = a.rw; const parts = [rw.outfit ? `服装「${OUTFITS.find(s => s.id === rw.outfit)?.name}」` : '', rw.skin ? `色「${SKINS.find(s => s.id === rw.skin)?.name}」` : '', rw.wcol ? `武器の彩り「${WCOLS.find(c => c.id === rw.wcol)?.name}」` : '', rw.title ? `称号「${rw.title}」` : '', rw.sp ? `経験+${rw.sp * 3}` : ''].filter(Boolean);
+  achToast(a: any) { const rw = a.rw; const parts = [rw.outfit ? `服装「${OUTFITS.find(s => s.id === rw.outfit)?.name}」` : '', rw.skin ? `色「${SKINS.find(s => s.id === rw.skin)?.name}」` : '', rw.wcol ? `武器の彩り「${WCOLS.find(c => c.id === rw.wcol)?.name}」` : '', rw.title ? `称号「${rw.title}」` : '', rw.sp ? `共通SP+${achSp(rw.sp)}` : ''].filter(Boolean);
     const el = h(`<div class="achT"><i>★</i><div><small>実績を達成</small><b>${a.name}</b><span>${parts.join('・')}</span></div></div>`); const show = () => { if (document.body.classList.contains('asc-on')) { setTimeout(show, 300); return; } document.body.appendChild(el); Sfx.play('unlock'); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); }; show(); }
   wardrobe(tab0 = 'ach') { wardrobeScreen(tab0); } petList(met: string[]) { petScreen(met); } dex(R: any) { dexScreen(R); }
   // ---- HUD ----

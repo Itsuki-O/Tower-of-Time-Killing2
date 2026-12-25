@@ -33,6 +33,8 @@ const c = (k: string) => Save.d.cnt?.[k] || 0;
 const dexN = () => Object.keys(Save.d.dex || {}).length;
 const learned = () => Object.values(Save.d.wn || {}).reduce((a, l) => a + l.length, 0);
 const ougiOwned = () => Object.entries(Save.d.wn || {}).reduce((a, [w, l]) => a + l.filter(id => id.endsWith('_O')).length, 0);
+// 実績のごほうびのSP(挑戦の途中で達成したときだけ。その層までの上限は超えない)
+export const achSp = (v: number) => Math.max(1, Math.round(v / 6));
 export interface Ach { id: string; name: string; desc: string; prog: () => number; goal: number; rw: { skin?: string; wcol?: string; title?: string; sp?: number; outfit?: string }; }
 const A = (id: string, name: string, desc: string, prog: () => number, goal: number, rw: Ach['rw']): Ach => ({ id, name, desc, prog, goal, rw });
 export const ACHS: Ach[] = [
@@ -72,7 +74,7 @@ export const ACHS: Ach[] = [
 ];
 export const Ach = {
   pending: [] as Ach[],
-  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) Build.addC(a.rw.sp); onGet?.(a); } } Save.write(); },
+  check(onGet?: (a: Ach) => void) { const got = (Save.d.ach ||= {}); for (const a of ACHS) { if (got[a.id]) continue; if (a.prog() >= a.goal) { got[a.id] = Date.now(); if (a.rw.sp) (window as any).GAME?.gainSp?.(achSp(a.rw.sp), 0); onGet?.(a); } } Save.write(); },
   has(id: string) { return !!Save.d.ach?.[id]; },
   skinOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.skin === id && this.has(a.id)); },
   outfitOpen(id: string) { return id === 'base' || ACHS.some(a => a.rw.outfit === id && this.has(a.id)); },

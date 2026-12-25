@@ -5,7 +5,7 @@ import { startSwing, profOf } from './swing';
 import * as SO from '../engine/solid';
 import { teleMesh } from '../engine/tele';
 import { playOugi, chargeOugi } from './ougi';
-import { Build } from './build';
+import { Build, HERO_PW } from './build';
 import { Sfx, matSe } from '../engine/audio';
 import { Save } from './save';
 import type { World, Enemy, Hero } from './world';
@@ -32,10 +32,10 @@ export class Skills {
   clear() { this.ougiStop?.(); for (const o of this.objs) o.kill?.(); this.objs = []; for (const s of this.sps) (s.m as any).F ? (s.m as any).F.end() : this.rm(s.m); this.sps = []; }
   rm(m: THREE.Object3D) { m.parent?.remove(m); (m as any).geometry?.dispose?.(); }
   buf(k: string) { let v = k === 'crit' || k === 'df' ? 0 : 1; for (const b of this.buffs) if (b.k === k) v = k === 'crit' || k === 'df' ? v + b.v : v * b.v; return v; }
-  base() { const h = this.H, st = h.st; return ((this.W as any).test?.atk || 1) * 12 * st.atk * this.buf('atk') * (h.buffT > 0 ? 1 + h.buffAtk : 1); }
+  base() { const h = this.H, st = h.st; return ((this.W as any).test?.atk || 1) * HERO_PW * st.atk * this.buf('atk') * (h.buffT > 0 ? 1 + h.buffAtk : 1); }
   col() { return this.H.col; }
   // ---- 入力 ----
-  tryCast(i: number) { const H = this.H; const L = this.load(); const id = L.sk[i]; if (!id || this.cds[i] > 0 || H.state === 'dead' || H.sts.silence || this.ougiT > 0) return false; const S = Build.skill(this.wid(), id); if (!S) return false; (window as any).TUT?.ev('skill'); this.W.combat?.skillUse(S.n.n);
+  tryCast(i: number) { const H = this.H; const L = this.load(); const id = L.sk[i]; if (!id || this.cds[i] > 0 || H.state === 'dead' || H.sts.silence || this.ougiOn) return false; const S = Build.skill(this.wid(), id); if (!S) return false; (window as any).TUT?.ev('skill'); this.W.combat?.skillUse(S.n.n);
     const cd = S.cd * H.st.cdr; this.cds[i] = this.cdMax[i] = cd; H.skillPose(S.t.m, S.t.m === 'spin' ? Math.min(1.2, S.t.life || .6) : .42); if (S.t.elem && ['burn', 'ice', 'shock', 'poison', 'curse', 'bleed'].includes(S.t.elem)) H.enchant = { elem: S.t.elem, t: 6, col: ELC[S.t.elem] }; Sfx.play('skill'); this.W.ui.skillName?.(S.n.n, this.col());
     this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', name: S.n.n }); if (S.t.echo) this.objs.push({ t: 0, life: S.t.echo, up: (ob) => { if (ob.t >= ob.life) { this.W.combat?.setSrc('技:' + S.n.n); this.run(S.t, { src: 'skill', name: S.n.n, mul: .5 }); return false; } } }); if (S.t.vamp) this.heal(S.t.vamp); this.postCast(i, (S as any).post || {}); if (Build.hasTag(this.wid(), 'skillEcho') && Math.random() < .15) this.objs.push({ t: 0, life: .35, up: (ob) => { if (ob.t >= ob.life) { this.run(S.t, { src: 'skill', name: S.n.n, mul: .8 }); return false; } } }); this.trigger('skill'); this.W.stat('skill', 1); this.gauge = Math.min(100, this.gauge + 4); return true; }
   canOugi() { return this.gauge >= 100 && !!Build.ougi(this.wid()) && this.ougiT <= 0; }
@@ -69,8 +69,8 @@ export class Skills {
       if (n.t) { if (n.t.m === 'cdr') { for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - (n.t.amt || 1)); continue; } this.W.combat?.setSrc('特性:' + n.n); this.run(n.t, { src: 'pass', x: ctx.x, z: ctx.z, small: true }); } } }
   heal(r: number) { const H = this.H; const v = Math.max(1, Math.round(H.maxHp * r)); H.hp = Math.min(H.maxHp, H.hp + v); this.W.fx.dmgText(H.x, 2.4, H.z, '+' + v); this.W.fx.p.emit({ x: H.x, y: 1, z: H.z, vy: 2, c: new THREE.Color(0x9affb0), s: .5, life: .6 }); }
   // ---- 敵への当たり ----
-  alive() { return this.W.enemies.filter(e => e.state !== 'dying' && e.state !== 'spawn' && e.state !== 'rest'); }
-  deal(e: Enemy, mul: number, o: any = {}, x = this.H.x, z = this.H.z) { hitFam(this.W, e.x, e.h * .5 + .8, e.z, famOf(o.elem, this.wid(), o.src || ''), !!o.ougi); const st = this.H.st; const crit = Math.random() < st.crit + this.buf('crit'); if (crit) this.onCrit(); const curse = (e as any).curseT > 0 ? 1.2 : 1; const d = Math.max(1, Math.round(this.base() * mul * curse * this.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2) * (o.ougi ? 1 : 1)));
+  alive() { return this.W.enemies.filter(e => !e.dead && e.state !== 'dying' && e.state !== 'spawn' && e.state !== 'rest'); }
+  deal(e: Enemy, mul: number, o: any = {}, x = this.H.x, z = this.H.z) { if (e.dead) return; /* 倒れた相手には、当たらない・ゲージもたまらない */ hitFam(this.W, e.x, e.h * .5 + .8, e.z, famOf(o.elem, this.wid(), o.src || ''), !!o.ougi); const st = this.H.st; const crit = Math.random() < st.crit + this.buf('crit'); if (crit) this.onCrit(); const curse = (e as any).curseT > 0 ? 1.2 : 1; const d = Math.max(1, Math.round(this.base() * mul * curse * this.perkMul(e) * (crit ? st.critd : 1) * (.9 + Math.random() * .2) * (o.ougi ? 1 : 1)));
     const kx = e.x - x, kz = e.z - z, kl = Math.hypot(kx, kz) || 1; if (o.src) this.W.combat.setSrc(o.src); e.hit(d, crit, kx / kl * (o.kb ? o.kb / 5 : 1), kz / kl * (o.kb ? o.kb / 5 : 1)); if (!o.ougi) this.gauge = Math.min(100, this.gauge + (o.small ? .6 : 1.4) * (this.H.st.gauge || 1)); this.W.stat('dmg', d);
     if (o.stun && !e.boss) { e.rootT = Math.max(e.rootT, o.stun); } else if (o.stun) e.slowT = Math.max(e.slowT, o.stun);
     if (o.elem) this.status(e, o.elem, 1); if (crit) this.W.fx.sparks(e.x, e.h + .8, e.z, 0xffd35a, 7, 6); if (crit) this.W.fx.hitstop = Math.max(this.W.fx.hitstop, .04); }
@@ -152,7 +152,7 @@ export class Skills {
   // ---- 奥義: 暗転→溜め→カットイン→型ごとの大技→一斉に炸裂 ----
   async ougi() { if (!this.canOugi() || this.ougiOn || this.H.state === 'dead') return; const W = this.W, H = this.H, R = W.R, room = W.room; const ex0 = R.r.toneMappingExposure, li0 = room.lights.map(l => l.intensity); this.ougiOn = true; this.ougiRun = 0; let stopped = false; const stop = new Promise<void>(r => { this.ougiStop = () => { stopped = true; r(); }; });
     try { await Promise.race([this.ougiBody(), stop]); } catch (e) { console.error('[ougi]', e); stopped = true; }
-    this.ougiOn = false; this.ougiStop = null; H.lock = false; if (stopped) { R.r.toneMappingExposure = ex0; room.lights.forEach((l, i) => l.intensity = li0[i]); H.inv = Math.min(H.inv, .6); H.a.mat.uniforms.uFlash.value = 0; } if (R.focus) R.focus.tk = 0; }
+    this.ougiOn = false; this.ougiT = 0; /* 奥義が終わったら、すぐ技が使える */ this.ougiStop = null; H.lock = false; if (stopped) { R.r.toneMappingExposure = ex0; room.lights.forEach((l, i) => l.intensity = li0[i]); H.inv = Math.min(H.inv, .6); H.a.mat.uniforms.uFlash.value = 0; } if (R.focus) R.focus.tk = 0; }
   private async ougiBody() { const w = this.wid(); const n = Build.ougi(w)!; const H = this.H, W = this.W; this.gauge = 0; (window as any).TUT?.ev('ougi'); this.ougiT = 6; H.pose('cast', .5); H.inv = Math.max(H.inv, 6.5); const col = new THREE.Color(n.col).getHex(); W.stat('ougi', 1); W.combat?.skillUse('奥義:' + n.name); W.combat?.setSrc('奥義:' + n.name);
     const lv = 1 + .7 * Build.wfrac(w); const OP = Build.ougiPow(w); const D = 4.2 * lv * OP.mul; H.inv = Math.max(H.inv, 6.5 + OP.inv); const elem = n.elem || undefined; const style = n.style || 'nova';
     const wait = (s: number) => new Promise<void>(r => this.objs.push({ t: 0, life: s, up: (o) => { if (o.t >= o.life) { r(); return false; } } }));
@@ -173,7 +173,7 @@ export class Skills {
     for (let i = this.objs.length - 1; i >= 0; i--) { const o = this.objs[i]; if (!o) continue; o.t += dt; let r: boolean | void = false; if (!W.guard('skill', () => { r = o.up(o, dt); })) { o.kill?.(); r = false; } if (r === false) { const k = this.objs.indexOf(o); if (k >= 0) this.objs.splice(k, 1); } }
     // 敵の状態異常(燃える・毒・出血・感電)
     for (const e of W.enemies) { const E = e as any; if (E.curseT > 0) E.curseT -= dt; if (!E.dot || e.state === 'dying') continue; E.dotTick = (E.dotTick || 0) - dt; let any = false; for (const k in E.dot) { E.dot[k] -= dt; if (E.dot[k] <= 0) delete E.dot[k]; else any = true; }
-      if (any && E.dotTick <= 0) { E.dotTick = .5; let dmg = 0; for (const k in E.dot) dmg += k === 'poison' ? .22 : k === 'bleed' ? .28 : k === 'burn' ? .3 : .15; const d = Math.max(1, Math.round(this.base() * dmg)); e.hp -= d; W.combat.dealt(d, false, '状態異常', 'hero'); W.fx.dmg(e.x, e.h + 1.4, e.z, d, 'dot'); for (const k in E.dot) W.fx.p.emit({ x: e.x + (Math.random() - .5) * .6, y: e.h + .6, z: e.z, vy: 1.6, c: new THREE.Color(ELC[k] || 0xffffff), s: .35, life: .6 }); if (e.hp <= 0) e.die(); } }
+      if (any && E.dotTick <= 0) { E.dotTick = .5; let dmg = 0; for (const k in E.dot) dmg += k === 'poison' ? .22 : k === 'bleed' ? .28 : k === 'burn' ? .3 : .15; const d = Math.max(1, Math.round(this.base() * dmg * (1 - e.def))); e.hp -= d; W.combat.dealt(d, false, '状態異常', 'hero'); W.fx.dmg(e.x, e.h + 1.4, e.z, d, 'dot'); for (const k in E.dot) W.fx.p.emit({ x: e.x + (Math.random() - .5) * .6, y: e.h + .6, z: e.z, vy: 1.6, c: new THREE.Color(ELC[k] || 0xffffff), s: .35, life: .6 }); if (e.hp <= 0) e.die(); } }
     // 技の弾
     for (let i = this.sps.length - 1; i >= 0; i--) { const p = this.sps[i]; p.t += dt;
       if (p.home) { let best: Enemy | null = null, bd = 9; for (const e of this.alive()) { if (p.hit.has(e) && !p.tick) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d < bd) { bd = d; best = e; } } if (best) { const sp = Math.hypot(p.vx, p.vz); const a0 = Math.atan2(p.vz, p.vx), a1 = Math.atan2(best.z - p.z, best.x - p.x); let da = a1 - a0; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; const a = a0 + Math.max(-1, Math.min(1, da)) * p.home * dt; p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; } }

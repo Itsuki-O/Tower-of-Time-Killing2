@@ -1,26 +1,18 @@
-# チュートリアルを初めから終わりまで。各段の表示を撮る   tut.py out [m|p]
+# チュートリアルの画面を、スマホの大きさで撮る: tut.py out "0,3,6,10" [w h] [device]
 from lib import *
 from PIL import Image
-import io
 async def main():
-  out=sys.argv[1];mob=len(sys.argv)>2;por='p' in sys.argv[2:];vp=(393,852) if por else (852,393) if mob else (1100,620)
+  out=sys.argv[1];T=[int(x) for x in sys.argv[2].split(',')];W,H=(int(sys.argv[3]),int(sys.argv[4])) if len(sys.argv)>4 else (844,390);dv=sys.argv[5] if len(sys.argv)>5 else 'mobile'
   async with async_playwright() as p:
-    b,pg=await open_(p,'http://localhost:4173/?device='+('mobile' if mob else 'pc'),vp=vp,render=True);E=pg.evaluate
-    await E("GAME.R.auto=false;window.__auto=false;window.__rnd=GAME.R.render;GAME.R.render=()=>{};SAVE.d.seenIntro=true;SAVE.d.tut={done:['x'],fin:true};document.querySelector('.title')?.remove();GAME.titleS?.close();GAME.titleS=null;GAME.enterLobby(true);0");await E("__run(3)");await E("GAME.askTutorial();__run(.6)");print(await E("[...document.querySelectorAll('.dialog')].map(e=>e.innerText)"))
-    ims=[]
-    for i in range(40):
-      s=await E("async()=>{const c=[...document.querySelectorAll('.dialog .choices .btn')];if(c.length){c[0].click()}else if(document.querySelector('.dialog'))document.querySelector('.dialog').click();await __run(.8);return window.TUT?[TUT.i,TUT.t.title,TUT.hl.length]:null}")
-      if s:break
-    if not s:
-      await E("import('/x').catch(()=>{});0");print('出ない',await E("[GAME.mode,document.body.innerText.slice(0,200)]"));return
-    last=-1;t0=time.time()
-    while time.time()-t0<200:
-      s=await E("window.TUT?[TUT.i,TUT.t.title,TUT.hl.length,TUT.t.hl||'']:null")
-      if not s:break
-      if s[0]!=last:last=s[0];print(s);await E("async()=>{await __run(.5);GAME.R.render=__rnd;for(let i=0;i<2;i++){__step(17);await __slp(50)}GAME.R.render=()=>{}}");ims.append(Image.open(io.BytesIO(await pg.screenshot(type='jpeg',quality=88))).convert('RGB'))
-      await E("async()=>{const T=window.TUT;const n=T.el.querySelector('[data-a=next]')||T.el.querySelector('[data-a=skip]');if(n)n.click();else T.next();await __run(.6)}")
-    print('終わり',await E("[SAVE.d.tut.fin,GAME.mode,__errs.slice(0,3)]"),pg.perr[:2]);await b.close()
-  C=5 if por else 3;W=260 if por else 560;H=round(W*vp[1]/vp[0]);o=Image.new('RGB',(W*C,H*-(-len(ims)//C)))
-  for i,f in enumerate(ims):o.paste(f.resize((W,H),Image.LANCZOS),(i%C*W,i//C*H))
-  o.save(f'/tmp/qa/{out}.jpg',quality=90)
+    b,pg=await open_(p,'http://localhost:4173/?device='+dv,vp=(W,H),render=True);E=pg.evaluate;F=[]
+    await E("window.__auto=false;window.__rnd=GAME.R.render;GAME.R.render=()=>{};0")
+    print(await E("async()=>{SAVE.d.seenIntro=true;SAVE.d.tut={done:[],fin:false};document.querySelector('.title')?.remove();GAME.enterLobby(true);await __run(2.5);document.querySelectorAll('.dialog').forEach(e=>e.remove());GAME.startTutorial(0);for(let i=0;i<40&&!window.TUT;i++){await __run(.3);await __slp(60)}await __run(1.2);return [GAME.mode,!!window.TUT,GAME.paused,GAME.ui.modal]}"))
+    for k in T:
+      await E("async k=>{if(!window.TUT){GAME.startTutorial(k);await __run(.2)}else{TUT.i=k;TUT.doneT=0;TUT.begin()}await __run(1);TUT.point();GAME.R.render=__rnd;for(let i=0;i<2;i++){__step(16);await __slp(60)}GAME.R.render=()=>{}}",k)
+      r=await E("(()=>{const q=document.querySelector('.tut').getBoundingClientRect();return [Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height),Math.round(q.width*q.height/innerWidth/innerHeight*100)+'%']})()");print(k,r)
+      f=f'/tmp/qa/tut_{k}.png';await pg.screenshot(path=f);F.append(f)
+    print(await E("__errs.splice(0,4)"),pg.perr[:3]);await b.close()
+  C=2;o=Image.new('RGB',(W*C,H*-(-len(F)//C)))
+  for i,f in enumerate(F):o.paste(Image.open(f).convert('RGB').resize((W,H)),(i%C*W,i//C*H))
+  o.save(f'/tmp/qa/{out}.png')
 asyncio.run(main())

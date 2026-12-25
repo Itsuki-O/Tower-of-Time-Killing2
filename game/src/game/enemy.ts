@@ -29,7 +29,10 @@ const FOE_UP = 1.07;
 // 敵の攻撃と固さの底上げ。固さは層が進むほど少しずつ増え、主はさらに固い(受けるダメージの割合を減らす)
 export type FoeState = 'spawn' | 'chase' | 'wind' | 'act' | 'rec' | 'stun' | 'dying' | 'leap' | 'rest';
 // 入口の数層はツリーがまだ育っていないので、10層までかけて段階的に効かせる
-const ramp = (f: number) => Math.min(1, Math.max(0, f - 1) / 9); const foeAtk = (f: number) => 1 + .12 * ramp(f); const foeDef = (floor: number, boss: boolean) => Math.min(.2, (.07 + (boss ? .03 : 0)) * ramp(floor) + .0008 * Math.max(0, floor - 1));
+const ramp = (f: number) => Math.min(1, Math.max(0, f - 1) / 9); // 奥の層ほど一撃が伸びすぎないように抑える(体力の星を取っていれば雑魚8〜9発・主7発ほど耐えられる。100層より先は抑えを増やさない)
+const ease = (f: number) => Math.pow(1 + .045 * Math.max(0, Math.min(100, f) - 1), -.6);
+// 地下の敵: もとの値は「ツリーがすぐ全部そろう」前提だったので、塔より強いが理不尽ではない所まで下げる
+const isDeep = (d: any) => /^(deep_|bg)/.test(d.id || ''); const DEEP_ATK = .56, DEEP_HP = .65; const foeAtk = (f: number) => (1 + .12 * ramp(f)) * ease(f); const foeDef = (floor: number, boss: boolean) => Math.min(.2, (.07 + (boss ? .03 : 0)) * ramp(floor) + .0008 * Math.max(0, floor - 1));
 export class Enemy {
   // 一度倒れたら(HPが0になったら)、だれがどう書きかえても「倒れる途中」のまま。起き上がらない・当たらない・ごほうびは一度だけ
   dead = false; private st0: FoeState = 'spawn'; get state(): FoeState { return this.dead ? 'dying' : this.st0; } set state(v: FoeState) { if (!this.dead) this.st0 = v; } def = 0;
@@ -38,7 +41,7 @@ export class Enemy {
   atkMul: number; spdMul = 1; leapFrom = [0, 0]; leapT = 0; summoned = 0; parentSummon: Enemy | null = null; lastHitT = 0; hx0 = NaN; hz0 = NaN; stunRes = 0; d: EDef;
   constructor(public W: World, d: EDef | any, x: number, z: number, sheet?: any) {
     this.d = d; this.x = x; this.z = z; this.boss = !!d.boss || d.ai === 'boss'; const kf = (f: number) => 1 + .06 * (f - 1) + .0004 * (f - 1) ** 2; const em = W.endless ? kf(W.endless * 1.4) / kf(d.floor || 1) : 1; const am = W.endless ? (5 + .55 * W.endless * 1.4) / (5 + .55 * (d.floor || 1)) : 1;
-    const up = d.atk ? FOE_UP : 1; this.max = this.hp = Math.round(d.hp * em * up); this.atkMul = (d.atk || 8) / 8 * am * up * (d.atk ? foeAtk(W.floor || d.floor || 1) : 1); this.def = d.atk ? foeDef(W.floor || d.floor || 1, this.boss) : 0;
+    const up = d.atk ? FOE_UP : 1; this.max = this.hp = Math.round(d.hp * em * up * (isDeep(d) ? DEEP_HP : 1)); this.atkMul = (d.atk || 8) / 8 * am * up * (d.atk ? foeAtk(W.floor || d.floor || 1) : 1) * (isDeep(d) ? DEEP_ATK : 1); this.def = d.atk ? foeDef(W.floor || d.floor || 1, this.boss) : 0;
     const sh = sheet || (d.sheet === '@hero' ? Assets.sheets.hero : d.sheet === '@exhero' ? (Assets.sheets.exhero || Assets.sheets.hero) : Assets.sheets[d.sheet]) || Assets.sheets.dummy;
     const anims = sh.rects ? heroAnimsFor(sh, d.sheet === '@exhero' ? 'exhero' : 'sword') : undefined;
     this.a = new Actor(sh, W.R.scene, d.scale || .82, anims); this.a.play('idle'); this.a.mat.uniforms.uEmerge.value = 0;

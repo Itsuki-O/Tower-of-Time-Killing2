@@ -19,9 +19,9 @@ def hair_i(s,O,C,t2,back,g):
   for a,m,b,r0 in(((2.2,6.0,1.4),(4.5,4.8,3.4),(4.3,-.6,3.3),1.15),((1.9,6.3,1.8),(3.4,5.6,4.7),(2.9,.5,4.7),1.25),((1.6,6.5,1.9),(1.9,6.3,5.3),(1.05,.4,5.2),1.2),((1.4,6.5,1.9),(-.2,6.6,5.4),(-.75,2.0,5.2),1.15),((1.2,6.5,1.8),(-2.1,6.6,4.8),(-2.7,2.5,4.8),1.15),((1.0,6.4,1.6),(-3.9,6.3,3.5),(-4.6,.5,3.0),1.15)):lk(a,m,b,r0,.05)
   h.g('top');fr[0]=False
   for a,m,b,r0 in(((1.8,6.3,-.4),(.0,8.0,-1.2),(-3.8,7.6,-2.6),1.0),((.4,6.6,-.2),(-2.4,8.0,-.4),(-6.6,6.4,-1.2),1.05),((2.6,5.8,-1.0),(2.4,7.6,-2.0),(-.4,8.6,-3.6),.8)):lk(a,m,b,r0,.05)
-def body():
+def body(sword=True):
   p=idle0('sword','s');p.update(ty='anim',w='hero',a=YAW,HY=.02,Y=3.4,ln=-1.5,tw=-.26,hip=[0,25.4,0],ank=[[-5,3.4,2],[5,3.4,-2]],fl=-8,back=9,tf=-5.5,head=.04,x=None,capeV=[-30,-14,-20],capeS=7.,hs=1.26,hcy=44.0)
-  out(p,V(12.2,29.5,10),V(-9.4,23,4),nzz((.225,.97,.03)),None);s=S();o=head2.hair;head2.hair=hair_i
+  out(p,V(12.2,29.5,10),V(-9.4,23,4),nzz((.225,.97,.03)),None);p['ap']=not sword;s=S();o=head2.hair;head2.hair=hair_i
   try:hero_m.build(s,p,'base')
   finally:head2.hair=o
   return s
@@ -53,11 +53,14 @@ def hero_im():
   global PART
   PART[0]='back';B=body();r,ox,oy=grid(B);F=B.face[6];M=np.array(F[:9],float).reshape(3,3);o=np.array(F[9:12],float);q=float(F[12]);ca,sa,ce,se=cos(YAW),sin(YAW),cos(EL),sin(EL);ex=np.array([-ca,0,sa]);ey=np.array([-se*sa,ce,-se*ca])
   p=o+M@np.array((0,0,0.))*q;cx,cy=int(round(ox+p@ex*SC)),int(round(oy-p@ey*SC));H_,W_=r.shape[:2];yy,xx=np.mgrid[0:H_,0:W_]
+  # 剣だけの形を取り出しておく(剣のある絵と、ない絵の違い)。髪を重ねたあと、いちばん手前へ戻す
+  n_,nx,ny=grid(body(False));dx,dy=int(round(ox-nx)),int(round(oy-ny));Q=np.zeros_like(r);h_,w_=min(H_-max(0,dy),n_.shape[0]-max(0,-dy)),min(W_-max(0,dx),n_.shape[1]-max(0,-dx));Q[max(0,dy):max(0,dy)+h_,max(0,dx):max(0,dx)+w_]=n_[max(0,-dy):max(0,-dy)+h_,max(0,-dx):max(0,-dx)+w_]
+  sw=(np.abs(Q.astype(int)-r.astype(int)).max(-1)>6)&(r[...,3]>0)&(xx<cx-12)&((xx+HX-int(ox)<38+(yy+HY_-int(oy))*.19)|(yy+HY_-int(oy)>150));m_=Image.fromarray((sw*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3));import cv2;_,lb,st_,_c=cv2.connectedComponentsWithStats((np.asarray(m_)>0).astype(np.uint8),connectivity=4);sw=(lb==1+int(np.argmax(st_[1:,4])))&(r[...,3]>0);SWD=r.copy()  # いちばん大きなかたまり=剣だけ
   # もとの顔(肌)を消してから、輪郭を描く
   a=r[...,:3].astype(int);hd=(np.abs(xx-cx)<44)&(yy>cy-34)&(yy<cy+31)
   im=Image.fromarray(r);D=ImageDraw.Draw(im);P=lambda L:[(cx+x,cy+y) for x,y in L]
   sk,s1,s2,ln=(253,229,206,255),(238,192,162,255),(214,156,138,255),(120,58,66,255)
-  old=(a[...,0]>185)&(a[...,1]>140)&(a[...,2]>110)&(a[...,0]>a[...,2]+14)&(yy>cy-30)&(yy<cy+34)&(xx>cx-34)&(xx<cx+40);q_=np.asarray(im).copy();q_[old,:3]=(12,24,92);im=Image.fromarray(q_);D=ImageDraw.Draw(im)
+  old=(a[...,0]>185)&(a[...,1]>140)&(a[...,2]>110)&(a[...,0]>a[...,2]+14)&((xx>cx-24)|((a[...,0]>a[...,2]+34)&(yy<cy+22)))&(yy>cy-30)&(yy<cy+34)&(xx>cx-34)&(xx<cx+40);q_=np.asarray(im).copy();q_[old,:3]=(12,24,92);im=Image.fromarray(q_);D=ImageDraw.Draw(im)
   D.polygon(P([(0,18),(3,36),(8,41),(16,42),(22,38),(24,20)]),fill=s2)                                     # 首
   face_=[(-24,-30),(-25,2),(-23,11),(-16,20),(-5,28),(5,33),(12,33),(19,28),(26,20),(30,10),(31,2),(32,-8),(30,-30)]
   D.polygon(P(face_),fill=sk);D.line(P(face_[1:11]),fill=ln,width=1)
@@ -81,6 +84,7 @@ def hero_im():
   FL=outline_(Image.fromarray(L),(12,20,74,255));sh=np.roll(np.asarray(FL.split()[3])>0,2,0)&hd&(np.abs(r[...,:3].astype(int)-np.array(sk[:3])).sum(-1)<8);r[sh,:3]=s1[:3]
   im=Image.fromarray(r);im.alpha_composite(FL);r=np.asarray(im).copy();a=r[...,:3].astype(int)
   hr=(a[...,2]>a[...,0]+40)&(a[...,2]>a[...,1]+24)&(r[...,3]>0)&(yy<cy+42)&(np.abs(xx-cx)<60)&~((yy>cy-7)&(yy<cy+9)&(xx>cx-9)&(xx<cx+28)&(L[...,3]==0))&((a[...,2]-a[...,0]>88)|((a[...,0]<46)&(a[...,2]<150)&(np.abs(xx-cx-4)<46)));t=np.clip((yy-(cy-40))/80,0,1);t=np.round(t*6+np.tile(BA,(H_//4+1,W_//4+1))[:H_,:W_]*.8)/6;f_=(1.22-.52*np.clip(t,0,1))[...,None];v=r[...,:3].astype(np.float32)*f_+np.array([10,14,0])*(1-np.clip(t,0,1))[...,None];r[hr,:3]=v[hr].clip(0,255)
+  eg=np.asarray(Image.fromarray((sw*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)))>0;eg&=~sw&(r[...,3]>0)&(yy<cy+34);r[eg,:3]=(18,16,52);r[sw]=SWD[sw]
   at(NB,-13,-14);at(FB,16,-14)  # まゆは前髪ごしに見せる
   return r,ox,oy
 HX,HY_=96,398

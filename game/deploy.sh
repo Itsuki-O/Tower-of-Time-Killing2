@@ -6,6 +6,6 @@ npx tsc --noEmit
 npx vite build
 npx vite build --mode test --base /Tower-of-Time-Killing2/ --outDir dist-test --emptyOutDir
 cd ..
-rm -rf assets sprites sprites_hd ui_hd ui_px ui_px2 snd field data pets ui index.html version.json test icons manifest.webmanifest manifest-test.webmanifest
+rm -rf assets sprites sprites_hd ui_hd ui_px ui_px2 snd field data pets ui index.html music.html version.json test icons manifest.webmanifest manifest-test.webmanifest
 cp -r game/dist/* .
-mkdir -p test && cp game/dist-test/index.html test/index.html && cp -r game/dist-test/assets/* assets/
+mkdir -p test && cp game/test_only/*.html test/ && cp game/dist-test/index.html test/index.html && cp -r game/dist-test/assets/* assets/

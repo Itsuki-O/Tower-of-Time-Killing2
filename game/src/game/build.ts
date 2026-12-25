@@ -53,7 +53,7 @@ const SP0 = 6; // 挑戦の始めに手持ちのSP
 export const HERO_PW = 10.2; // 主人公の攻撃の基準(以前は12)
 export const ECO = { base: .36, cap: .48, over: .48 / .36, pow: 1.15, boss: .3, room: .25, kill: .45 };
 // 道の何番目にあるか → 必要SP
-const MC = [2, 3, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 16, 18, 20]; const mc = (i: number) => MC[Math.min(MC.length - 1, Math.max(0, i))]; const KEYW = 9, OUGIW = 30, OUPW = 18, SATW = 12;
+const MC = [2, 3, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 16, 18, 20]; const mc = (i: number) => MC[Math.min(MC.length - 1, Math.max(0, i))]; const KEYW = 9, OUGIW = 30, OUPW = 34, SATW = 22;
 // 派生技: 元の技の型 → 生まれる型
 const DERIV: Record<string, string> = { multi: 'spin', spin: 'nova', nova: 'rain', rain: 'line', line: 'beam', beam: 'proj', proj: 'orbit', dash: 'leap', leap: 'nova', zone: 'vortex', vortex: 'zone', trap: 'rain', summon: 'orbit', orbit: 'chain', chain: 'beam', buff: 'nova', blinkStab: 'multi' };
 const NOUN: Record<string, string> = { spin: '旋風', nova: '衝波', rain: '驟雨', line: '地走り', beam: '光芒', proj: '飛礫', orbit: '衛星', leap: '跳撃', vortex: '大渦', zone: '結界', chain: '連鎖', multi: '乱舞', dash: '突破', trap: '伏せ罠', summon: '分身' };

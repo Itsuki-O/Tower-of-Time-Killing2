@@ -47,8 +47,51 @@ add('roll',[tk(.3+TAU*i/14,.5+.5*sin(TAU*i/7)) for i in range(14)],38)
 li=lambda y,rz,c,**k:NM(PP(a,Y=3,ln=0,aL=(-4.6,5.5+k.get('u',0),1.5),aR=(4.4,3.8,k.get('b',-.5)),R=(k.get('rx',14),30+k.get('ry',0),c),L=(-13,k.get('ly',38),k.get('lz',-2)),back=.4,fl=2,tf=k.get('t',-1),head=k.get('h',-.1),cl=k.get('cl',True),x=k.get('x')),root=pv(-1.5+rz,y+1.4,0,(0,24,0)),capeV=[0,-24,-1.4],HY=k.get('hy',.3))
 add('land',fixhy([(0,tk(-.9,.8)),(1,li(9,.32,8,t=5,u=5)),(2,li(3.9,-.02,-1,t=-3)),(2.6,li(5.2,.06,3,t=2,u=2)),(3.4,li(3.8,0,-2)),(4,li(3.8,0,-2))],12,a),60)
 # 目覚め: 指が動く → 額に手 → ひじ → 上体 → 片ひざ → 立つ → ほこりを払って息をつく
-kn=PP(a,Y=-9.4,ln=9,h=(0,-2),aL=(-4,3.4,6.6),aR=(4,3.2,-10),R=(5,15,8),L=(-6.5,14,9),back=1.5,head=.16,pole=(0,.1,1),x='grim')
-add('wake',fixhy([(0,li(3.8,0,-2)),(1.2,li(3.8,0,-2)),(1.5,li(3.8,.01,.6,ry=1.4)),(1.8,li(3.8,0,-1.4)),(2.4,li(3.9,.02,-1,cl=False,x='sad',h=-.06)),(3,li(3.9,.02,-1,cl=True,x='sad')),(4.4,li(4,.05,7.4,rx=2.4,ry=20,cl=True,x='sad',h=.02)),(5.8,li(4,.05,7.2,rx=2.2,ry=20,cl=False,x='sad',h=.04)),(7,NM(PP(a,Y=2,ln=12,aL=(-4,8,10),aR=(4,4.5,7),R=(9.6,19,-9),L=(-8,24,-6),back=0,head=.2,x='grim'),root=pv(-.95,10,0,(0,18,0)))),(8.2,NM(PP(a,Y=-6,ln=16,h=(0,-3),aL=(-4,3.4,9),aR=(4.4,3.8,5),R=(9.6,8,-7),L=(-9,16,-1),back=1,tf=1,head=.14,x='sad',cl=True),root=pv(-.3,10,0,(0,16,0)))),(9.2,NM(PP(a,Y=-6,ln=17,h=(0,-3),aL=(-4,3.4,9),aR=(4.4,3.8,5),R=(9.6,8,-7),L=(-3,33,9),back=1,tf=-1,head=.2,x='sad'),root=pv(-.26,10,0,(0,16,0)))),(10.4,kn),(11.4,kn),(12.6,PP(a,Y=-3,ln=15,h=(0,2),aL=(-3.8,3.4,5.6),aR=(4,3.4,-5.6),R=(5,18,9),L=(-5.6,19,9.4),back=5,tf=3,head=.2,x='grim')),(13.8,PP(a,Y=4,ln=-3,aL=(-3.4,3.4,1),aR=(3.6,3.4,-1.4),R=(9,27,-1),L=(-9,27,-1),back=-2,tf=-3,head=-.05)),(15,PP(a,Y=2.8,ln=3,aL=(-3.6,3.4,1.4),aR=(3.6,3.4,-1.4),R=(8,24,2),L=(-8,24,2),back=1,tf=1,head=.12,cl=True)),(16,PP(a,Y=3.4,ln=.4,aL=(-3.6,3.4,1.4),aR=(3.6,3.4,-1.4),back=.6))],52,a),118)
+# (からだを起こす姿勢は、手と足を「地面の上の場所」で決める。腕と脚が体より先に伸びないように、腰と肩の高さから合わせる)
+def GP(rt,R=None,L=None,aL=None,aR=None,hipw=None,rest=None,**k):
+  """rt: からだ全体の傾き(ang, 腰の高さ, 腰の前後)。R,L,aL,aR は地面から見た場所"""
+  ang,hy,hz=rt;root=pv(ang,hy,hz,(0,20,0));M_=RR(root);o=V(*root[:3]);inv=lambda q:[float(x) for x in M_.T@(V(*q)-o)]
+  d=dict(Y=-2,ln=0,h=(0,0));d.update(k)
+  for n,q in(('R',R),('L',L),('aL',aL),('aR',aR)):
+    if q is not None:d[n]=inv(q)
+  return dict(NM(PP(a,**d),root=root),HY=0)
+lie_=lambda c=0,**k:NM(li(3.8,0,-3.2,rx=8.6,ry=-8.6+c,**k))
+wk=[(0,lie_()),(1.1,lie_()),(1.4,lie_(1.2)),(1.7,lie_()),(2.3,lie_(cl=False,x='sad',h=-.06)),(2.7,lie_(cl=True,x='sad')),
+ (4.0,li(4,.05,7.4,rx=2.6,ry=19,cl=True,x='sad',h=.02)),(5.2,li(4,.05,7.2,rx=2.4,ry=19,cl=False,x='sad',h=.04)),
+ # ひじをついて、肩を浮かせる
+ (6.4,GP((-1.12,5.6,0),R=(9.4,2.2,-13),L=(-7,13,-9),aL=(-4,3.4,20),aR=(4.2,3.4,16),x='grim',head=.24,back=1,tf=-1,pole=(0,1,.2))),
+ # 手で地面を押して、上体が起きる(腰は地面についたまま)
+ (7.6,GP((-.62,5.0,0),R=(9.4,2.0,-14),L=(-8,12,3),aL=(-4.2,3.4,18.5),aR=(4.4,3.4,14.5),x='grim',head=.18,back=2,tf=-1.4,pole=(0,1,.2))),
+ # 座って、頭に手をやる
+ (9.0,GP((-.10,5.0,0),R=(9.6,3.2,-4),L=(-6,33,9.4),aL=(-4.4,3.4,16.5),aR=(4.6,3.4,13),ln=5,x='sad',cl=True,head=.2,back=1.4,tf=1.2,pole=(0,1,.2))),
+ (10.4,GP((-.06,5.0,0),R=(9.6,3.2,-3.6),L=(-5.6,32.6,9.6),aL=(-4.4,3.4,16.5),aR=(4.6,3.4,13),ln=6,x='sad',head=.22,back=1.2,tf=-.6,pole=(0,1,.2))),
+ # 足を引き寄せて、片ひざ立ちへ。手はひざに置く
+ (11.6,PP(a,Y=-12.4,ln=13,h=(0,-3),aL=(-4,3.4,8.4),aR=(4.2,3.2,1),R=(6.6,15,11),L=(-6,18,12),back=1.6,tf=1.4,head=.2,pole=(0,.7,1),x='grim')),
+ (12.8,PP(a,Y=-9.6,ln=11,h=(0,-2),aL=(-4,3.4,6.6),aR=(4,3.2,-8.6),R=(5.6,17,9),L=(-5.6,18.6,10),back=1.5,head=.18,pole=(0,.1,1),x='grim')),
+ (13.6,PP(a,Y=-9.2,ln=10.4,h=(0,-2),aL=(-4,3.4,6.6),aR=(4,3.2,-8.6),R=(5.6,17,9),L=(-5.6,18.8,10),back=1.8,head=.16,pole=(0,.1,1),x='grim')),
+ # ひざを押して立ち上がる
+ (14.8,PP(a,Y=-3.4,ln=13,h=(0,1.2),aL=(-3.8,3.4,5.6),aR=(4,3.4,-4.6),R=(6,20,9),L=(-5.6,20,9.4),back=4.4,tf=2.6,head=.18,x='grim')),
+ (16,PP(a,Y=3.6,ln=-1.4,aL=(-3.5,3.4,1.6),aR=(3.6,3.4,-1.4),R=(8.8,25,-.6),L=(-8.8,25,-.6),back=-1.4,tf=-2,head=-.03)),
+ (17.2,PP(a,Y=2.9,ln=2.4,aL=(-3.6,3.4,1.4),aR=(3.6,3.4,-1.4),R=(8.2,24.4,1.6),L=(-8.2,24.4,1.6),back=1,tf=1,head=.11,cl=True)),(18.2,PP(a,Y=3.4,ln=.4,aL=(-3.6,3.4,1.4),aR=(3.6,3.4,-1.4),back=.6))]
+def shz(q,y,z=0):return V(0,y+q['Y'],z+q['ln']*(y-20)/22)
+def KFW(keys,n,a):
+  """手・足・マントの先を「地面から見た場所」で補間する。手や足が地面をすべったり、マントが地面へ刺さったりしない"""
+  r=fixhy(keys,n,a);W=[]
+  def rt(q):
+    t=q.get('root');return (RR(t),V(*t[:3])) if t else (np.eye(3),V(0,0,0))
+  for t,q in keys:
+    M_,o=rt(q);sh=M_@shz(q,35.6,-2.9)+o;c=q.get('cw')
+    cw=V(0,*c) if c else sh+V(0,9+q['back']*.7-35.6,-5-q['back']*1.15)
+    W.append((t,[M_@V(*x)+o for x in(q['R'],q['L'],*q['ank'])]+[cw]))
+  for i,q in enumerate(r):
+    t=i/(n-1)*keys[-1][0];j=0
+    while j<len(W)-2 and t>W[j+1][0]:j+=1
+    k=ss((t-W[j][0])/(W[j+1][0]-W[j][0]));M_,o=rt(q);w=[M_.T@(x*(1-k)+y*k-o) for x,y in zip(W[j][1],W[j+1][1])]
+    q['R'],q['L']=map(lambda v:[float(x) for x in v],w[:2]);q['ank']=[[float(x) for x in v] for v in w[2:4]];q['capeV']=[float(x) for x in w[4]-shz(q,35.6,-2.9)];q['capeS']=1.
+  return r
+for _t,_q in wk:
+  _q['cw']=(3.,3.) if _t<5.9 else (2.6,-9) if _t<6.6 else (2.6,-15) if _t<8 else (2.6,-16) if _t<11 else (3.2,-15) if _t<12 else (3.4,-15) if _t<14 else (6,-13) if _t<15 else None
+add('wake',KFW(wk,60,a),103)
 # 光に気づいて振り向く → 息をのむ
 aw=[]
 b=[KY(0,PP(1.3,Y=3.2,head=.1,**{k:v for k,v in s0.items() if k!='Y'}),0),KY(1,PP(1.3,Y=2.8,ln=1,tw=-.3,head=.02,x='surprise',aL=(-3.4,3.4,2),aR=(3.6,3.4,-2)),-.5),KY(2.4,PP(.7,Y=2.2,ln=1.4,tw=-.4,aL=(-3.4,4.4,2),aR=(3.6,3.4,-2),fl=-3,back=2.4,tf=-3,x='surprise'),-.3),KY(3.6,PP(.5,Y=3.6,ln=-2.6,h=(0,-1),aL=(-3.8,3.4,1),aR=(3.8,3.4,-2.6),R=(9.6,26,2),L=(-9.6,26,2),fl=2,back=-1,tf=2.4,head=-.16,x='surprise'),0),KY(5.4,PP(.5,Y=3.2,ln=-1.6,h=(0,-.8),aL=(-3.8,3.4,1),aR=(3.8,3.4,-2.6),R=(9,25.4,2),L=(-9,25.4,2),fl=.6,back=1.4,tf=-.6,head=-.20,x='surprise'),0)]
@@ -83,7 +126,7 @@ def stl(nm):dotface.SNAP[0]=True;sc_.INTO[0]=True;head2.SMALL[0]=False;sc_.EDGE[
 def f1(q):p,ups=q;return fr5((p,'base',ups))
 if __name__=='__main__':
   if sys.argv[1]=='view':
-    N=sys.argv[2].split(',');stl('pv_hero3')
+    N=sys.argv[2].split(',');stl('pv_hero4')
     with Pool(2) as pl:im=[pl.map(fr5,[(q,'base',1.) for q in (G.get(n) or C[n])[0]]) for n in N]
     W,H=112,120;CC=26;rows=sum(-(-len(x)//CC) for x in im);o=Image.new('RGB',(W*CC,H*rows),(70,96,84));y=0
     for x in im:
@@ -91,7 +134,7 @@ if __name__=='__main__':
       y+=-(-len(x)//CC)
     o.save('/tmp/qa/pvh.png');print(o.size)
   else:
-    for nm,D,ups in(('pv_hero3',G,K_),('pv_close3',C,KC)):
+    for nm,D,ups in(('pv_hero4',G,K_),('pv_close3',C,KC)):
       if len(sys.argv)>2 and sys.argv[2]!=nm:continue
       F,L,M=[],{},{}
       for n,(ps,ms) in D.items():L[n]=list(range(len(F),len(F)+len(ps)));M[n]=ms;F+=ps

@@ -5,7 +5,7 @@ if os.environ.get('PYTHONHASHSEED')!='0':os.environ['PYTHONHASHSEED']='0';os.exe
 from multiprocessing import Pool
 from functools import lru_cache
 import numpy as np,soundfile as sf
-import inst as SY
+import inst as SY,fx4
 from inst import svf,limiter,SR
 ROOT='/home/claude/work/vsco/r/';W='/home/claude/work/snd2/';OUT=W+'out/'
 IDX={};BAD=set(json.load(open(W+'bad.json')))
@@ -18,7 +18,8 @@ P_=dict(vln=(.055,.30,-.42,.9,1.),vlnt=(.05,.30,-.42,.9,.8),vlns=(.012,.2,-.42,.
  cb=(.05,.35,.5,.8,1.),cbz=(.004,.5,.42,.7,1.2),cbs=(.012,.25,.5,.8,1.),sv=(.03,.28,-.15,.85,1.),harp=(.0,.9,-.55,1.,1.1),hn=(.03,.3,-.3,1.25,1.),hns=(.01,.22,-.3,1.25,1.),tp=(.02,.2,.28,1.1,.9),tps=(.006,.18,.28,1.1,.9),tb=(.02,.22,.45,1.1,1.),tbs=(.008,.2,.45,1.1,1.),tu=(.02,.25,.5,1.,1.),tus=(.008,.2,.5,1.,1.),
  fl=(.03,.2,-.12,1.,.95),fls=(.008,.18,-.12,1.,.95),ob=(.025,.18,.1,1.,.85),obs=(.008,.16,.1,1.,.85),cl=(.03,.2,-.05,1.,.95),cls=(.008,.18,-.05,1.,.95),bn=(.025,.2,.2,1.,1.),bns=(.008,.18,.2,1.,1.),pic=(.02,.18,-.2,1.,.7),pics=(.006,.15,-.2,1.,.7),pf=(.0,.32,0,.7,1.1),glk=(.0,1.4,.3,1.1,.8),mar=(.0,.8,.25,.9,1.),xyl=(.0,.5,.3,.9,.8))
 SYN=dict(lute=(.0,-.25,.8,1.),koto=(.0,.25,.8,1.),harpsi=(.0,-.1,.8,.8),mbox=(.0,.15,1.,.8),celesta=(.0,.3,1.,.8),glass=(.12,0,1.2,.9),warm=(.1,0,1.,.9),synth=(.0,.1,.8,.8),choir=(.1,0,1.3,1.),choiru=(.1,0,1.3,1.),choiro=(.1,0,1.3,1.),organ=(.01,0,1.2,.9),bell=(.0,.2,1.2,.8),ocarina=(.01,0,1.,.9))
-PLK={'vlnz','vlaz','vcz','cbz','harp','pf','glk','mar','xyl','lute','koto','harpsi','mbox','celesta','bell','vlns','vlas','vcs','cbs','hns','tps','tbs','tus','fls','obs','cls','bns','pics'}
+SY.INST.update(fx4.INST4);SYN.update(fx4.SYN4)
+PLK={'gbass','vlnz','vlaz','vcz','cbz','harp','pf','glk','mar','xyl','lute','koto','harpsi','mbox','celesta','bell','vlns','vlas','vcs','cbs','hns','tps','tbs','tus','fls','obs','cls','bns','pics'}
 @lru_cache(48)
 def raw(p):
   x,sr=sf.read(ROOT+p,always_2d=True);x=x.T.astype(np.float32);return (x[:2] if x.shape[0]>1 else np.repeat(x,2,0))
@@ -64,8 +65,10 @@ def dfiles(k):
   for f in F:
     x,sr=sf.read(f,always_2d=True);q.append((float(np.abs(x).max()),f))
   q.sort();n=3 if len(q)>=6 else 2 if len(q)>=3 else 1;s=max(1,len(q)//n);return [[f for _,f in q[i*s:(i+1)*s if i<n-1 else None]] for i in range(n)]
+KEY=[0]
 @lru_cache(300)
 def drum(k,v,rr):
+  if k in fx4.F:return fx4.get(k,rr,KEY[0])*.55*(.3+.7*v)
   F=dfiles(k)
   if not F:return SY.drum(dict(shaker='shaker',tap='tek',clave='wood',ratchet='tick').get(k,'rim')).astype(np.float32)[None].repeat(2,0)*.5
   L=F[min(len(F)-1,int(v*len(F)*.999))];x,sr=sf.read(L[rr%len(L)],always_2d=True);x=x.T.astype(np.float32);x=x[:2] if x.shape[0]>1 else np.repeat(x,2,0)
@@ -131,6 +134,7 @@ def check(n,s):
         if (a%s['m'] in s['st']) and l>=1.5 and p%12 not in {x%12 for x in c[3]}:bad+=1;print('  ',n,k,'小節',int(a//s['m'])+1,'拍',a%s['m'],'音',p%12,'和音',sorted({x%12 for x in c[3]}))
   return bad
 def play(n,s,solo=None,raw_=False,gl=None):
+  if KEY[0]!=s['key']%12:KEY[0]=s['key']%12;drum.cache_clear()
   sc=SC[s['sc']];u=60/s['bpm']*s['u'];m=s['m'];key=s['key'];bars=sum(len(s['T'][f[0]][0].split()) for f in s['form']);N=int(round(bars*m*u*SR));dry=np.zeros((2,N+9*SR),np.float32);wet=np.zeros((2,N+9*SR),np.float32);R=np.random.RandomState(sum(map(ord,n)));cnt={}
   def put(y,t,g,pan,rv,wd=.55):
     i=int(t*SR)
@@ -225,6 +229,7 @@ def play(n,s,solo=None,raw_=False,gl=None):
         elif ins=='gliss':
           up=(o[2] if len(o)>2 else 1);S_=[x+12*z for z in range(4,8) for x in sorted({(key+q)%12 for q in at(b*m+bt)[3]})];S_=S_ if up>0 else S_[::-1];
           for i,x in enumerate(S_):nt('harp',x,.5,.5,t+i*.045,v*(.5+.5*i/len(S_)))
+        elif ins=='riser':put(drum(ins,.95,b),t0+(b+1)*m*u-2.96,v*.55,0,.6*s['rev'],.9)  # 区切りの終わりで、ちょうど昇りつめる
         else:put(drum(ins,.95,b),t,v*.8,-.1,s['rev'],.9)
     t0+=tot*u
   for q in(dry,wet):
@@ -261,10 +266,10 @@ def save(n,y,q='5'):
   p=int(.12*SR);z=np.concatenate([y[:,-p:],y,y[:,:p]],1);os.makedirs(OUT,exist_ok=True)
   subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','libmp3lame','-q:a',q,'-joint_stereo','1',OUT+f'bgm_{n}.mp3'],input=z.T.astype(np.float32).tobytes(),check=True)
 def job(a):
-  n,=a;import songs3;s=songs3.S[n];gl,d0=bal(n,s);y,N=play(n,s,gl=gl);save(n,y);np.save(OUT+n+'.npy',y.astype(np.float32));F=np.fft.rfftfreq(N,1/SR);P=np.abs(np.fft.rfft(y[0]+y[1]))**2;tot=P.sum();bd=[round(float(P[(F>=a)&(F<b)].sum()/tot*100)) for a,b in((0,150),(150,600),(600,2500),(2500,16000))]
+  n,=a;import songs4 as songs3;s=songs3.S[n];gl,d0=bal(n,s);y,N=play(n,s,gl=gl);save(n,y);np.save(OUT+n+'.npy',y.astype(np.float32));F=np.fft.rfftfreq(N,1/SR);P=np.abs(np.fft.rfft(y[0]+y[1]))**2;tot=P.sum();bd=[round(float(P[(F>=a)&(F<b)].sum()/tot*100)) for a,b in((0,150),(150,600),(600,2500),(2500,16000))]
   k=len(s['form']);se=[round(float(np.sqrt((y[:,N*i//k:N*(i+1)//k]**2).mean())),3) for i in range(k)];return n,round(N/SR,6),round(float(np.abs(y).max()),2),'旋律差dB',d0,'区切り',se,'帯域',bd,os.path.getsize(OUT+f'bgm_{n}.mp3')//1024
 if __name__=='__main__':
-  import songs3
+  import songs4 as songs3
   L=sys.argv[1:] or list(songs3.S);bad=sum(check(n,songs3.S[n]) for n in L);print('強い拍で和音から外れた音',bad,flush=True)
   if bad and '-f' in sys.argv:pass
   with Pool(2,maxtasksperchild=1) as P:

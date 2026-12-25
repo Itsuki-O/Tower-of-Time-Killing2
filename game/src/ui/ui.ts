@@ -27,9 +27,6 @@ export class UI {
   add(el: HTMLElement) { this.root.appendChild(el); return el; }
   // 部屋の移動: 横へ流れる帳
   slide(mid: () => Promise<void> | void) { return new Promise<void>(res => { const el = h(`<div class="slidew"><i></i><i></i><i></i></div>`); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in')); setTimeout(async () => { await safe(mid); el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 300); }, 260); }); }
-  // 層の移動: 塔の内側の螺旋階段を、主人公が駆けのぼる
-  climb(from: string, to: string, sub: string, mid: () => Promise<void> | void) { return new Promise<void>(res => { const el = h(`<div class="climb"><div class="shaft">${Array.from({ length: 22 }, (_, i) => `<i style="top:${i * 4.6}%;--k:${i % 2 ? 13 : -13}deg"></i>${i % 3 === 1 ? `<u style="top:${i * 4.6 + 1.6}%;${i % 2 ? 'left' : 'right'}:14%"></u>` : ''}`).join('')}</div><img class="who" src="${UIP}outfit_${Save.d.outfit || 'base'}.webp" alt=""><div class="cf"><span class="a">${from}</span><span class="ar">▲</span><span class="b">${to}</span><small>${sub}</small></div></div>`); document.body.appendChild(el); Sfx.play('door');
-    setTimeout(async () => { el.classList.add('up'); Sfx.play('unlock'); await safe(mid); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); res(); }, 400); }, 750); }, 420); }); }
   // 大物の撃破
   defeat(name: string, big: boolean) { const el = h(`<div class="defeat2 ${big ? 'big' : ''}"><i></i><div><small>${big ? '大いなる主' : '層の主'}</small><b>${name}</b><em>討ち果たした</em></div><i></i></div>`); document.body.appendChild(el); setTimeout(() => el.classList.add('out'), big ? 2400 : 1800); setTimeout(() => el.remove(), big ? 3000 : 2400); }
   // 頂: 静かに白くなって花びらが舞う
@@ -50,7 +47,7 @@ export class UI {
   settings(extra?: any) { if (this.modal) return; if (extra) pauseScreen(this, extra); else { this.modal = true; settingsScreen(() => { this.modal = false; }); } }
   // 実績達成の知らせ
   achToast(a: any) { const rw = a.rw; const parts = [rw.outfit ? `服装「${OUTFITS.find(s => s.id === rw.outfit)?.name}」` : '', rw.skin ? `色「${SKINS.find(s => s.id === rw.skin)?.name}」` : '', rw.wcol ? `武器の彩り「${WCOLS.find(c => c.id === rw.wcol)?.name}」` : '', rw.title ? `称号「${rw.title}」` : '', rw.sp ? `経験+${rw.sp * 3}` : ''].filter(Boolean);
-    const el = h(`<div class="achT"><i>★</i><div><small>実績を達成</small><b>${a.name}</b><span>${parts.join('・')}</span></div></div>`); document.body.appendChild(el); Sfx.play('unlock'); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); }
+    const el = h(`<div class="achT"><i>★</i><div><small>実績を達成</small><b>${a.name}</b><span>${parts.join('・')}</span></div></div>`); const show = () => { if (document.body.classList.contains('asc-on')) { setTimeout(show, 300); return; } document.body.appendChild(el); Sfx.play('unlock'); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); }; show(); }
   wardrobe(tab0 = 'ach') { wardrobeScreen(tab0); } petList(met: string[]) { petScreen(met); } dex(R: any) { dexScreen(R); }
   // ---- HUD ----
   makeHud() { this.hud = h(`<div class="hud"><div class="me"><div class="hp"><div class="num"><span class="cur">0</span><small>/<span class="max">0</span></small></div><div class="bar"><div class="ghost"></div><div class="fill"></div></div></div><div class="dgb"><div class="pips"></div><span class="dnm"></span></div><div class="wep"><div class="ic"></div><div class="nm"></div><div class="combo"><i></i><i></i><i></i></div></div><div class="pet"></div></div>

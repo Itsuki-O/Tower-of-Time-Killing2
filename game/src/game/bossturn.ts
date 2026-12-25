@@ -3,12 +3,13 @@
 // ほかに: 主の登場(カメラが寄る・名乗り・咆哮)、足もとの気配(光の輪と立ちのぼる粒)、隙の表示、怒り(2回目のあと)。
 import * as THREE from 'three';
 import type { World, Enemy } from './world';
-import { Sfx } from '../engine/audio';
+import { Sfx, matSe } from '../engine/audio';
 import * as SO from '../engine/solid';
 import * as BG from '../engine/big';
 import type { Look } from '../engine/solid';
 import { teleMesh } from '../engine/tele';
-import { areaHit, ringWall } from './foefx';
+import { areaHit } from './foefx';
+import { inArea, burst, cover, areaOf, shapeOf, LEAD } from '../engine/area';
 import { Build } from './build';
 import { rmObj } from '../engine/dispose';
 import { BossIntro } from './bossintro';
@@ -19,7 +20,7 @@ type Pat = 'meteor' | 'rings' | 'cross' | 'lanes' | 'checker' | 'safe' | 'spiral
 const ALL: Pat[] = ['meteor', 'rings', 'cross', 'lanes', 'checker', 'safe', 'spiral', 'ringshot', 'wave', 'chain', 'half'];
 const DUR = 9;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-interface Haz { t: number; warn: number; m: THREE.Mesh; mat: THREE.ShaderMaterial; test: (x: number, z: number) => boolean; fx: () => void; soft: boolean }
+interface Haz { t: number; warn: number; m: THREE.Mesh; mat: THREE.ShaderMaterial; test: (x: number, z: number) => boolean; fx: () => void; soft: boolean; cv: number }
 
 export class BossTurn {
   dur = DUR; ult: FieldUlt | null = null; misc: THREE.Object3D[] = []; on = false; e: Enemy | null = null; t = 0; hits = 0; seq: Pat[] = []; seg = -1; emit = 0; ang = 0; haz: Haz[] = []; lk: Look = { o: 'rock', f: 'rock', k: '', h: .5, h2: .5, h3: .5, w: '' };
@@ -75,13 +76,14 @@ export class BossTurn {
   lookOf(e: Enemy): Look { const p = ultFor(e, 1); return { o: p.o, f: p.f, k: e.d.id, h: SO.hs(e.d.id, 1), h2: SO.hs(e.d.id, 2), h3: SO.hs(e.d.id, 3), w: '' }; }
   onHeroHurt() { if (this.on) this.hits++; }
   // ---- 予告つきの床の危険 ----
-  addHaz(shape: number, w: number, h: number, x: number, z: number, rot: number, warn: number, test: (x: number, z: number) => boolean, fx: () => void, inner = .6, soft = false) { const { m, mat } = teleMesh(shape, w, h, this.tcol, { inner }); m.position.x = x; m.position.z = z; m.rotation.z = rot; this.W.R.scene.add(m); this.haz.push({ t: 0, warn, m, mat, test, fx, soft }); }
-  updHaz(dt: number) { const W = this.W, H = W.hero; for (let i = this.haz.length - 1; i >= 0; i--) { const z = this.haz[i]; if (!z) continue; z.t += dt; z.mat.uniforms.uT.value = z.t; z.mat.uniforms.uP.value = Math.min(1, z.t / z.warn);
-      if (z.t >= z.warn) { this.haz.splice(i, 1); z.m.parent?.remove(z.m); z.mat.dispose(); W.guard('haz', z.fx); W.R.shake = Math.max(W.R.shake, .15); if (!z.soft && z.test(H.x, H.z)) H.hurt(this.dmg(1.1), z.m.position.x, z.m.position.z); } } }
-  // fx を渡さないときは、主の必殺にちなんだ物が出る
-  circ(x: number, z: number, r: number, warn: number, _rock = true, fx?: () => void) { const R2 = r + .25; this.addHaz(0, r * 2, r * 2, x, z, 0, warn, (hx, hz) => Math.hypot(hx - x, hz - z) < R2, fx || (() => areaHit(this.W, this.lk, x, z, r, Math.round(x * 7)))); }
-  rect(x: number, z: number, w: number, d: number, rot: number, warn: number, fx?: () => void, soft = false) { this.addHaz(1, w, d, x, z, rot, warn, (hx, hz) => { const dx = hx - x, dz = hz - z; const c = Math.cos(rot), s = Math.sin(rot); const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < w / 2 + .25 && Math.abs(lz) < d / 2 + .25; }, fx || (() => { const R = this.W.room; const c = Math.cos(rot), s = Math.sin(rot); const r = Math.min(1.5, Math.min(w, d) * .5); const nx = Math.max(1, Math.min(6, Math.round(w / (r * 2.6)))), nz = Math.max(1, Math.min(3, Math.round(d / (r * 2.6)))); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const lx = ((i + .5) / nx - .5) * w, lz = ((j + .5) / nz - .5) * d; const px = x + lx * c + lz * s, pz = z - lx * s + lz * c; if (px < R.x0 || px > R.x1 || pz < R.z0 || pz > R.z1 + .5) continue; if ((i + j) % 2) BG.heave(px, pz, r, .5); else areaHit(this.W, this.lk, px, pz, r, i * 3 + j); } }), .6, soft); }
-  ann(x: number, z: number, r0: number, r1: number, warn: number, fx?: () => void) { const big = Math.min(r1, 22); this.addHaz(r0 < .05 ? 0 : 3, big * 2, big * 2, x, z, 0, warn, (hx, hz) => { const d = Math.hypot(hx - x, hz - z); return d > r0 - .25 && d < r1 + .25; }, fx || (() => { const e = this.e; if (!e) return; const ex = e.x, ez = e.z; e.x = x; e.z = z; const m: any = { id: 'a', _lk: this.lk }; if (r1 - r0 > 5) for (let r = r0 + 1; r < Math.min(12, r1); r += 1.9) ringWall(this.W, e, m, r, 1); else ringWall(this.W, e, m, (r0 + r1) / 2, 1); e.x = ex; e.z = ez; }), r0 / big); }
+  // 当たりは、いつも予告の形そのもの。cv: 0=固有の見た目だけ / 1=技の物を範囲いっぱいに
+  addHaz(shape: number, w: number, h: number, x: number, z: number, rot: number, warn: number, fx: () => void, inner = .6, soft = false, cv = 0) { const { m, mat } = teleMesh(shape, w, h, this.tcol, { inner }); m.position.x = x; m.position.z = z; m.rotation.z = rot; this.W.R.scene.add(m); if (!cv && !soft && this.dur === DUR && areaOf(shapeOf(m)) > 24 && Math.min(w, h) > 2.6) cv = 1; this.haz.push({ t: 0, warn, m, mat, test: (hx, hz) => inArea(m, hx, hz), fx, soft, cv }); }
+  updHaz(dt: number) { const W = this.W, H = W.hero; for (let i = this.haz.length - 1; i >= 0; i--) { const z = this.haz[i]; if (!z) continue; z.t += dt; z.mat.uniforms.uT.value = z.t; z.mat.uniforms.uP.value = Math.min(1, z.t / z.warn); if (z.cv && z.t >= z.warn - LEAD) { z.cv = 0; cover(z.m, this.lk, { lead: Math.max(.05, z.warn - z.t), cap: 54 }); }
+      if (z.t >= z.warn) { this.haz.splice(i, 1); if (!z.soft) burst(z.m, this.lk.f, .66); const hit = !z.soft && z.test(H.x, H.z); z.m.parent?.remove(z.m); z.mat.dispose(); W.guard('haz', z.fx); W.R.shake = Math.max(W.R.shake, .15); if (hit) H.hurt(this.dmg(1.1), z.m.position.x, z.m.position.z); } } }
+  // fx を渡さないときは、主の必殺にちなんだ物が、範囲いっぱいに出る
+  circ(x: number, z: number, r: number, warn: number, _rock = true, fx?: () => void) { this.addHaz(0, r * 2, r * 2, x, z, 0, warn, fx || (() => areaHit(this.W, this.lk, x, z, r, Math.round(x * 7)))); }
+  rect(x: number, z: number, w: number, d: number, rot: number, warn: number, fx?: () => void, soft = false, cv = 0) { this.addHaz(1, w, d, x, z, rot, warn, fx || (() => { Sfx.play(matSe(this.lk), .8); }), .6, soft, fx ? cv : 1); }
+  ann(x: number, z: number, r0: number, r1: number, warn: number, fx?: () => void, cv = 1) { const big = Math.min(r1, 40); this.addHaz(r0 < .05 ? 0 : 3, big * 2, big * 2, x, z, 0, warn, fx || (() => { Sfx.play(matSe(this.lk), .8); }), r0 / big, false, cv); }
   shot(a: number, spd: number, k = .55) { const e = this.e!; this.W.shoot(e.x + Math.cos(a) * .9, e.z + Math.sin(a) * .9, Math.cos(a), Math.sin(a), spd, this.dmg(k), this.col, false, 1.2, false, undefined, '必殺', e.d.id, this.lk); }
   // ---- 型 ----
   pattern(p: Pat, first: boolean, dt = 0, h = 0) { const W = this.W, e = this.e!, H = W.hero, R = W.room; const hard = ((e as any).dtN || 1) > 1 ? 1 : 0; const rx = (a: number) => R.x0 + 1 + a * (R.x1 - R.x0 - 2), rz = (a: number) => R.z0 + 1 + a * (R.z1 - R.z0 - 1);

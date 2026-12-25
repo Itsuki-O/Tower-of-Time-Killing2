@@ -5,6 +5,7 @@ import type { Enemy } from './enemy';
 import * as SO from '../engine/solid';
 import * as BG from '../engine/big';
 import { teleMesh } from '../engine/tele';
+import { burst } from '../engine/area';
 import { stoneMat } from '../engine/field';
 // 水を切って進む背びれ
 let _fin: THREE.BufferGeometry | null = null; const finG = () => { if (_fin) return _fin; const s = new THREE.Shape(); s.moveTo(-.55, 0); s.quadraticCurveTo(-.2, .75, -.62, 1.15); s.quadraticCurveTo(.35, .95, .62, 0); const g = new THREE.ExtrudeGeometry(s, { depth: .1, bevelEnabled: true, bevelSize: .05, bevelThickness: .06, bevelSegments: 1 }); g.translate(0, 0, -.05); return _fin = g; };
@@ -25,9 +26,9 @@ export class Gimmick {
   hurtHero(dmg: number, x: number, z: number, st?: string) { this.W.hero.hurt(dmg * this.e.atkMul, x, z, st); }
   dmg(k: number) { return (this.e.d.atk || 14) * k; }
   // 床に出る予告(円・帯)
-  tele(x: number, z: number, r: number, T: number, col = 0x4a9ad0) { const { m, mat } = teleMesh(0, r * 2, r * 2, col); m.position.set(x, .08, z); m.renderOrder = 5; this.W.R.scene.add(m); const end = () => { m.parent?.remove(m); mat.dispose(); }; this.add({ t: 0, life: T, kill: end, up: (a) => { mat.uniforms.uP.value = a.t / T; mat.uniforms.uT.value = a.t; if (a.t >= T) { end(); return false; } } }); }
+  tele(x: number, z: number, r: number, T: number, col = 0x4a9ad0, safe = false) { const { m, mat } = teleMesh(0, r * 2, r * 2, safe ? 0x7dffee : col, { safe }); m.position.set(x, .08, z); m.renderOrder = 5; this.W.R.scene.add(m); const end = () => { m.parent?.remove(m); mat.dispose(); }; this.add({ t: 0, life: T, kill: end, up: (a) => { mat.uniforms.uP.value = a.t / T; mat.uniforms.uT.value = a.t; if (a.t >= T) { if (!safe) burst(m, this.kind === 'magma' ? 'lava' : 'water', .6); end(); return false; } } }); }
   // 水柱
-  geyser(x: number, z: number, r: number, dmg: number, f: SO.Fam = 'water') { const W = this.W; BG.geyser(x, z, r, 5.2 + r * .6, .95, f); SO.crown(x, z, r * 1.2, f); W.R.shake = Math.max(W.R.shake, .35); Sfx.play('slam'); if (Math.hypot(W.hero.x - x, W.hero.z - z) < r + .3) this.hurtHero(dmg, x, z, f === 'lava' ? 'burn' : 'slow'); }
+  geyser(x: number, z: number, r: number, dmg: number, f: SO.Fam = 'water') { const W = this.W; BG.geyser(x, z, r, 5.2 + r * .6, .95, f); SO.crown(x, z, r * 1.2, f); W.R.shake = Math.max(W.R.shake, .35); Sfx.play('slam'); if (Math.hypot(W.hero.x - x, W.hero.z - z) < r + .1) this.hurtHero(dmg, x, z, f === 'lava' ? 'burn' : 'slow'); }
   // 部屋いっぱいの水面(潜っている間)
   seaS: BG.Sea | null = null;
   flood(on: boolean, f: SO.Fam) { const R = this.W.room; if (on && !this.seaS) { this.seaS = BG.sea(R.x0 - .6, R.x1 + .6, R.z0 - .2, R.z1 + 1, f); this.seaS.level(.02); } const s = this.seaS; if (!s) return; const a0 = s.m.uniforms.uA.value; this.add({ t: 0, life: .8, up: (a) => { const k = Math.min(1, a.t / .8); s.m.uniforms.uA.value = on ? k * (f === 'water' ? .8 : 1) : a0 * (1 - k); s.level(on ? -.2 + k * .3 : .1 - k * .35); if (a.t >= a.life) { if (!on) { s.end(); if (this.seaS === s) this.seaS = null; } return false; } } }); }
@@ -67,7 +68,7 @@ export class Gimmick {
     const w = R.x1 - R.x0, d = R.z1 - R.z0; let isl: [number, number][] = [];
     const pick = () => { const out: [number, number][] = []; for (let i = 0; i < 4; i++) out.push([R.x0 + 3 + Math.random() * (w - 6), R.z0 + 3 + Math.random() * (d - 6)]); return out; };
     this.flood(true, 'lava');
-    let rocks: THREE.Mesh[] = []; const setIsl = (I: [number, number][]) => { const old = rocks; rocks = []; old.forEach(r0 => this.add({ t: 0, life: .9, kill: () => this.rm(r0), up: (a) => { r0.position.y = .25 - a.t * 1.2; if (a.t >= a.life) { this.rm(r0); return false; } } })); I.forEach(([x, z]) => { const r0 = new THREE.Mesh(isleG(), isleM()); r0.position.set(x, -.6, z); W.R.scene.add(r0); this.objs.push(r0); rocks.push(r0); this.add({ t: 0, life: .7, up: (a) => { r0.position.y = -.6 + Math.min(1, a.t / .7) * .55; if (a.t >= a.life) return false; } }); }); isl = I; I.forEach((p, i) => this.seaS?.ring(i, p[0], p[1], 2.35, true)); I.forEach(([x, z]) => this.tele(x, z, 2.3, .8, 0xffe0a0)); };
+    let rocks: THREE.Mesh[] = []; const setIsl = (I: [number, number][]) => { const old = rocks; rocks = []; old.forEach(r0 => this.add({ t: 0, life: .9, kill: () => this.rm(r0), up: (a) => { r0.position.y = .25 - a.t * 1.2; if (a.t >= a.life) { this.rm(r0); return false; } } })); I.forEach(([x, z]) => { const r0 = new THREE.Mesh(isleG(), isleM()); r0.position.set(x, -.6, z); W.R.scene.add(r0); this.objs.push(r0); rocks.push(r0); this.add({ t: 0, life: .7, up: (a) => { r0.position.y = -.6 + Math.min(1, a.t / .7) * .55; if (a.t >= a.life) return false; } }); }); isl = I; I.forEach((p, i) => this.seaS?.ring(i, p[0], p[1], 2.35, true)); I.forEach(([x, z]) => this.tele(x, z, 2.2, .8, 0, true)); };
     setIsl(pick()); await this.wait(1.2); let tick = 0, shot = 0;
     for (let round = 0; round < 2; round++) { await new Promise<void>(r => this.add({ t: 0, life: 3.4, up: (a, dt) => { tick -= dt; shot -= dt;
         const safe = isl.some(([x, z]) => Math.hypot(H.x - x, H.z - z) < 2.2); if (!safe && tick <= 0 && H.state !== 'dodge') { tick = .4; this.hurtHero(this.dmg(.45), H.x, H.z, 'burn'); }

@@ -1,7 +1,7 @@
 # できた曲を耳のかわりに数で調べる: 1小節ごとに、鳴っている音の高さが譜面(和音+旋律)と合っている割合・継ぎ目の段差・無音・割れ
 import numpy as np,sys
 from orch import *
-import songs3
+import songs4 as songs3
 for n in ([a for a in sys.argv[1:] if a!='-v'] or songs3.S):
   s=songs3.S[n];y=np.load(OUT+n+'.npy');m=s['m'];u=60/s['bpm']*s['u'];sc=SC[s['sc']];t=0;R=[]
   for f in s['form']:

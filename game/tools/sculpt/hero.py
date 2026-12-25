@@ -70,6 +70,8 @@ def build(s,p,O):
     s.pop()
   # --- 腕
   for x,sh,h in((1,shR,R),(-1,shL,L)):
+    if w=='none':  # 素手の絵では、腕を長さより先へは伸ばさない(手だけ先へ行くと腕が伸びて見える)
+      _d=h-sh;_n=float(np.linalg.norm(_d));h=sh+_d*(16.4/_n) if _n>16.4 else h
     el=ik(sh,h,8.7,8.2,(x*.7,-.6,-.4));s.g('arm%d'%x);dv=nz(h-el)
     if O=='knight':s.cap(sh,el,2.1,1.9,arm,k=.3);s.cap(lerp(el,h,.05),lerp(el,h,.85),2.3,2.0,arm,k=.3);s.el(el,2.1,g);s.g('pd%d'%x);[s.el(sh+RT@A(x*(.6+.3*i),1.2-1.5*i,0),(3.6-.3*i,2.4-.2*i,3.6-.3*i),top,k=.15,R=RT@rz(-x*.35)) for i in range(3)];s.tor(sh+RT@A(x*1.5,-2.2,0),2.9,.42,g,R=RT@rz(-x*.6));hand=top
     elif O in('mage','kimono'):s.cap(sh,el,2.4,2.4,arm,k=.8,disp=CLOTH,amp=.35,f=.9);s.cone(el,lerp(el,h,.92),2.3,4.2,arm,k=.8,disp=CLOTH,amp=.5,f=.9);s.tor(lerp(el,h,.9),4.05,.5,g if O=='mage' else top,R=basis(dv));hand=sk
